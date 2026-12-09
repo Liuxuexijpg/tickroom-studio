@@ -1,0 +1,108 @@
+import { goals, emptyReview, type Workspace } from '../../domain/model.ts'
+import {
+  active,
+  deliveries,
+  nextTask,
+  projectOrder,
+} from '../../domain/selectors.ts'
+import { dateKey, duration, weekStart } from '../../domain/dates.ts'
+import { minutesFor } from '../../domain/focus.ts'
+export function draftReview(w: Workspace) {
+  return {
+    best:
+      w.tasks
+        .filter(
+          (t) =>
+            t.done &&
+            (t.completedOn || w.seedDay) === dateKey() &&
+            t.area !== 'life',
+        )
+        .map((t) => t.title)
+        .join('、') || '今天还没有已完成事项。',
+    stuck:
+      active(w)
+        .filter((p) => p.block)
+        .map((p) => p.name + ' · ' + p.block)
+        .join('、') || '暂无卡点',
+    next:
+      active(w)
+        .sort(projectOrder)
+        .map((p) => nextTask(w, p)?.title)
+        .find(Boolean) || '梳理下一步任务',
+  }
+}
+export function reportText(
+  w: Workspace,
+  type: 'daily' | 'weekly' | 'stage',
+  personal: boolean,
+  projectId: string,
+) {
+  const from = type === 'weekly' ? dateKey(weekStart(new Date())) : dateKey(),
+    tasks = w.tasks.filter(
+      (t) =>
+        !t.done || type === 'stage' || (t.completedOn || w.seedDay) >= from,
+    )
+  const ps =
+      type === 'stage'
+        ? active(w).filter((p) => p.id === projectId)
+        : active(w),
+    title = [
+      dateKey(),
+      type === 'stage' ? ps[0]?.name : '',
+      { daily: '日报', weekly: '周报', stage: '阶段汇报' }[type],
+      personal ? '个人版' : '工作版',
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    lines = ['# ' + title, '', '## 项目进展']
+  for (const p of ps) {
+    lines.push(
+      '### ' + p.name + ' · ' + p.stages[p.stage] + ' · ' + p.progress + '%',
+      '专注投入 ' + duration(minutesFor(w, p.id, type === 'weekly')),
+    )
+    if (p.block) lines.push('阻塞：' + p.block)
+    lines.push(
+      ...tasks
+        .filter((t) => t.source === p.id)
+        .map((t) => '- [' + (t.done ? 'x' : ' ') + '] ' + t.title),
+      '',
+    )
+  }
+  if (type !== 'stage')
+    lines.push(
+      '## 工作杂活',
+      ...tasks
+        .filter((t) => t.source === 'work')
+        .map((t) => '- [' + (t.done ? 'x' : ' ') + '] ' + t.title),
+      '',
+    )
+  lines.push(
+    '## 交付计划',
+    ...deliveries(w)
+      .filter((p) => ps.includes(p))
+      .map((p) => '- ' + p.due + '　' + p.delivery),
+  )
+  if (personal) {
+    lines.push(
+      '',
+      '## 学习与生活',
+      ...w.topics.map(
+        (t) =>
+          '- ' +
+          t.name +
+          '　' +
+          duration(minutesFor(w, t.id, type === 'weekly')),
+      ),
+      ...tasks
+        .filter((t) => t.area === 'life')
+        .map((t) => '- [' + (t.done ? 'x' : ' ') + '] ' + t.title),
+      '',
+      '## 年度目标',
+      ...goals.map((g) => '- ' + g.name + ' ' + g.pct + '%'),
+    )
+    const rv = w.drafts[dateKey()] || emptyReview()
+    if (Object.values(rv).some(Boolean))
+      lines.push('', '## 今日复盘', ...Object.values(rv).filter(Boolean))
+  }
+  return { title, body: lines.join('\n') }
+}
