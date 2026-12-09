@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "刻间工作室 · 流沙书房本地个人工作台",
+  "description": "刻间工作室 · 面向软件项目交付的本地个人工作台",
   "engines": {
     "node": ">=22.12.0"
   },

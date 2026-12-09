@@ -33,8 +33,8 @@ function Sidebar() {
           <Icon name="glass" />
         </i>
         <div>
-          <b>流沙书房</b>
-          <small>SANDGLASS STUDIO</small>
+          <b>刻间工作室</b>
+          <small>TICKROOM STUDIO</small>
         </div>
       </div>
       <nav>
@@ -98,7 +98,7 @@ function Topbar({ now }: { now: number }) {
         <span>个人工作台</span>
         <b>{pages.find(([id]) => id === page)?.[2]}</b>
       </div>
-      <strong className="brandTitle">流沙书房</strong>
+      <strong className="brandTitle">刻间工作室</strong>
       <div className="push" />
       {busy && (
         <div className="focuspill">

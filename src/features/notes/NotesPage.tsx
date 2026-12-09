@@ -54,7 +54,7 @@ export function NotesPage() {
         }
       />
       <div className="noteLayout">
-        <Panel title="书房笔记">
+        <Panel title="工作室笔记">
           <div className="pad">
             <input
               aria-label="搜索笔记"
@@ -78,7 +78,7 @@ export function NotesPage() {
           </div>
         </Panel>
         <Panel
-          title={'书房笔记 / ' + name + '.md'}
+          title={'工作室笔记 / ' + name + '.md'}
           action={<button onClick={download}>导出 .md</button>}
         >
           <div className="pad">
