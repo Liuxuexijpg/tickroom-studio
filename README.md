@@ -170,6 +170,11 @@ npm run build
 
 **推送仓库前，怎么确认会公开什么？** 用 `git status --short` 和 `git diff --cached` 检查文件与暂存内容。公开分支也包含其提交历史。仓库已忽略 `node_modules/`、`dist/`、本地环境文件和日志；截图、Markdown 和客户资料不会因为是私人文件而自动被忽略。[忽略规则](.gitignore)
 
+## 贡献者
+
+- **Liuxuexijpg** 负责产品设计、V14 工作室原型和项目维护。[GitHub 主页](https://github.com/Liuxuexijpg)
+- **OpenAI Codex（GPT 编程助手）** 协助将原型实现为 React 工作台，编写了项目流程与专注计时的回归测试，并参与撰写开发文档。[GitHub 主页](https://github.com/codex)
+
 ## 许可
 
 项目源码的使用许可尚待维护者选定。随应用分发的 Geist 和 Geist Mono 字体采用 SIL Open Font License 1.1，许可文本随仓库提供。[Geist](public/licenses/Geist.txt) · [Geist Mono](public/licenses/Geist-Mono.txt)
