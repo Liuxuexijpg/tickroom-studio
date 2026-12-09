@@ -173,3 +173,10 @@ npm run build
 ## 许可
 
 项目源码的使用许可尚待维护者选定。随应用分发的 Geist 和 Geist Mono 字体采用 SIL Open Font License 1.1，许可文本随仓库提供。[Geist](public/licenses/Geist.txt) · [Geist Mono](public/licenses/Geist-Mono.txt)
+
+## 致谢
+
+感谢 Zhong0118 和赛博老爸分享他们的作品。
+
+- **流沙 · Sandglass**（Zhong0118）将长期项目拆成阶段、任务和交付物。刻间参考了这一组织方式，也借鉴了流沙把专注计时、每日复盘和周报串起来的做法。[项目仓库](https://github.com/Zhong0118/sandglass)
+- **Workstation OPC · 开发者工作台**（赛博老爸，cyberdaddyleo）用机房里的设备代表不同项目。刻间首页沿用了这种空间化的表达，每个项目占一个工位，点开就能看到阻塞原因、下一步任务和验收节点。[项目仓库](https://github.com/cyberdaddyleo/workstation-OPC) · [原项目使用许可](https://github.com/cyberdaddyleo/workstation-OPC/blob/main/LICENSE)
