@@ -1,0 +1,309 @@
+import { useRef, useState, type FormEvent } from 'react'
+import { active } from '../../domain/selectors'
+import { dateKey } from '../../domain/dates'
+import type { Project } from '../../domain/model'
+import {
+  workflows,
+  projectStages,
+  saveProject,
+  stageSuggestion,
+  type StageRow,
+} from '../../domain/workflow'
+import { useWorkspace, update, ui, notify } from '../../store/workspace'
+
+const newStage = (name: string): StageRow => ({ id: crypto.randomUUID(), name })
+export function ProjectEditor({ id }: { id?: string }) {
+  const project = useWorkspace((s) => s.data.projects.find((p) => p.id === id))
+  const [template, setTemplate] = useState(id ? 'existing' : 'contract')
+  const [stages, setStages] = useState<StageRow[]>(() =>
+    project ? projectStages(project) : workflows[0].stages.map(newStage),
+  )
+  const [current, setCurrent] = useState(stages[project?.stage || 0].id)
+  const [expanded, setExpanded] = useState(false)
+  const [error, setError] = useState('')
+  const dueRef = useRef<HTMLInputElement>(null),
+    deliveryRef = useRef<HTMLInputElement>(null)
+  const currentName = stages.find((s) => s.id === current)?.name || ''
+  function applyTemplate(key: string) {
+    const selected = workflows.find((w) => w.id === key)
+    if (!selected) return
+    const next = selected.stages.map(
+      (name) => stages.find((s) => s.name === name) || newStage(name),
+    )
+    setTemplate(key)
+    setStages(next)
+    setError('')
+    if (!next.some((s) => s.id === current)) setCurrent(next[0].id)
+    setExpanded(key === 'custom')
+  }
+  function changeStages(next: StageRow[]) {
+    setStages(next)
+    setTemplate('edited')
+    setError('')
+    if (!next.some((s) => s.id === current)) {
+      const oldIndex = stages.findIndex((s) => s.id === current)
+      setCurrent(next[Math.min(oldIndex, next.length - 1)]?.id || '')
+    }
+  }
+  function move(index: number, offset: number) {
+    const next = [...stages]
+    ;[next[index], next[index + offset]] = [next[index + offset], next[index]]
+    changeStages(next)
+  }
+  function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const form = new FormData(e.currentTarget)
+    const value = (key: string) => String(form.get(key) || '').trim()
+    const names = stages.map((s) => s.name.trim())
+    if (names.some((n) => !n) || new Set(names).size !== names.length) {
+      setExpanded(true)
+      setError('请为每个阶段填写不同的名称。')
+      return
+    }
+    if (!!value('due') !== !!value('delivery')) {
+      const input = value('due') ? deliveryRef.current : dueRef.current
+      input?.setCustomValidity('请同时填写交付物和交付日期')
+      input?.reportValidity()
+      return
+    }
+    const next: Project = {
+      id: id || crypto.randomUUID(),
+      name: value('name'),
+      stages: names,
+      stageIds: stages.map((s) => s.id),
+      stage: stages.findIndex((s) => s.id === current),
+      color: project?.color || '#5b8cff',
+      progress: Number(value('progress')),
+      start: value('start'),
+      block: value('block'),
+      delivery: value('delivery'),
+      due: value('due'),
+      archived: project?.archived ?? false,
+    }
+    update((w) => saveProject(w, next, !!id))
+    ui({ dialog: null, drawer: { kind: 'project', id: next.id } })
+    notify('项目已保存')
+  }
+  function archive() {
+    if (!project) return
+    const w = useWorkspace.getState().data
+    if (
+      w.timer.source === id &&
+      ['running', 'paused'].includes(w.timer.phase)
+    ) {
+      notify('请先结束该项目的专注')
+      return
+    }
+    update((w) => ({
+      ...w,
+      projects: w.projects.map((p) =>
+        p.id === id ? { ...p, archived: true } : p,
+      ),
+      timer:
+        w.timer.source === id
+          ? {
+              ...w.timer,
+              source: active(w).find((p) => p.id !== id)?.id || w.topics[0].id,
+            }
+          : w.timer,
+    }))
+    ui({ drawer: null, dialog: null })
+    notify('已归档，可在已归档列表中恢复')
+  }
+  return (
+    <form
+      onSubmit={save}
+      onInput={() => {
+        dueRef.current?.setCustomValidity('')
+        deliveryRef.current?.setCustomValidity('')
+      }}
+    >
+      <label>
+        项目名称
+        <input
+          name="name"
+          required
+          pattern={'.*\\S.*'}
+          maxLength={36}
+          defaultValue={project?.name}
+          autoFocus
+        />
+      </label>
+      <div className="two">
+        <label>
+          流程模板
+          <select
+            value={template}
+            onChange={(e) => applyTemplate(e.target.value)}
+          >
+            {['existing', 'edited'].includes(template) && (
+              <option value={template}>
+                {template === 'existing' ? '当前项目流程' : '已自定义流程'}
+              </option>
+            )}
+            {workflows.map((w) => (
+              <option value={w.id} key={w.id}>
+                {w.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          当前阶段
+          <select value={current} onChange={(e) => setCurrent(e.target.value)}>
+            {stages.map((s, i) => (
+              <option key={s.id} value={s.id}>
+                {i + 1}. {s.name || '新阶段'}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="flowBox">
+        <button
+          type="button"
+          className="flowToggle"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          <b>阶段设置</b>
+          <span>
+            {stages.length} 个阶段　{expanded ? '收起 ▴' : '展开 ▾'}
+          </span>
+        </button>
+        {expanded ? (
+          <>
+            <div className="stageList">
+              {stages.map((s, i) => (
+                <div className="stageEdit" key={s.id}>
+                  <small>{String(i + 1).padStart(2, '0')}</small>
+                  <input
+                    aria-label={'阶段 ' + (i + 1) + ' 名称'}
+                    value={s.name}
+                    maxLength={32}
+                    onChange={(e) =>
+                      changeStages(
+                        stages.map((row) =>
+                          row.id === s.id
+                            ? { ...row, name: e.target.value }
+                            : row,
+                        ),
+                      )
+                    }
+                  />
+                  <button
+                    type="button"
+                    aria-label={'上移阶段 ' + (i + 1)}
+                    disabled={!i}
+                    onClick={() => move(i, -1)}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={'下移阶段 ' + (i + 1)}
+                    disabled={i === stages.length - 1}
+                    onClick={() => move(i, 1)}
+                  >
+                    ↓
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={'移除阶段 ' + (i + 1)}
+                    disabled={stages.length === 1}
+                    onClick={() =>
+                      changeStages(stages.filter((row) => row.id !== s.id))
+                    }
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="link blue"
+              onClick={() => changeStages([...stages, newStage('')])}
+            >
+              ＋ 添加阶段
+            </button>
+          </>
+        ) : (
+          <p className="flowHint">
+            {stageSuggestion(currentName) ||
+              stages.map((s) => s.name).join(' → ')}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="red">
+            {error}
+          </p>
+        )}
+      </div>
+      <div className="two">
+        <label>
+          项目开始日
+          <input
+            name="start"
+            type="date"
+            required
+            defaultValue={project?.start || dateKey()}
+          />
+        </label>
+        <label>
+          总进度（%）
+          <input
+            name="progress"
+            type="number"
+            min="0"
+            max="100"
+            required
+            defaultValue={project?.progress || 0}
+          />
+        </label>
+      </div>
+      <label>
+        阻塞原因
+        <input
+          name="block"
+          maxLength={100}
+          defaultValue={project?.block}
+          placeholder="无阻塞时留空"
+        />
+      </label>
+      <div className="two">
+        <label>
+          项目交付物
+          <input
+            name="delivery"
+            ref={deliveryRef}
+            maxLength={50}
+            defaultValue={project?.delivery}
+          />
+        </label>
+        <label>
+          交付日期
+          <input
+            type="date"
+            name="due"
+            ref={dueRef}
+            defaultValue={project?.due}
+          />
+        </label>
+      </div>
+      <div className="actions">
+        <button className="primary" type="submit">
+          保存项目
+        </button>
+        <button type="button" onClick={() => ui({ dialog: null })}>
+          取消
+        </button>
+        {project && (
+          <button type="button" onClick={archive}>
+            归档项目
+          </button>
+        )}
+      </div>
+    </form>
+  )
+}

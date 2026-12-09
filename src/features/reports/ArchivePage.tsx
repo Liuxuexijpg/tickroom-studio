@@ -62,8 +62,7 @@ export function AssistantPage() {
       <Panel title="报告草稿">
         <div className="pad">
           <p>
-            V0.1 使用本地模板生成 Markdown。复制提示词后，可在自己的 AI
-            助手中润色。
+            使用本地模板生成 Markdown。复制提示词后，可在自己的 AI 助手中润色。
           </p>
           <div className="actions">
             {(['daily', 'weekly', 'stage'] as const).map((v, i) => (

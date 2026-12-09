@@ -127,7 +127,7 @@ export function RightPanel({ now }: { now: number }) {
         {deliveries(w)
           .filter((p) => dayGap(p.due) <= 3)
           .map((p) => (
-            <p key={p.id}>
+            <p key={p.key}>
               {p.delivery} · {dueLabel(p.due)}
             </p>
           ))}

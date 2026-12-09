@@ -164,7 +164,7 @@ export function Settings() {
             连接状态用于界面演示。工作数据保存在当前浏览器；笔记可以导出为
             Markdown。
           </p>
-          <small>刻间工作室 · v0.1.0</small>
+          <small>刻间工作室 · v0.2.0</small>
         </div>
       </Panel>
     </>

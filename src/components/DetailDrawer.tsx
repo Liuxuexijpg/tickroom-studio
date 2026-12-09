@@ -7,6 +7,8 @@ import {
   update,
   notify,
 } from '../store/workspace'
+import { ProjectWorkflow } from '../features/work/ProjectActions'
+import { nextDeliveryDate, projectStages } from '../domain/workflow'
 import { active, nextTask } from '../domain/selectors'
 import { goals, rooms, type Room, type Project } from '../domain/model'
 import { duration } from '../domain/dates'
@@ -21,7 +23,15 @@ function ProjectDetails({ p }: { p: Project }) {
     n = nextTask(w, p)
   return (
     <article className="projectDetails">
-      <Status p={p} />
+      <div className="projectState">
+        <Status p={p} />
+        <button
+          className="link red"
+          onClick={() => ui({ dialog: { kind: 'deleteProject', id: p.id } })}
+        >
+          删除项目
+        </button>
+      </div>
       {p.block && (
         <p className="risk">
           <b>阻塞原因</b>　{p.block}
@@ -43,7 +53,7 @@ function ProjectDetails({ p }: { p: Project }) {
           ['当前阶段', p.stages[p.stage]],
           ['整体进度', p.progress + '%'],
           ['本周专注', duration(minutesFor(w, p.id, true))],
-          ['最近交付日', p.due || '未排期'],
+          ['最近交付日', nextDeliveryDate(p) || '未排期'],
         ].map(([k, v]) => (
           <div key={k}>
             <dt>{k}</dt>
@@ -51,14 +61,7 @@ function ProjectDetails({ p }: { p: Project }) {
           </div>
         ))}
       </dl>
-      <div className="nodes">
-        {p.stages.map((s, i) => (
-          <span className={i === p.stage ? 'on' : ''} key={i}>
-            {i < p.stage ? '✓ ' : ''}
-            {s}
-          </span>
-        ))}
-      </div>
+      <ProjectWorkflow p={p} />
       {p.delivery && (
         <p>
           {p.delivery}　{p.due}
@@ -78,7 +81,11 @@ function ProjectDetails({ p }: { p: Project }) {
       {w.tasks
         .filter((t) => t.source === p.id)
         .map((t) => (
-          <TaskCheck key={t.id} t={t} />
+          <TaskCheck
+            key={t.id}
+            t={t}
+            stage={projectStages(p).find((s) => s.id === t.stageId)?.name}
+          />
         ))}
       <div className="actions">
         {p.archived ? (
@@ -132,6 +139,8 @@ export function DetailDrawer() {
     }
   }, [drawer])
   if (!drawer) return null
+  if (drawer.kind === 'project' && !w.projects.some((p) => p.id === drawer.id))
+    return null
   const p = w.projects.find((p) => p.id === drawer.id),
     room = drawer.id as Room
   return (

@@ -1,0 +1,369 @@
+import { useState, type FormEvent } from 'react'
+import {
+  acceptanceStates,
+  type Milestone,
+  type Project,
+} from '../../domain/model'
+import { active } from '../../domain/selectors'
+import {
+  deleteProject,
+  projectStages,
+  stageSuggestion,
+} from '../../domain/workflow'
+import { useWorkspace, useUI, ui, update, notify } from '../../store/workspace'
+import { Icon } from '../../components/Icon'
+
+export function CreateMenu() {
+  const w = useWorkspace((s) => s.data),
+    drawer = useUI((s) => s.drawer)
+  const project = active(w).find(
+    (p) => drawer?.kind === 'project' && p.id === drawer.id,
+  )?.id
+  return (
+    <div className="createGrid">
+      <button onClick={() => ui({ dialog: { kind: 'project' } })}>
+        <Icon name="folder" />
+        <b>新建项目</b>
+        <small>选择交付流程</small>
+      </button>
+      <button onClick={() => ui({ dialog: { kind: 'task', source: project } })}>
+        <Icon name="list" />
+        <b>新建任务</b>
+        <small>安排阶段工作</small>
+      </button>
+      <button
+        onClick={() =>
+          ui({
+            dialog: { kind: 'task', source: project, itemType: 'requirement' },
+          })
+        }
+      >
+        <Icon name="layers" />
+        <b>新建需求</b>
+        <small>记录范围和预期</small>
+      </button>
+      <button
+        onClick={() =>
+          ui({ dialog: { kind: 'task', source: project, itemType: 'bug' } })
+        }
+      >
+        <Icon name="flag" />
+        <b>登记缺陷</b>
+        <small>跟踪问题与修复</small>
+      </button>
+      <button
+        disabled={!active(w).length}
+        onClick={() => ui({ dialog: { kind: 'milestone', project } })}
+      >
+        <Icon name="flag" />
+        <b>新建验收节点</b>
+        <small>
+          {active(w).length ? '约定交付物与通过条件' : '先创建一个在办项目'}
+        </small>
+      </button>
+      <button onClick={() => ui({ dialog: { kind: 'note' } })}>
+        <Icon name="book" />
+        <b>新建笔记</b>
+        <small>记录评审或会议纪要</small>
+      </button>
+    </div>
+  )
+}
+
+export function DeleteProjectDialog({ id }: { id: string }) {
+  const w = useWorkspace((s) => s.data),
+    project = w.projects.find((p) => p.id === id)
+  if (!project) return <p>该项目已删除。</p>
+  const busy =
+    w.timer.source === id && ['running', 'paused'].includes(w.timer.phase)
+  return (
+    <>
+      <p>
+        永久删除「<strong>{project.name}</strong>」？
+      </p>
+      <p className="help">
+        随项目删除 {w.tasks.filter((t) => t.source === id).length} 项任务、
+        {project.milestones?.length || 0}{' '}
+        个验收节点及该项目的专注记录。已存档的报告和独立笔记会保留。
+      </p>
+      {busy && <p className="red">当前专注也会结束。</p>}
+      <div className="actions">
+        <button autoFocus onClick={() => ui({ dialog: null })}>
+          取消
+        </button>
+        <button
+          className="danger"
+          onClick={() => {
+            update((w) => deleteProject(w, id))
+            ui({ dialog: null, drawer: null })
+            notify('项目已删除')
+          }}
+        >
+          确认删除项目
+        </button>
+      </div>
+    </>
+  )
+}
+
+export function MilestoneEditor({
+  project: initial,
+  id,
+}: {
+  project?: string
+  id?: string
+}) {
+  const w = useWorkspace((s) => s.data),
+    projects = active(w)
+  const [projectId, setProject] = useState(initial || projects[0]?.id || ''),
+    [removing, setRemoving] = useState(false)
+  const p = projects.find((p) => p.id === projectId),
+    m = p?.milestones?.find((m) => m.id === id)
+  function persist(change: (items: Milestone[]) => Milestone[]) {
+    update((w) => ({
+      ...w,
+      projects: w.projects.map((p) =>
+        p.id === projectId && !p.archived
+          ? { ...p, milestones: change(p.milestones || []) }
+          : p,
+      ),
+    }))
+    ui({ dialog: null, drawer: { kind: 'project', id: projectId } })
+  }
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (!p || (id && !m)) return
+    const f = new FormData(e.currentTarget),
+      get = (key: string) => String(f.get(key) || '').trim()
+    const node: Milestone = {
+      id: id || crypto.randomUUID(),
+      title: get('title'),
+      stageId: get('stage') || undefined,
+      due: get('due'),
+      deliverable: get('deliverable'),
+      criteria: get('criteria'),
+      result: get('result') as Milestone['result'],
+      record: get('record'),
+    }
+    persist((items) =>
+      id ? items.map((n) => (n.id === id ? node : n)) : [...items, node],
+    )
+    notify('验收节点已保存')
+  }
+  if (!p || (id && !m)) return <p>当前没有可编辑的项目或节点。</p>
+  const stages = projectStages(p)
+  return (
+    <form onSubmit={submit}>
+      <label>
+        所属项目
+        <select
+          value={projectId}
+          disabled={!!id}
+          onChange={(e) => setProject(e.target.value)}
+        >
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        验收节点名称
+        <input
+          autoFocus
+          name="title"
+          required
+          pattern={'.*\\S.*'}
+          maxLength={60}
+          defaultValue={m?.title}
+          placeholder="例如：一期核心功能验收"
+        />
+      </label>
+      <div className="two">
+        <label>
+          所属阶段
+          <select
+            key={projectId}
+            name="stage"
+            defaultValue={m ? m.stageId || '' : stages[p.stage]?.id}
+          >
+            <option value="">项目级节点</option>
+            {stages.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          计划验收日
+          <input name="due" type="date" required defaultValue={m?.due} />
+        </label>
+      </div>
+      <label>
+        交付物
+        <input
+          name="deliverable"
+          required
+          pattern={'.*\\S.*'}
+          maxLength={150}
+          defaultValue={m?.deliverable}
+          placeholder="例如：测试报告、部署包和使用手册"
+        />
+      </label>
+      <label>
+        通过条件
+        <textarea
+          name="criteria"
+          maxLength={1500}
+          defaultValue={m?.criteria}
+          placeholder="例如：约定用例全部通过，阻断性缺陷清零，客户代表签字"
+        />
+      </label>
+      <label>
+        验收状态
+        <select name="result" defaultValue={m?.result || 'pending'}>
+          {Object.entries(acceptanceStates).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        验收记录
+        <textarea
+          name="record"
+          maxLength={2000}
+          defaultValue={m?.record}
+          placeholder="记录评审结论、签字单编号或待整改项"
+        />
+      </label>
+      <div className="actions">
+        <button className="primary" type="submit">
+          保存节点
+        </button>
+        <button type="button" onClick={() => ui({ dialog: null })}>
+          取消
+        </button>
+        {m && !removing && (
+          <button
+            type="button"
+            className="link red"
+            onClick={() => setRemoving(true)}
+          >
+            删除节点
+          </button>
+        )}
+      </div>
+      {removing && (
+        <div className="actions">
+          <span>删除此验收节点？</span>
+          <button type="button" onClick={() => setRemoving(false)}>
+            保留节点
+          </button>
+          <button
+            type="button"
+            className="danger"
+            onClick={() => {
+              persist((items) => items.filter((n) => n.id !== id))
+              notify('节点已删除')
+            }}
+          >
+            确认删除节点
+          </button>
+        </div>
+      )}
+    </form>
+  )
+}
+
+export function ProjectWorkflow({ p }: { p: Project }) {
+  const stages = projectStages(p),
+    current = stages[p.stage],
+    suggestion = stageSuggestion(current.name)
+  const milestones = [...(p.milestones || [])].sort((a, b) =>
+    a.due.localeCompare(b.due),
+  )
+  return (
+    <>
+      <div className="flowBox">
+        <div className="flowSummary">
+          <small>
+            当前阶段 · {p.stage + 1} / {stages.length}
+          </small>
+          <b>{current.name}</b>
+        </div>
+        {suggestion && <p className="flowHint">{suggestion}</p>}
+        {!p.archived && (
+          <div className="actions">
+            <button
+              onClick={() =>
+                ui({
+                  dialog: {
+                    kind: 'task',
+                    source: p.id,
+                    stageId: current.id,
+                    title: suggestion,
+                  },
+                })
+              }
+            >
+              ＋ 阶段任务
+            </button>
+            <button
+              onClick={() => ui({ dialog: { kind: 'project', id: p.id } })}
+            >
+              调整流程
+            </button>
+          </div>
+        )}
+        <details>
+          <summary>查看全部阶段</summary>
+          <ol className="flowSteps">
+            {stages.map((s) => (
+              <li
+                key={s.id}
+                aria-current={s.id === current.id ? 'step' : undefined}
+              >
+                {s.name}
+              </li>
+            ))}
+          </ol>
+        </details>
+      </div>
+      <div className="subhead">
+        <h3>验收节点 · {milestones.length}</h3>
+        {!p.archived && (
+          <button
+            className="link blue"
+            onClick={() => ui({ dialog: { kind: 'milestone', project: p.id } })}
+          >
+            ＋ 验收节点
+          </button>
+        )}
+      </div>
+      {milestones.map((m) => (
+        <div className="milestoneRow" key={m.id}>
+          <button
+            disabled={p.archived}
+            onClick={() =>
+              ui({ dialog: { kind: 'milestone', project: p.id, id: m.id } })
+            }
+          >
+            <b>{m.title}</b>
+            <small>
+              {m.due} ·{' '}
+              {stages.find((s) => s.id === m.stageId)?.name || '项目级节点'}
+            </small>
+          </button>
+          <span className={'nodeStatus ' + m.result}>
+            {acceptanceStates[m.result]}
+          </span>
+        </div>
+      ))}
+      {!milestones.length && <p className="help">可按合同批次分别安排验收。</p>}
+    </>
+  )
+}

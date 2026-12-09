@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Project, Task } from '../../domain/model'
+import { nextDeliveryDate } from '../../domain/workflow'
 import { dayGap } from '../../domain/dates'
 import { usePalette } from './palette'
 import { ui } from '../../store/workspace'
@@ -78,7 +79,7 @@ export function Workstation({
         </text>
       </g>
     )
-  const gap = dayGap(p.due),
+  const gap = dayGap(nextDeliveryDate(p)),
     near = gap <= 3,
     led = p.block ? '#ef4444' : focused ? '#38bdf8' : '#22c55e',
     state = p.block ? '#ef4444' : near ? '#f59e0b' : '#10b981',
@@ -150,8 +151,11 @@ export function Workstation({
         {p.block ? 'BLOCK' : p.progress + '%'}
       </text>
       <text x="21" y="45" fontSize="10.5" className="mono" fill="#8d9abb">
-        STG {p.stage + 1}/{p.stages.length} · {p.stages[p.stage]} · TSK{' '}
-        {tasks.filter((t) => t.done).length}/{tasks.length}
+        <title>{p.stages[p.stage]}</title>STG {p.stage + 1}/{p.stages.length} ·{' '}
+        {p.stages[p.stage].length > 5
+          ? p.stages[p.stage].slice(0, 4) + '…'
+          : p.stages[p.stage]}{' '}
+        · TSK {tasks.filter((t) => t.done).length}/{tasks.length}
       </text>
       {rep(20, (i) => (
         <rect

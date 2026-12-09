@@ -71,7 +71,10 @@ export function minutesFor(
     valid = week
       ? dateKey(weekStart(new Date(w.seedDay + 'T12:00:00'))) === dateKey(start)
       : w.seedDay === dateKey(date)
-  let ms = (valid ? baseline[id]?.[week ? 1 : 0] || 0 : 0) * 60000
+  const sourceExists =
+    w.projects.some((p) => p.id === id) || w.topics.some((t) => t.id === id)
+  let ms =
+    (valid && sourceExists ? baseline[id]?.[week ? 1 : 0] || 0 : 0) * 60000
   for (const it of w.sessions)
     if (it.source === id)
       ms += Math.max(0, Math.min(it.end, now) - Math.max(it.start, +start))
@@ -87,7 +90,10 @@ export function minutesFor(
 export function rounds(w: Workspace, now = Date.now()) {
   const date = dateKey(new Date(now))
   return (
-    Number(w.seedDay === date) * 3 +
+    (w.seedDay === date
+      ? w.projects.filter((p) => p.id === 'p1' || p.id === 'p3').length +
+        Number(w.topics.some((t) => t.id === 's1'))
+      : 0) +
     w.sessions.filter((s) => s.round && dateKey(new Date(s.end)) === date)
       .length
   )

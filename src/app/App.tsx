@@ -110,9 +110,9 @@ function Topbar({ now }: { now: number }) {
           <button onClick={endFocus}>结束</button>
         </div>
       )}
-      <button onClick={() => ui({ dialog: { kind: 'task' } })}>
+      <button onClick={() => ui({ dialog: { kind: 'create' } })}>
         <Icon name="plus" />
-        新建任务
+        新建
       </button>
       <button
         className="primary"

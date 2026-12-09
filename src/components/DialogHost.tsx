@@ -2,7 +2,13 @@ import { useRef, useEffect, useState, useMemo } from 'react'
 import { useWorkspace, useUI, ui, update, notify } from '../store/workspace'
 import { active } from '../domain/selectors'
 import { Icon } from './Icon'
-import { ProjectEditor, TaskEditor, NoteEditor } from './Editors'
+import { ProjectEditor } from '../features/work/ProjectEditor'
+import {
+  CreateMenu,
+  DeleteProjectDialog,
+  MilestoneEditor,
+} from '../features/work/ProjectActions'
+import { TaskEditor, NoteEditor } from './Editors'
 import { FocusControls } from '../features/studio/FloorPlan'
 import { reportText } from '../features/reports/reports'
 import type { Dialog } from '../domain/model'
@@ -125,8 +131,22 @@ export function DialogHost() {
       : modal.kind === 'task'
         ? modal.id
           ? '编辑任务'
-          : '新建任务'
-        : { report: 'AI 报告', note: '新笔记', focus: '专注计时' }[modal.kind]
+          : modal.itemType === 'bug'
+            ? '登记缺陷'
+            : modal.itemType === 'requirement'
+              ? '新建需求'
+              : '新建任务'
+        : {
+            report: 'AI 报告',
+            note: '新笔记',
+            focus: '专注计时',
+            create: '新建',
+            deleteProject: '删除项目',
+            milestone:
+              modal.kind === 'milestone' && modal.id
+                ? '编辑验收节点'
+                : '新建验收节点',
+          }[modal.kind]
   return (
     <dialog
       ref={ref}
@@ -155,7 +175,13 @@ export function DialogHost() {
         </button>
       </div>
       <div className="dialogBody">
-        {modal.kind === 'task' ? (
+        {modal.kind === 'create' ? (
+          <CreateMenu />
+        ) : modal.kind === 'milestone' ? (
+          <MilestoneEditor {...modal} />
+        ) : modal.kind === 'deleteProject' ? (
+          <DeleteProjectDialog id={modal.id} />
+        ) : modal.kind === 'task' ? (
           <TaskEditor {...modal} />
         ) : modal.kind === 'project' ? (
           <ProjectEditor {...modal} />

@@ -12,11 +12,28 @@ export type Page =
 export type Mode = 'today' | 'week' | 'night'
 export type Priority = 'high' | 'medium' | 'low'
 export type Status = 'todo' | 'doing' | 'waiting'
+export const acceptanceStates = {
+  pending: '待验收',
+  revision: '待整改',
+  accepted: '已通过',
+}
+export interface Milestone {
+  id: string
+  title: string
+  stageId?: string
+  due: string
+  deliverable: string
+  criteria: string
+  result: keyof typeof acceptanceStates
+  record: string
+}
 export interface Project {
   id: string
   name: string
   color: string
   stages: string[]
+  stageIds?: string[]
+  milestones?: Milestone[]
   stage: number
   progress: number
   block: string
@@ -25,7 +42,18 @@ export interface Project {
   due: string
   start: string
 }
+export const itemTypes = {
+  task: '任务',
+  bid: '投标事项',
+  requirement: '需求',
+  test: '测试项',
+  bug: '缺陷',
+  fix: '验收整改',
+}
+export type ItemType = keyof typeof itemTypes
 export interface Task {
+  itemType?: ItemType
+  description?: string
   id: string
   title: string
   area: Area
@@ -33,6 +61,7 @@ export interface Task {
   priority: Priority
   status: Status
   done: boolean
+  stageId?: string
   completedOn?: string
   due: string
 }
@@ -76,7 +105,17 @@ export interface Workspace {
   mcp: boolean
 }
 export type Dialog =
-  | { kind: 'task'; id?: string; source?: string }
+  | {
+      kind: 'task'
+      id?: string
+      source?: string
+      title?: string
+      stageId?: string
+      itemType?: ItemType
+    }
+  | { kind: 'deleteProject'; id: string }
+  | { kind: 'milestone'; project?: string; id?: string }
+  | { kind: 'create' }
   | { kind: 'project'; id?: string }
   | { kind: 'report'; type: 'daily' | 'weekly' | 'stage'; project?: string }
   | { kind: 'note'; topic?: string }

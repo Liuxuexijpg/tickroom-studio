@@ -1,11 +1,12 @@
 import type { Project, Task, Workspace } from './model.ts'
 import { areas } from './model.ts'
+import { projectDates, nextDeliveryDate } from './workflow.ts'
 import { dayGap } from './dates.ts'
 export const active = (w: Workspace) => w.projects.filter((p) => !p.archived)
 export function projectOrder(a: Project, b: Project) {
   return (
     Number(!!b.block) - Number(!!a.block) ||
-    (a.due || '9999').localeCompare(b.due || '9999')
+    (nextDeliveryDate(a) || '9999').localeCompare(nextDeliveryDate(b) || '9999')
   )
 }
 export function taskOrder(a: Task, b: Task) {
@@ -25,7 +26,7 @@ export function nextTask(w: Workspace, p: Project) {
 export function status(p: Project) {
   if (p.archived) return '已归档'
   if (p.block) return '阻塞'
-  return dayGap(p.due) <= 3 ? '临近交付' : '正常推进'
+  return dayGap(nextDeliveryDate(p)) <= 3 ? '临近交付' : '正常推进'
 }
 export const sources = (w: Workspace) => [...w.projects, ...w.topics]
 export const sourceName = (w: Workspace, id: string) =>
@@ -33,5 +34,14 @@ export const sourceName = (w: Workspace, id: string) =>
   (id === 'work' ? '工作杂活' : areas[id as keyof typeof areas] || '无归属')
 export const deliveries = (w: Workspace) =>
   active(w)
-    .filter((p) => p.due)
+    .flatMap((p) =>
+      projectDates(p)
+        .filter((d) => !d.accepted)
+        .map((d) => ({
+          ...d,
+          key: p.id + '/' + d.key,
+          id: p.id,
+          name: p.name,
+        })),
+    )
     .sort((a, b) => a.due.localeCompare(b.due))

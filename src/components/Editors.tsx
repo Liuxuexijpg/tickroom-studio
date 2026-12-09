@@ -1,14 +1,16 @@
-import { useRef, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useWorkspace, ui, update, notify } from '../store/workspace'
+import { projectStages } from '../domain/workflow'
 import { active } from '../domain/selectors'
 import {
+  itemTypes,
+  type ItemType,
   statusLabels,
   priorityLabels,
   type Status,
   type Priority,
   type Area,
   type Task,
-  type Project,
 } from '../domain/model'
 import { dateKey } from '../domain/dates'
 import { openNote } from '../features/notes/NotesPage'
@@ -25,11 +27,27 @@ function Actions() {
     </div>
   )
 }
-export function TaskEditor({ id, source }: { id?: string; source?: string }) {
+export function TaskEditor({
+  id,
+  source,
+  title: suggestedTitle,
+  stageId,
+  itemType,
+}: {
+  id?: string
+  source?: string
+  title?: string
+  stageId?: string
+  itemType?: ItemType
+}) {
   const w = useWorkspace((s) => s.data),
     t = w.tasks.find((t) => t.id === id),
     ps = active(w)
   const archived = w.projects.find((p) => p.id === t?.source && p.archived)
+  const [selectedSource, setSource] = useState(t?.source || source || 'work')
+  const [kind, setKind] = useState<ItemType>(t?.itemType || itemType || 'task')
+  const project = w.projects.find((p) => p.id === selectedSource)
+  const stages = project ? projectStages(project) : []
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = new FormData(e.currentTarget),
@@ -46,7 +64,10 @@ export function TaskEditor({ id, source }: { id?: string; source?: string }) {
     const task: Task = {
       id: t?.id || crypto.randomUUID(),
       title,
+      itemType: kind,
+      description: value(f, 'description'),
       source: src,
+      stageId: project ? value(f, 'stage') || undefined : undefined,
       area,
       done: st === 'done',
       completedOn: st === 'done' ? t?.completedOn || dateKey() : undefined,
@@ -66,19 +87,23 @@ export function TaskEditor({ id, source }: { id?: string; source?: string }) {
   return (
     <form onSubmit={submit}>
       <label>
-        任务名称
+        {itemTypes[kind]}名称
         <input
           name="title"
           required
           pattern={'.*\\S.*'}
           maxLength={100}
-          defaultValue={t?.title}
+          defaultValue={t?.title || suggestedTitle}
           autoFocus
         />
       </label>
       <label>
         所属项目 / 来源
-        <select name="source" defaultValue={t?.source || source || 'work'}>
+        <select
+          name="source"
+          value={selectedSource}
+          onChange={(e) => setSource(e.target.value)}
+        >
           {[
             { id: 'work', name: '工作杂活' },
             { id: 'study', name: '其他学习' },
@@ -93,6 +118,41 @@ export function TaskEditor({ id, source }: { id?: string; source?: string }) {
           ))}
         </select>
       </label>
+      <label>
+        事项类型
+        <select
+          value={kind}
+          onChange={(e) => setKind(e.target.value as ItemType)}
+        >
+          {Object.entries(itemTypes).map(([k, label]) => (
+            <option key={k} value={k}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {project && (
+        <label>
+          所属阶段
+          <select
+            key={project.id}
+            name="stage"
+            defaultValue={
+              t?.source === project.id
+                ? t.stageId || ''
+                : (source === project.id ? stageId : undefined) ||
+                  stages[project.stage].id
+            }
+          >
+            <option value="">项目通用</option>
+            {stages.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <div className="two">
         <label>
           优先级
@@ -122,148 +182,22 @@ export function TaskEditor({ id, source }: { id?: string; source?: string }) {
           ))}
         </select>
       </label>
-      <Actions />
-    </form>
-  )
-}
-export function ProjectEditor({ id }: { id?: string }) {
-  const w = useWorkspace((s) => s.data),
-    p = w.projects.find((x) => x.id === id),
-    stages = p?.stages || ['筹备', '推进', '验收'],
-    dueRef = useRef<HTMLInputElement>(null),
-    nameRef = useRef<HTMLInputElement>(null)
-  function save(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const f = new FormData(e.currentTarget),
-      name = value(f, 'name'),
-      delivery = value(f, 'delivery'),
-      due = value(f, 'due')
-    if (!name) return
-    if (Boolean(delivery) !== Boolean(due)) {
-      const el = (delivery ? dueRef : nameRef).current
-      el?.setCustomValidity('请同时填写交付物和交付日期')
-      el?.reportValidity()
-      return
-    }
-    const project: Project = {
-      id: p?.id || crypto.randomUUID(),
-      name,
-      color: p?.color || '#5b8cff',
-      stages,
-      stage: Number(value(f, 'stage')),
-      progress: Number(value(f, 'progress')),
-      block: value(f, 'block'),
-      delivery,
-      due,
-      start: p?.start || dateKey(),
-      archived: false,
-    }
-    update((w) => ({
-      ...w,
-      projects: id
-        ? w.projects.map((x) => (x.id === id ? project : x))
-        : [...w.projects, project],
-    }))
-    ui({ dialog: null })
-    notify('项目已保存')
-  }
-  function archive() {
-    if (!p) return
-    if (
-      w.timer.source === p.id &&
-      ['running', 'paused'].includes(w.timer.phase)
-    ) {
-      notify('请先结束该项目的专注')
-      return
-    }
-    update((w) => ({
-      ...w,
-      projects: w.projects.map((x) =>
-        x.id === id ? { ...x, archived: true } : x,
-      ),
-      timer:
-        w.timer.source === id
-          ? {
-              ...w.timer,
-              source: active(w).find((x) => x.id !== id)?.id || w.topics[0].id,
-            }
-          : w.timer,
-    }))
-    ui({ drawer: null, dialog: null })
-    notify('已归档，可在已归档列表中恢复')
-  }
-  return (
-    <form
-      onSubmit={save}
-      onInput={() => {
-        dueRef.current?.setCustomValidity('')
-        nameRef.current?.setCustomValidity('')
-      }}
-    >
       <label>
-        项目名称
-        <input
-          name="name"
-          required
-          pattern={'.*\\S.*'}
-          maxLength={36}
-          defaultValue={p?.name}
-          autoFocus
+        事项说明
+        <textarea
+          name="description"
+          maxLength={2500}
+          defaultValue={t?.description}
+          placeholder={
+            kind === 'bug'
+              ? '复现步骤、实际结果和期望结果'
+              : kind === 'test'
+                ? '测试条件、操作步骤和预期结果'
+                : '记录范围、要求或相关材料'
+          }
         />
       </label>
-      <div className="two">
-        <label>
-          当前阶段
-          <select name="stage" defaultValue={p?.stage || 0}>
-            {stages.map((n, i) => (
-              <option key={i} value={i}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          总进度（%）
-          <input
-            name="progress"
-            type="number"
-            min={0}
-            max={100}
-            required
-            defaultValue={p?.progress || 0}
-          />
-        </label>
-      </div>
-      <label>
-        阻塞原因
-        <input
-          name="block"
-          maxLength={100}
-          defaultValue={p?.block}
-          placeholder="无阻塞时留空"
-        />
-      </label>
-      <div className="two">
-        <label>
-          最近交付物
-          <input
-            name="delivery"
-            ref={nameRef}
-            maxLength={50}
-            defaultValue={p?.delivery}
-          />
-        </label>
-        <label>
-          交付日期
-          <input name="due" ref={dueRef} type="date" defaultValue={p?.due} />
-        </label>
-      </div>
       <Actions />
-      {p && (
-        <button type="button" onClick={archive}>
-          归档项目
-        </button>
-      )}
     </form>
   )
 }

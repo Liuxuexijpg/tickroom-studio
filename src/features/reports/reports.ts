@@ -1,4 +1,10 @@
-import { goals, emptyReview, type Workspace } from '../../domain/model.ts'
+import {
+  goals,
+  emptyReview,
+  acceptanceStates,
+  itemTypes,
+  type Workspace,
+} from '../../domain/model.ts'
 import {
   active,
   deliveries,
@@ -60,11 +66,36 @@ export function reportText(
       '### ' + p.name + ' · ' + p.stages[p.stage] + ' · ' + p.progress + '%',
       '专注投入 ' + duration(minutesFor(w, p.id, type === 'weekly')),
     )
+    for (const node of p.milestones || []) {
+      lines.push(
+        '- 验收 · ' +
+          node.title +
+          '（' +
+          node.due +
+          '） · ' +
+          acceptanceStates[node.result] +
+          ' · ' +
+          node.deliverable,
+      )
+      if (type === 'stage' && node.criteria)
+        lines.push('  通过条件：' + node.criteria)
+      if (type === 'stage' && node.record)
+        lines.push('  验收记录：' + node.record)
+    }
     if (p.block) lines.push('阻塞：' + p.block)
     lines.push(
       ...tasks
         .filter((t) => t.source === p.id)
-        .map((t) => '- [' + (t.done ? 'x' : ' ') + '] ' + t.title),
+        .map(
+          (t) =>
+            '- [' +
+            (t.done ? 'x' : ' ') +
+            '] ' +
+            (t.itemType && t.itemType !== 'task'
+              ? '【' + itemTypes[t.itemType] + '】'
+              : '') +
+            t.title,
+        ),
       '',
     )
   }
@@ -79,7 +110,7 @@ export function reportText(
   lines.push(
     '## 交付计划',
     ...deliveries(w)
-      .filter((p) => ps.includes(p))
+      .filter((d) => ps.some((p) => p.id === d.id))
       .map((p) => '- ' + p.due + '　' + p.delivery),
   )
   if (personal) {

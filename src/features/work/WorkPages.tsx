@@ -1,3 +1,8 @@
+import {
+  projectDates,
+  stageName,
+  nextDeliveryDate,
+} from '../../domain/workflow'
 import { useState } from 'react'
 import { useWorkspace, ui, navigate, toggleTask } from '../../store/workspace'
 import {
@@ -11,6 +16,7 @@ import {
 } from '../../domain/selectors'
 import {
   priorityLabels,
+  itemTypes,
   statusLabels,
   agenda,
   type Project,
@@ -25,7 +31,13 @@ import {
 } from '../../domain/dates'
 import { Icon } from '../../components/Icon'
 import { Heading, Panel, Status, Empty, Action } from '../../components/Common'
-export function ProjectTable({ projects }: { projects: Project[] }) {
+export function ProjectTable({
+  projects,
+  manage = false,
+}: {
+  projects: Project[]
+  manage?: boolean
+}) {
   const w = useWorkspace((s) => s.data)
   return (
     <div className="tableScroll">
@@ -81,10 +93,25 @@ export function ProjectTable({ projects }: { projects: Project[] }) {
                 </span>
               </td>
               <td>{nextTask(w, p)?.title || '—'}</td>
-              <td className={dayGap(p.due) <= 3 ? 'amber' : ''}>
-                {p.due.slice(5).replace('-', '/') || '未排期'}
+              <td className={dayGap(nextDeliveryDate(p)) <= 3 ? 'amber' : ''}>
+                {nextDeliveryDate(p).slice(5).replace('-', '/') || '未排期'}
               </td>
-              <td>›</td>
+              <td>
+                {manage ? (
+                  <button
+                    className="link red"
+                    aria-label={'删除 ' + p.name}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      ui({ dialog: { kind: 'deleteProject', id: p.id } })
+                    }}
+                  >
+                    删除
+                  </button>
+                ) : (
+                  '›'
+                )}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -93,7 +120,7 @@ export function ProjectTable({ projects }: { projects: Project[] }) {
     </div>
   )
 }
-export function TaskCheck({ t }: { t: Task }) {
+export function TaskCheck({ t, stage }: { t: Task; stage?: string }) {
   return (
     <div className={'taskLine ' + (t.done ? 'done' : '')}>
       <input
@@ -105,7 +132,13 @@ export function TaskCheck({ t }: { t: Task }) {
       <button onClick={() => ui({ dialog: { kind: 'task', id: t.id } })}>
         {t.title}
       </button>
-      <small>{t.done ? '已完成' : statusLabels[t.status]}</small>
+      <small>
+        {t.itemType && t.itemType !== 'task'
+          ? itemTypes[t.itemType] + ' · '
+          : ''}
+        {stage ? stage + ' · ' : ''}
+        {t.done ? '已完成' : statusLabels[t.status]}
+      </small>
     </div>
   )
 }
@@ -125,10 +158,22 @@ export function Schedule() {
 function TaskQueue({ all }: { all: boolean }) {
   const w = useWorkspace((s) => s.data),
     [done, setDone] = useState(false),
-    [filter, setFilter] = useState('all')
+    [selectedFilter, setFilter] = useState('all')
+  const [typeFilter, setTypeFilter] = useState('all')
+  const filter = [
+    'all',
+    'work',
+    'study',
+    'life',
+    ...active(w).map((p) => p.id),
+    ...w.topics.map((t) => t.id),
+  ].includes(selectedFilter)
+    ? selectedFilter
+    : 'all'
   const list = w.tasks.filter(
       (t) =>
         (all || t.area === 'work') &&
+        (typeFilter === 'all' || (t.itemType || 'task') === typeFilter) &&
         !w.projects.find((p) => p.id === t.source)?.archived &&
         (filter === 'all' || t.source === filter),
     ),
@@ -165,6 +210,18 @@ function TaskQueue({ all }: { all: boolean }) {
             </button>
           ))}
         </div>
+        <select
+          aria-label="按事项类型筛选"
+          value={typeFilter}
+          onChange={(e) => setTypeFilter(e.target.value)}
+        >
+          <option value="all">全部类型</option>
+          {Object.entries(itemTypes).map(([k, l]) => (
+            <option key={k} value={k}>
+              {l}
+            </option>
+          ))}
+        </select>
         <select
           value={filter}
           aria-label="任务来源"
@@ -217,11 +274,26 @@ function TaskQueue({ all }: { all: boolean }) {
                     <button
                       onClick={() => ui({ dialog: { kind: 'task', id: t.id } })}
                     >
+                      {t.itemType && t.itemType !== 'task' && (
+                        <small className="itemType">
+                          {itemTypes[t.itemType]}
+                        </small>
+                      )}
                       {t.title}
                     </button>
                   </div>
                 </td>
-                <td>{sourceName(w, t.source)}</td>
+                <td>
+                  {sourceName(w, t.source)}
+                  {t.stageId && (
+                    <small className="taskStage">
+                      {stageName(
+                        w.projects.find((p) => p.id === t.source),
+                        t.stageId,
+                      )}
+                    </small>
+                  )}
+                </td>
                 <td>{t.done ? '已完成' : statusLabels[t.status]}</td>
                 <td className={t.priority === 'high' ? 'red' : ''}>
                   {priorityLabels[t.priority]}
@@ -255,7 +327,9 @@ export function WorkPage({ all = false }: { all?: boolean }) {
       sort === 'progress'
         ? b.progress - a.progress
         : sort === 'date'
-          ? (a.due || '9999').localeCompare(b.due || '9999')
+          ? (nextDeliveryDate(a) || '9999').localeCompare(
+              nextDeliveryDate(b) || '9999',
+            )
           : projectOrder(a, b),
     )
   return (
@@ -289,7 +363,7 @@ export function WorkPage({ all = false }: { all?: boolean }) {
             {blocked ? '优先解阻' : '最近交付'}
           </b>
           <strong>{risk.name}</strong>
-          {blocked ? risk.block : risk.delivery}
+          {blocked?.block || near?.delivery}
           <Action
             click={() => ui({ drawer: { kind: 'project', id: risk.id } })}
           >
@@ -335,7 +409,7 @@ export function WorkPage({ all = false }: { all?: boolean }) {
               </select>
             </div>
           </div>
-          <ProjectTable projects={list} />
+          <ProjectTable projects={list} manage />
         </Panel>
       )}
       <div className="lower">
@@ -353,7 +427,7 @@ export function WorkPage({ all = false }: { all?: boolean }) {
             {deliveries(w).map((p) => (
               <button
                 className="delivery"
-                key={p.id}
+                key={p.key}
                 onClick={() => ui({ drawer: { kind: 'project', id: p.id } })}
               >
                 <time>{p.due.slice(5)}</time>
@@ -383,33 +457,49 @@ export function Timeline() {
   const w = useWorkspace((s) => s.data),
     ps = active(w).sort(projectOrder),
     [weekly, setWeekly] = useState(true),
+    [period, setPeriod] = useState(0),
     today = new Date(),
     start = weekly
-      ? weekStart(today)
-      : new Date(today.getFullYear(), today.getMonth(), 1),
+      ? new Date(offsetDate(period * 7, weekStart(today)) + 'T12:00:00')
+      : new Date(today.getFullYear(), today.getMonth() + period, 1),
     days = weekly
       ? 7
-      : new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate(),
-    origin = dateKey(start)
+      : new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate(),
+    origin = dateKey(start),
+    todayOffset = dayGap(dateKey(today), origin)
   return (
     <>
       <Heading
         title="甘特时间轴"
-        sub="阶段按项目起始日至交付日均分展示，菱形标记交付节点。"
+        sub="阶段条按项目周期估算，菱形标记实际计划交付和验收日期。"
       />
       <Panel
         title={origin + ' — ' + offsetDate(days - 1, start)}
         action={
-          <div className="seg">
-            {[true, false].map((v) => (
-              <button
-                key={String(v)}
-                className={weekly === v ? 'on' : ''}
-                onClick={() => setWeekly(v)}
-              >
-                {v ? '按周' : '按月'}
+          <div className="actions">
+            <div className="seg">
+              <button aria-label="上一期" onClick={() => setPeriod(period - 1)}>
+                ‹
               </button>
-            ))}
+              <button onClick={() => setPeriod(0)}>本期</button>
+              <button aria-label="下一期" onClick={() => setPeriod(period + 1)}>
+                ›
+              </button>
+            </div>
+            <div className="seg">
+              {[true, false].map((v) => (
+                <button
+                  key={String(v)}
+                  className={weekly === v ? 'on' : ''}
+                  onClick={() => {
+                    setWeekly(v)
+                    setPeriod(0)
+                  }}
+                >
+                  {v ? '按周' : '按月'}
+                </button>
+              ))}
+            </div>
           </div>
         }
       >
@@ -427,22 +517,17 @@ export function Timeline() {
             </div>
           </div>
           {ps.map((p) => {
-            const span = Math.max(
-                p.stages.length,
-                dayGap(p.due || offsetDate(10), p.start) + 1,
-              ),
+            const endDate = p.due || projectDates(p).at(-1)?.due,
+              span = endDate ? Math.max(0, dayGap(endDate, p.start) + 1) : 0,
               base = dayGap(p.start, origin)
             return (
               <section key={p.id}>
                 <h3>{p.name}</h3>
                 {p.stages.map((stage, i) => {
-                  const left = Math.max(
-                      0,
-                      base + Math.floor((span * i) / p.stages.length),
-                    ),
+                  const left = Math.max(0, base + (span * i) / p.stages.length),
                     right = Math.min(
                       days,
-                      base + Math.floor((span * (i + 1)) / p.stages.length),
+                      base + (span * (i + 1)) / p.stages.length,
                     )
                   return (
                     <div className="ganttRow" key={i}>
@@ -461,38 +546,41 @@ export function Timeline() {
                             }}
                           />
                         )}
-                        <i
-                          style={{
-                            left:
-                              (100 * (dayGap(dateKey(), origin) + 0.5)) / days +
-                              '%',
-                          }}
-                        />
+                        {todayOffset >= 0 && todayOffset < days && (
+                          <i
+                            style={{
+                              left: (100 * (todayOffset + 0.5)) / days + '%',
+                            }}
+                          />
+                        )}
                       </div>
                     </div>
                   )
                 })}
-                {p.due && (
-                  <div className="ganttRow">
-                    <small>{p.delivery}</small>
+                {projectDates(p).map((node) => (
+                  <div className="ganttRow" key={node.key}>
+                    <small title={node.delivery}>
+                      {node.delivery}
+                      {node.accepted ? ' ✓' : ''}
+                    </small>
                     <div className="lane">
-                      {dayGap(p.due, origin) >= 0 &&
-                      dayGap(p.due, origin) < days ? (
+                      {dayGap(node.due, origin) >= 0 &&
+                      dayGap(node.due, origin) < days ? (
                         <span
                           style={{
                             position: 'absolute',
-                            left: (100 * dayGap(p.due, origin)) / days + '%',
+                            left: (100 * dayGap(node.due, origin)) / days + '%',
                             color: p.color,
                           }}
                         >
                           ◆
                         </span>
                       ) : (
-                        <small>{p.due} · 本期之外</small>
+                        <small>{node.due} · 本期之外</small>
                       )}
                     </div>
                   </div>
-                )}
+                ))}
               </section>
             )
           })}

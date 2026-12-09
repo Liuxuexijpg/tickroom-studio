@@ -1,0 +1,146 @@
+.itemType {
+  color: var(--blue);
+  background: var(--pick);
+  border-radius: 3px;
+  padding: 1px 4px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.flowBox {
+  margin: 10px 0 14px;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--soft);
+}
+.flowToggle,
+.flowSummary,
+.projectState,
+.milestoneRow,
+.stageEdit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.flowToggle {
+  width: 100%;
+  padding: 0;
+  justify-content: space-between;
+  background: transparent;
+  border: 0;
+  color: var(--ink);
+  text-align: left;
+}
+.flowToggle span,
+.flowHint,
+.flowSteps {
+  color: var(--sub);
+  font-size: 12px;
+}
+.flowHint {
+  margin: 7px 0 0;
+  overflow-wrap: anywhere;
+}
+.stageList {
+  display: grid;
+  gap: 5px;
+  margin: 10px 0;
+  max-height: 32vh;
+  overflow: auto;
+}
+.stageEdit input {
+  flex: 1;
+  min-width: 0;
+}
+.stageEdit button {
+  padding: 3px 7px;
+}
+.stageEdit small {
+  font-family: var(--mono);
+}
+.projectState {
+  justify-content: space-between;
+}
+.flowSummary {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.flowBox details {
+  margin-top: 8px;
+  font-size: 12px;
+}
+.flowSteps {
+  padding-left: 23px;
+  columns: 2;
+}
+.flowSteps li {
+  break-inside: avoid;
+  padding: 2px 0;
+}
+.flowSteps [aria-current] {
+  color: var(--blue);
+  font-weight: 650;
+}
+.milestoneRow {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.milestoneRow button {
+  display: grid;
+  text-align: left;
+  justify-content: start;
+  padding: 2px 0;
+  background: transparent;
+  border: 0;
+}
+.milestoneRow button:disabled {
+  opacity: 1;
+}
+.milestoneRow small,
+.taskStage {
+  display: block;
+  font-size: 11px;
+}
+.nodeStatus {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 11px;
+  background: var(--soft);
+  color: var(--sub);
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+.nodeStatus.revision {
+  color: var(--red);
+  background: var(--redBg);
+}
+.nodeStatus.accepted {
+  color: var(--green);
+}
+.danger {
+  color: #fff;
+  background: #b32939;
+  border-color: #b32939;
+}
+.danger:hover {
+  background: #932430;
+}
+.createGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.createGrid button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  justify-content: start;
+  text-align: left;
+  padding: 12px;
+  gap: 4px 8px;
+}
+.createGrid button small {
+  grid-column: 2;
+}
+.createGrid .ic {
+  color: var(--blue);
+}
