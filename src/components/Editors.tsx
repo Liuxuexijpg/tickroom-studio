@@ -14,6 +14,8 @@ import {
 } from '../domain/model'
 import { dateKey } from '../domain/dates'
 import { openNote } from '../features/notes/NotesPage'
+import { Prompt } from '../features/ai/Prompt'
+import { taskDraft } from '../features/ai/drafts'
 const value = (f: FormData, key: string) => String(f.get(key) || '').trim()
 function Actions() {
   return (
@@ -28,12 +30,14 @@ function Actions() {
   )
 }
 export function TaskEditor({
+  ai,
   id,
   source,
   title: suggestedTitle,
   stageId,
   itemType,
 }: {
+  ai?: boolean
   id?: string
   source?: string
   title?: string
@@ -46,6 +50,10 @@ export function TaskEditor({
   const archived = w.projects.find((p) => p.id === t?.source && p.archived)
   const [selectedSource, setSource] = useState(t?.source || source || 'work')
   const [kind, setKind] = useState<ItemType>(t?.itemType || itemType || 'task')
+  const [title, setTitle] = useState(t?.title || suggestedTitle || '')
+  const [description, setDescription] = useState(t?.description || '')
+  const [priority, setPriority] = useState<Priority>(t?.priority || 'medium')
+  const [due, setDue] = useState(t ? t.due : dateKey())
   const project = w.projects.find((p) => p.id === selectedSource)
   const stages = project ? projectStages(project) : []
   function submit(e: FormEvent<HTMLFormElement>) {
@@ -86,6 +94,33 @@ export function TaskEditor({
   }
   return (
     <form onSubmit={submit}>
+      {!id && (
+        <Prompt
+          key={selectedSource}
+          label="AI 起草任务"
+          initialOpen={ai}
+          scope="指令、日期、所选来源及事项类型"
+          placeholder="例如：周五前完成登录模块的回归测试，列出检查步骤"
+          instruction="把指令整理成一个可执行任务，只返回 JSON，字段 title、description、itemType（task/bid/requirement/test/bug/fix）、priority（high/medium/low）、due（YYYY-MM-DD 或空字符串）。不要编造已完成的工作。"
+          context={{
+            today: dateKey(),
+            source:
+              project?.name ||
+              w.topics.find((topic) => topic.id === selectedSource)?.name ||
+              selectedSource,
+            itemType: kind,
+          }}
+          accept={(text) => {
+            const draft = taskDraft(text)
+            setTitle(draft.title)
+            setDescription(draft.description)
+            setKind(draft.itemType)
+            setPriority(draft.priority)
+            setDue(draft.due)
+            notify('任务草稿已填入，可调整后保存')
+          }}
+        />
+      )}
       <label>
         {itemTypes[kind]}名称
         <input
@@ -93,7 +128,8 @@ export function TaskEditor({
           required
           pattern={'.*\\S.*'}
           maxLength={100}
-          defaultValue={t?.title || suggestedTitle}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
           autoFocus
         />
       </label>
@@ -156,7 +192,11 @@ export function TaskEditor({
       <div className="two">
         <label>
           优先级
-          <select name="priority" defaultValue={t?.priority || 'medium'}>
+          <select
+            name="priority"
+            value={priority}
+            onChange={(e) => setPriority(e.target.value as Priority)}
+          >
             {Object.entries(priorityLabels).map(([v, n]) => (
               <option key={v} value={v}>
                 {n}
@@ -166,7 +206,12 @@ export function TaskEditor({
         </label>
         <label>
           到期日期
-          <input name="due" type="date" defaultValue={t ? t.due : dateKey()} />
+          <input
+            name="due"
+            type="date"
+            value={due}
+            onChange={(e) => setDue(e.target.value)}
+          />
         </label>
       </div>
       <label>
@@ -187,7 +232,8 @@ export function TaskEditor({
         <textarea
           name="description"
           maxLength={2500}
-          defaultValue={t?.description}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
           placeholder={
             kind === 'bug'
               ? '复现步骤、实际结果和期望结果'

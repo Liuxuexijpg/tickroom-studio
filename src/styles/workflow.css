@@ -1,3 +1,26 @@
+.aiPrompt,
+.aiProposal {
+  padding: 10px 12px;
+  margin: 8px 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--rail);
+  overflow-wrap: anywhere;
+}
+.aiPrompt .actions:last-child,
+.aiProposal .actions {
+  margin-bottom: 0;
+}
+.aiSettings {
+  max-width: 760px;
+}
+.aiSettings [role='status']:empty {
+  display: none;
+}
+.aiReport {
+  min-height: 220px;
+  width: 100%;
+}
 .itemType {
   color: var(--blue);
   background: var(--pick);

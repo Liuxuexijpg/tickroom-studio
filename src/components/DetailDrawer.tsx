@@ -1,131 +1,14 @@
 import { useRef, useEffect } from 'react'
-import {
-  useWorkspace,
-  useUI,
-  ui,
-  toggleFocus,
-  update,
-  notify,
-} from '../store/workspace'
-import { ProjectWorkflow } from '../features/work/ProjectActions'
-import { nextDeliveryDate, projectStages } from '../domain/workflow'
-import { active, nextTask } from '../domain/selectors'
-import { goals, rooms, type Room, type Project } from '../domain/model'
+import { useWorkspace, useUI, ui, toggleFocus } from '../store/workspace'
+import { ProjectDetails } from '../features/work/ProjectDetails'
+import { active } from '../domain/selectors'
+import { goals, rooms, type Room } from '../domain/model'
 import { duration } from '../domain/dates'
 import { minutesFor } from '../domain/focus'
 import { TaskCheck } from '../features/work/WorkPages'
 import { openNote } from '../features/notes/NotesPage'
 import { Icon } from './Icon'
-import { Status } from './Common'
 import { FocusControls } from '../features/studio/FloorPlan'
-function ProjectDetails({ p }: { p: Project }) {
-  const w = useWorkspace((s) => s.data),
-    n = nextTask(w, p)
-  return (
-    <article className="projectDetails">
-      <div className="projectState">
-        <Status p={p} />
-        <button
-          className="link red"
-          onClick={() => ui({ dialog: { kind: 'deleteProject', id: p.id } })}
-        >
-          删除项目
-        </button>
-      </div>
-      {p.block && (
-        <p className="risk">
-          <b>阻塞原因</b>　{p.block}
-        </p>
-      )}
-      {n && (
-        <div className="card">
-          <small>下一步任务</small>
-          <button
-            className="file"
-            onClick={() => ui({ dialog: { kind: 'task', id: n.id } })}
-          >
-            {n.title}
-          </button>
-        </div>
-      )}
-      <dl className="detailMeta">
-        {[
-          ['当前阶段', p.stages[p.stage]],
-          ['整体进度', p.progress + '%'],
-          ['本周专注', duration(minutesFor(w, p.id, true))],
-          ['最近交付日', nextDeliveryDate(p) || '未排期'],
-        ].map(([k, v]) => (
-          <div key={k}>
-            <dt>{k}</dt>
-            <dd>{v}</dd>
-          </div>
-        ))}
-      </dl>
-      <ProjectWorkflow p={p} />
-      {p.delivery && (
-        <p>
-          {p.delivery}　{p.due}
-        </p>
-      )}
-      <div className="subhead">
-        <h3>项目任务</h3>
-        {!p.archived && (
-          <button
-            className="link"
-            onClick={() => ui({ dialog: { kind: 'task', source: p.id } })}
-          >
-            ＋ 添加
-          </button>
-        )}
-      </div>
-      {w.tasks
-        .filter((t) => t.source === p.id)
-        .map((t) => (
-          <TaskCheck
-            key={t.id}
-            t={t}
-            stage={projectStages(p).find((s) => s.id === t.stageId)?.name}
-          />
-        ))}
-      <div className="actions">
-        {p.archived ? (
-          <button
-            onClick={() => {
-              update((w) => ({
-                ...w,
-                projects: w.projects.map((x) =>
-                  x.id === p.id ? { ...x, archived: false } : x,
-                ),
-              }))
-              ui({ drawer: null })
-              notify('项目已恢复')
-            }}
-          >
-            恢复项目
-          </button>
-        ) : (
-          <>
-            <button className="primary" onClick={() => toggleFocus(p.id)}>
-              开始专注
-            </button>
-            <button
-              onClick={() => ui({ dialog: { kind: 'project', id: p.id } })}
-            >
-              编辑项目
-            </button>
-            <button
-              onClick={() =>
-                ui({ dialog: { kind: 'report', type: 'stage', project: p.id } })
-              }
-            >
-              阶段汇报
-            </button>
-          </>
-        )}
-      </div>
-    </article>
-  )
-}
 export function DetailDrawer() {
   const w = useWorkspace((s) => s.data),
     drawer = useUI((s) => s.drawer),
@@ -157,7 +40,7 @@ export function DetailDrawer() {
       </div>
       <div className="drawerBody">
         {drawer.kind === 'project' && p ? (
-          <ProjectDetails p={p} />
+          <ProjectDetails key={p.id} p={p} />
         ) : room === 'work' ? (
           <>
             {active(w).map((p) => (
@@ -233,7 +116,12 @@ export function DetailDrawer() {
             </article>
           ))
         ) : room === 'focus' ? (
-          <FocusControls />
+          <>
+            <FocusControls />
+            <button onClick={() => ui({ dialog: { kind: 'focus', ai: true } })}>
+              AI 安排专注
+            </button>
+          </>
         ) : (
           <>
             <p>生活事项只收录在个人全量报告中。</p>

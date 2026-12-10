@@ -5,9 +5,11 @@ import {
   type Project,
 } from '../../domain/model'
 import { active } from '../../domain/selectors'
+import { dayGap } from '../../domain/dates'
 import {
   deleteProject,
   projectStages,
+  nextAcceptance,
   stageSuggestion,
 } from '../../domain/workflow'
 import { useWorkspace, useUI, ui, update, notify } from '../../store/workspace'
@@ -279,13 +281,59 @@ export function MilestoneEditor({
   )
 }
 
-export function ProjectWorkflow({ p }: { p: Project }) {
+export function ProjectCheckpoint({ p }: { p: Project }) {
+  const node = nextAcceptance(p)
+  const showDelivery = !!p.due && (!node || p.due <= node.due)
+  return (
+    <div className="checkpoint">
+      {node && (
+        <>
+          <button
+            className="portfolioLink"
+            disabled={p.archived}
+            onClick={() =>
+              ui({ dialog: { kind: 'milestone', project: p.id, id: node.id } })
+            }
+          >
+            {node.title}
+          </button>
+          <small
+            className={
+              node.result === 'revision' || dayGap(node.due) < 0 ? 'red' : ''
+            }
+          >
+            {acceptanceStates[node.result]} ·{' '}
+            <time dateTime={node.due}>{node.due}</time>
+          </small>
+        </>
+      )}
+      {showDelivery && (
+        <>
+          <button
+            className="portfolioLink"
+            disabled={p.archived}
+            onClick={() => ui({ dialog: { kind: 'project', id: p.id } })}
+          >
+            {p.delivery || '项目交付'}
+          </button>
+          <small className={dayGap(p.due) < 0 ? 'red' : ''}>
+            交付 · <time dateTime={p.due}>{p.due}</time>
+          </small>
+        </>
+      )}
+      {!node && (
+        <small>
+          {p.milestones?.length ? '验收已全部通过' : '暂无验收节点'}
+        </small>
+      )}
+    </div>
+  )
+}
+
+export function StagePlan({ p }: { p: Project }) {
   const stages = projectStages(p),
     current = stages[p.stage],
     suggestion = stageSuggestion(current.name)
-  const milestones = [...(p.milestones || [])].sort((a, b) =>
-    a.due.localeCompare(b.due),
-  )
   return (
     <>
       <div className="flowBox">
@@ -333,6 +381,19 @@ export function ProjectWorkflow({ p }: { p: Project }) {
           </ol>
         </details>
       </div>
+    </>
+  )
+}
+
+export function ProjectMilestones({ p }: { p: Project }) {
+  const stages = projectStages(p)
+  const milestones = [...(p.milestones || [])].sort(
+    (a, b) =>
+      Number(a.result === 'accepted') - Number(b.result === 'accepted') ||
+      a.due.localeCompare(b.due),
+  )
+  return (
+    <>
       <div className="subhead">
         <h3>验收节点 · {milestones.length}</h3>
         {!p.archived && (
@@ -357,6 +418,9 @@ export function ProjectWorkflow({ p }: { p: Project }) {
               {m.due} ·{' '}
               {stages.find((s) => s.id === m.stageId)?.name || '项目级节点'}
             </small>
+            {m.deliverable && <small>交付物 · {m.deliverable}</small>}
+            {m.criteria && <small>通过条件 · {m.criteria}</small>}
+            {m.record && <small>验收记录 · {m.record}</small>}
           </button>
           <span className={'nodeStatus ' + m.result}>
             {acceptanceStates[m.result]}

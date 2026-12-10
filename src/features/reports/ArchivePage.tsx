@@ -58,11 +58,31 @@ export function AssistantPage() {
   )
   return (
     <>
-      <Heading title="AI 助手" sub="从工作台数据整理可编辑的报告草稿" />
+      <Heading
+        title="AI 助手"
+        sub="起草项目、处理任务，或根据工作记录撰写报告"
+        action={<button onClick={() => navigate('settings')}>模型设置</button>}
+      />
+      <Panel title="项目与执行">
+        <div className="pad actions">
+          <button onClick={() => ui({ dialog: { kind: 'project', ai: true } })}>
+            起草项目
+          </button>
+          <button onClick={() => ui({ dialog: { kind: 'task', ai: true } })}>
+            起草任务
+          </button>
+          <button onClick={() => ui({ dialog: { kind: 'complete' } })}>
+            完成任务
+          </button>
+          <button onClick={() => ui({ dialog: { kind: 'focus', ai: true } })}>
+            开始专注
+          </button>
+        </div>
+      </Panel>
       <Panel title="报告草稿">
         <div className="pad">
           <p>
-            使用本地模板生成 Markdown。复制提示词后，可在自己的 AI 助手中润色。
+            选择报告类型和受众，核对记录后用 AI 生成，可编辑正文并存入档案。
           </p>
           <div className="actions">
             {(['daily', 'weekly', 'stage'] as const).map((v, i) => (

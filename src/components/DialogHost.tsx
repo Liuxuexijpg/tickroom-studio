@@ -1,5 +1,7 @@
 import { useRef, useEffect, useState, useMemo } from 'react'
-import { useWorkspace, useUI, ui, update, notify } from '../store/workspace'
+import { useWorkspace, useUI, ui } from '../store/workspace'
+import { ReportDraft } from '../features/ai/ReportDraft'
+import { WorkAction } from '../features/ai/WorkAction'
 import { active } from '../domain/selectors'
 import { Icon } from './Icon'
 import { ProjectEditor } from '../features/work/ProjectEditor'
@@ -21,39 +23,10 @@ function ReportEditor({
     [type, setType] = useState(initial.type),
     [privateView, setPrivate] = useState(false),
     [project, setProject] = useState(initial.project || active(w)[0]?.id || ''),
-    [size, setSize] = useState(48),
     r = useMemo(
       () => reportText(w, type, privateView, project),
       [w, type, privateView, project],
     )
-  useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setSize(r.body.length)
-      return
-    }
-    setSize(48)
-    let n = 48
-    const id = setInterval(() => {
-      n += 48
-      setSize(n)
-      if (n >= r.body.length) clearInterval(id)
-    }, 16)
-    return () => clearInterval(id)
-  }, [r.body])
-  async function copy(prompt: boolean) {
-    try {
-      await navigator.clipboard.writeText(
-        (prompt
-          ? '请保留如下记录中的项目进度、风险和下一步，整理为' +
-            (privateView ? '个人复盘' : '工作报告') +
-            '，使用 Markdown。\n\n'
-          : '') + r.body,
-      )
-      notify('已复制')
-    } catch {
-      notify('浏览器未允许剪贴板，可选中预览文字复制')
-    }
-  }
   return (
     <>
       <div className="seg">
@@ -91,25 +64,7 @@ function ReportEditor({
           </button>
         ))}
       </div>
-      <pre className="report">{r.body.slice(0, size)}</pre>
-      <p className="help">本地模板预览，可复制提示词给 AI 助手润色。</p>
-      <div className="actions">
-        <button onClick={() => copy(true)}>复制提示词</button>
-        <button onClick={() => copy(false)}>复制 Markdown</button>
-        <button
-          className="primary"
-          onClick={() => {
-            update((w) => ({
-              ...w,
-              reports: { ...w.reports, [r.title]: r.body },
-            }))
-            ui({ dialog: null })
-            notify('报告已存入档案')
-          }}
-        >
-          存入档案
-        </button>
-      </div>
+      <ReportDraft key={[type, privateView, project].join('/')} {...r} />
     </>
   )
 }
@@ -141,6 +96,7 @@ export function DialogHost() {
             note: '新笔记',
             focus: '专注计时',
             create: '新建',
+            complete: '完成任务',
             deleteProject: '删除项目',
             milestone:
               modal.kind === 'milestone' && modal.id
@@ -189,8 +145,13 @@ export function DialogHost() {
           <NoteEditor topic={modal.topic} />
         ) : modal.kind === 'report' ? (
           <ReportEditor initial={modal} />
+        ) : modal.kind === 'complete' ? (
+          <WorkAction {...modal} initialOpen />
         ) : (
-          <FocusControls />
+          <>
+            <FocusControls />
+            <WorkAction focus initialOpen={modal.ai} />
+          </>
         )}
       </div>
       <DialogToast />

@@ -2,7 +2,13 @@ import test from 'node:test'
 import { minutesFor, rounds } from '../src/domain/focus.ts'
 import assert from 'node:assert/strict'
 import { initialWorkspace } from '../src/domain/seed.ts'
-import { deliveries, projectOrder } from '../src/domain/selectors.ts'
+import {
+  deliveries,
+  nextTask,
+  projectOrder,
+  status,
+} from '../src/domain/selectors.ts'
+import { offsetDate } from '../src/domain/dates.ts'
 import {
   deleteProject,
   projectDates,
@@ -10,6 +16,7 @@ import {
   saveProject,
   stageName,
   nextDeliveryDate,
+  nextAcceptance,
 } from '../src/domain/workflow.ts'
 import { reportText } from '../src/features/reports/reports.ts'
 import type { Milestone } from '../src/domain/model.ts'
@@ -24,6 +31,43 @@ const node: Milestone = {
   result: 'pending',
   record: '',
 }
+
+test('下一步优先当前阶段，完成后回到项目通用事项，等待中的任务跳过', () => {
+  const w = initialWorkspace(),
+    p = w.projects[0],
+    stages = projectStages(p)
+  const base = w.tasks.find((t) => t.source === p.id && !t.done)!
+  w.tasks = [
+    { ...base, id: 'future', stageId: stages.at(-1)!.id, priority: 'high' },
+    { ...base, id: 'general', stageId: undefined, priority: 'medium' },
+    { ...base, id: 'waiting', stageId: stages[p.stage].id, status: 'waiting' },
+    { ...base, id: 'current', stageId: stages[p.stage].id, priority: 'low' },
+  ]
+  assert.equal(nextTask(w, p)?.id, 'current')
+  w.tasks[3].done = true
+  assert.equal(nextTask(w, p)?.id, 'general')
+  w.tasks[1].done = true
+  assert.equal(nextTask(w, p)?.id, 'future')
+})
+
+test('最近验收和整项交付分别取值，已通过节点不计入逾期', () => {
+  const p = initialWorkspace().projects[0]
+  p.block = ''
+  p.due = offsetDate(1)
+  p.milestones = [
+    { ...node, due: offsetDate(-1), result: 'accepted' },
+    { ...node, id: 'later', due: offsetDate(5), result: 'revision' },
+  ]
+  assert.equal(nextAcceptance(p)?.id, 'later')
+  assert.equal(nextDeliveryDate(p), p.due)
+  assert.equal(status(p), '临近交付')
+  p.milestones[1].due = offsetDate(-1)
+  assert.equal(status(p), '交付逾期')
+  p.milestones[1].result = 'accepted'
+  assert.equal(nextAcceptance(p), undefined)
+  p.archived = true
+  assert.equal(status(p), '已归档')
+})
 
 test('旧项目的阶段、任务和节点在改名及重排后仍指向原阶段', () => {
   const w = initialWorkspace(),

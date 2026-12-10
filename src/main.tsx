@@ -6,6 +6,7 @@ import './styles/base.css'
 import './styles/workspace.css'
 import './styles/studio.css'
 import './styles/workflow.css'
+import './styles/projects.css'
 import App from './app/App'
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

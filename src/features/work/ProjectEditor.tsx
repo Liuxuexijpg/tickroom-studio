@@ -10,10 +10,15 @@ import {
   type StageRow,
 } from '../../domain/workflow'
 import { useWorkspace, update, ui, notify } from '../../store/workspace'
+import { Prompt } from '../ai/Prompt'
+import { projectDraft } from '../ai/drafts'
 
 const newStage = (name: string): StageRow => ({ id: crypto.randomUUID(), name })
-export function ProjectEditor({ id }: { id?: string }) {
+export function ProjectEditor({ id, ai }: { id?: string; ai?: boolean }) {
   const project = useWorkspace((s) => s.data.projects.find((p) => p.id === id))
+  const [name, setName] = useState(project?.name || '')
+  const [delivery, setDelivery] = useState(project?.delivery || '')
+  const [due, setDue] = useState(project?.due || '')
   const [template, setTemplate] = useState(id ? 'existing' : 'contract')
   const [stages, setStages] = useState<StageRow[]>(() =>
     project ? projectStages(project) : workflows[0].stages.map(newStage),
@@ -118,6 +123,29 @@ export function ProjectEditor({ id }: { id?: string }) {
         deliveryRef.current?.setCustomValidity('')
       }}
     >
+      {!id && (
+        <Prompt
+          label="AI 起草项目"
+          initialOpen={ai}
+          scope="指令、当前日期及已选流程"
+          placeholder="例如：为医院设备巡检系统制定从投标到分期验收的项目流程"
+          instruction="根据指令起草软件项目。仅返回 JSON 对象，字段 name、stages（阶段名称数组）、delivery、due。以选定流程为参考。交付计划需要同时提供交付物和 YYYY-MM-DD 日期，未约定完整计划时两项都留空。"
+          context={{ today: dateKey(), stages: stages.map((s) => s.name) }}
+          accept={(text) => {
+            const draft = projectDraft(text)
+            const rows = draft.stages.map(newStage)
+            setName(draft.name)
+            setDelivery(draft.delivery)
+            setDue(draft.due)
+            changeStages(rows)
+            setCurrent(rows[0].id)
+            setExpanded(true)
+            dueRef.current?.setCustomValidity('')
+            deliveryRef.current?.setCustomValidity('')
+            notify('草稿已填入，可调整后保存')
+          }}
+        />
+      )}
       <label>
         项目名称
         <input
@@ -125,7 +153,8 @@ export function ProjectEditor({ id }: { id?: string }) {
           required
           pattern={'.*\\S.*'}
           maxLength={36}
-          defaultValue={project?.name}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
           autoFocus
         />
       </label>
@@ -278,7 +307,8 @@ export function ProjectEditor({ id }: { id?: string }) {
             name="delivery"
             ref={deliveryRef}
             maxLength={50}
-            defaultValue={project?.delivery}
+            value={delivery}
+            onChange={(e) => setDelivery(e.target.value)}
           />
         </label>
         <label>
@@ -287,7 +317,8 @@ export function ProjectEditor({ id }: { id?: string }) {
             type="date"
             name="due"
             ref={dueRef}
-            defaultValue={project?.due}
+            value={due}
+            onChange={(e) => setDue(e.target.value)}
           />
         </label>
       </div>

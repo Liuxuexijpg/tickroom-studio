@@ -16,13 +16,16 @@ import { clock } from '../domain/dates'
 import { pages } from '../domain/model'
 import { Icon } from '../components/Icon'
 import { DetailDrawer } from '../components/DetailDrawer'
+import { useConnection } from '../features/ai/connection'
 import { DialogHost } from '../components/DialogHost'
 import { StudioPage } from '../features/studio/StudioPage'
 import { RightPanel } from '../features/studio/RightPanel'
-import { WorkPage, Timeline } from '../features/work/WorkPages'
+import { TaskPage, Timeline } from '../features/work/WorkPages'
+import { ProjectPortfolio } from '../features/work/ProjectPortfolio'
 import { NotesPage, Settings } from '../features/notes/NotesPage'
 import { ArchivePage, AssistantPage } from '../features/reports/ArchivePage'
 function Sidebar() {
+  const connection = useConnection()
   const w = useWorkspace((s) => s.data),
     page = useUI((s) => s.page),
     ps = active(w)
@@ -79,10 +82,12 @@ function Sidebar() {
       </section>
       <div className="local">
         <b>
-          <i className={w.mcp ? 'connected' : ''} />
-          MCP {w.mcp ? '已连接' : '未开启'}
+          <i className={connection.ready ? 'connected' : ''} />
+          {connection.ready ? 'AI 已配置' : 'AI 待配置'}
         </b>
-        <small>Claude Code · 演示连接</small>
+        <button className="link" onClick={() => navigate('settings')}>
+          {connection.config ? connection.label : '设置模型连接'}
+        </button>
       </div>
     </aside>
   )
@@ -182,8 +187,10 @@ export default function App() {
         <div className="scroll" key={page}>
           {page === 'studio' ? (
             <StudioPage now={now} />
-          ) : page === 'projects' || page === 'today' ? (
-            <WorkPage all={page === 'today'} />
+          ) : page === 'projects' ? (
+            <ProjectPortfolio />
+          ) : page === 'today' ? (
+            <TaskPage />
           ) : page === 'timeline' ? (
             <Timeline />
           ) : page === 'notes' ? (

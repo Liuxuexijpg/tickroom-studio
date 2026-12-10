@@ -49,7 +49,14 @@ export function Status({ p }: { p: Project }) {
   return (
     <span
       className={
-        'state ' + (p.block ? 'red' : label === '临近交付' ? 'amber' : 'green')
+        'state ' +
+        (label === '已归档'
+          ? ''
+          : label === '阻塞' || label === '交付逾期'
+            ? 'red'
+            : label === '临近交付'
+              ? 'amber'
+              : 'green')
       }
     >
       ● {label}

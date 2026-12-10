@@ -102,11 +102,11 @@ export interface Workspace {
   seedDay: string
   dark: boolean
   shirt: string
-  mcp: boolean
 }
 export type Dialog =
   | {
       kind: 'task'
+      ai?: boolean
       id?: string
       source?: string
       title?: string
@@ -116,10 +116,11 @@ export type Dialog =
   | { kind: 'deleteProject'; id: string }
   | { kind: 'milestone'; project?: string; id?: string }
   | { kind: 'create' }
-  | { kind: 'project'; id?: string }
+  | { kind: 'project'; id?: string; ai?: boolean }
+  | { kind: 'complete'; source?: string; workOnly?: boolean; itemType?: string }
   | { kind: 'report'; type: 'daily' | 'weekly' | 'stage'; project?: string }
   | { kind: 'note'; topic?: string }
-  | { kind: 'focus' }
+  | { kind: 'focus'; ai?: boolean }
 export type Drawer = { kind: 'project' | 'room'; id: string }
 export const priorityLabels = { high: '高', medium: '中', low: '低' },
   statusLabels = { todo: '待处理', doing: '进行中', waiting: '等待中' }

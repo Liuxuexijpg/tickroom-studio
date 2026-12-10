@@ -126,3 +126,9 @@ export function projectDates(project: Project) {
 export function nextDeliveryDate(p: Project) {
   return projectDates(p).find((d) => !d.accepted)?.due || ''
 }
+
+export function nextAcceptance(p: Project) {
+  return (p.milestones || [])
+    .filter((m) => m.result !== 'accepted')
+    .sort((a, b) => a.due.localeCompare(b.due))[0]
+}

@@ -1,0 +1,346 @@
+.portfolio {
+  max-width: 1600px;
+  margin-inline: auto;
+  --columns: minmax(0, 1.15fr) minmax(0, 0.85fr) minmax(0, 1.2fr) minmax(0, 1fr);
+}
+.portfolio .heading {
+  margin: 6px 0 20px;
+}
+.portfolioActions,
+.portfolioSectionHead,
+.portfolioSectionHead h2,
+.portfolioBar,
+.detailFooter,
+.detailProgress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.portfolioActions button {
+  padding: 7px 12px;
+}
+.portfolioList,
+.deliveryWeek {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: var(--sh);
+}
+.portfolioFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  background: var(--rail);
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.portfolioFilters button {
+  border: 0;
+  background: transparent;
+  padding: 6px 9px;
+  gap: 7px;
+  color: var(--sub);
+}
+.portfolioFilters button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--panel);
+}
+.portfolioFilters b {
+  font: 11px var(--mono);
+  opacity: 0.8;
+}
+.portfolioBar {
+  justify-content: space-between;
+  padding: 12px 18px;
+}
+.portfolioBar input {
+  width: min(250px, 52%);
+}
+.portfolioHead,
+.portfolioRow {
+  display: grid;
+  grid-template-columns: var(--columns);
+  gap: 20px;
+  padding: 9px 20px;
+}
+.portfolioHead {
+  background: var(--rail);
+  border-block: 1px solid var(--line);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sub);
+}
+.portfolioRow {
+  align-items: start;
+  padding-block: 15px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.portfolioRow:last-child {
+  border-bottom: 0;
+}
+.portfolioRow.blocked {
+  box-shadow: inset 3px 0 var(--red);
+}
+.portfolioRow > div {
+  min-width: 0;
+}
+.portfolioRow small,
+.checkpoint small,
+.detailSection > small {
+  display: block;
+  color: var(--sub);
+  font-size: 11px;
+  margin-top: 3px;
+}
+.portfolioRow .state {
+  display: block;
+  font-size: 11px;
+  margin-top: 3px;
+}
+.portfolioRow .blockReason {
+  color: var(--sub);
+}
+.portfolioRow .red,
+.checkpoint small.red {
+  color: var(--red);
+}
+.portfolioName,
+.portfolioLink {
+  display: inline-flex;
+  justify-content: flex-start;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.portfolioLink:disabled {
+  opacity: 1;
+}
+.portfolioName {
+  font-weight: 700;
+  font-size: 15px;
+}
+.portfolioName .ic,
+.portfolioLink .ic {
+  width: 12px;
+  height: 12px;
+  color: var(--mut);
+}
+.portfolioName:hover,
+.portfolioLink:not(:disabled):hover {
+  color: var(--blue);
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rowProgress {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font: 10px var(--mono);
+  color: var(--sub);
+  margin-top: 4px;
+}
+.rowProgress > i,
+.detailProgress > i {
+  display: block;
+  width: min(72px, 45%);
+  height: 4px;
+  background: var(--line);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.rowProgress > i > i,
+.detailProgress > i > i {
+  display: block;
+  height: 100%;
+  background: var(--blue);
+}
+.checkpoint small + button {
+  margin-top: 5px;
+}
+.mobileField {
+  display: none;
+}
+.portfolioEmpty {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  padding: 40px 16px;
+  color: var(--sub);
+}
+.deliveryWeek {
+  margin-top: 18px;
+}
+.portfolioSectionHead {
+  justify-content: space-between;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.portfolioSectionHead h2 {
+  font-size: 15px;
+}
+.weekStrip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.weekDay {
+  min-height: 90px;
+  padding: 9px 10px;
+  border-inline-end: 1px solid var(--line);
+}
+.weekDay:last-child {
+  border: 0;
+}
+.weekDay > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
+}
+.weekDay time {
+  font-weight: 600;
+  font-size: 12px;
+}
+.weekDay.today time,
+.weekDay.today > div > small {
+  color: var(--blue);
+}
+.weekDay > span {
+  display: block;
+  color: var(--mut);
+  margin-top: 10px;
+}
+.weekDay button {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  text-align: left;
+  padding: 3px 6px;
+  border: 0;
+  border-left: 2px solid var(--blue);
+  border-radius: 0 3px 3px 0;
+  background: var(--soft);
+  overflow-wrap: anywhere;
+}
+.weekDay button small {
+  display: block;
+  color: var(--sub);
+  font-size: 10px;
+}
+.detailSwitcher {
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+  margin: 10px 0;
+}
+.detailSwitcher button {
+  color: var(--sub);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  padding: 7px 10px;
+}
+.detailSwitcher [aria-pressed='true'] {
+  border-color: var(--blue);
+  color: var(--ink);
+  font-weight: 650;
+}
+.detailSection {
+  border-top: 1px solid var(--line);
+  padding: 11px 0;
+  overflow-wrap: anywhere;
+}
+.detailSection h3 {
+  margin-bottom: 4px;
+}
+.detailSection p {
+  color: var(--sub);
+}
+.detailSection.issue p {
+  color: var(--red);
+}
+.detailProgress {
+  padding-bottom: 12px;
+}
+.detailProgress > i {
+  flex: 1;
+  width: auto;
+}
+.detailProgress b {
+  font: 11px var(--mono);
+}
+.detailFooter {
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+  padding-top: 11px;
+  margin-top: 8px;
+}
+.detailFooter .red {
+  margin-left: auto;
+}
+.milestoneRow button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .portfolioHead,
+  .portfolioRow {
+    gap: 12px;
+    padding-inline: 14px;
+  }
+  .weekDay {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 700px) {
+  .portfolio .heading {
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .portfolio .heading h1 {
+    font-size: 23px;
+  }
+  .portfolioActions button {
+    padding: 5px 8px;
+  }
+  .portfolioFilters {
+    gap: 2px;
+    padding: 6px;
+  }
+  .portfolioFilters button {
+    padding: 4px 6px;
+  }
+  .portfolioBar {
+    padding: 8px;
+  }
+  .portfolioHead {
+    display: none;
+  }
+  .portfolioRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+    border-top: 1px solid var(--line);
+    border-bottom: 0;
+  }
+  .mobileField {
+    display: block;
+    color: var(--mut);
+    font-size: 10px;
+    margin-bottom: 2px;
+  }
+  .weekStrip {
+    display: flex;
+    overflow-x: auto;
+  }
+  .weekDay {
+    flex: 0 0 100px;
+  }
+}

@@ -138,7 +138,6 @@ export function initialWorkspace(): Workspace {
       phase: 'idle',
     },
     dark: false,
-    mcp: true,
     shirt: '#334155',
   }
 }

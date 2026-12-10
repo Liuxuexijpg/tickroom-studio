@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ModelSettings } from '../ai/ModelSettings'
 import {
   useWorkspace,
   useUI,
@@ -123,6 +124,7 @@ export function Settings() {
   return (
     <>
       <Heading title="系统设置" sub="工作室外观与本地工作台" />
+      <ModelSettings />
       <Panel title="工作室外观">
         <div className="pad settings">
           <label>
@@ -148,23 +150,6 @@ export function Settings() {
               <option value="#7c5cff">极光紫</option>
             </select>
           </label>
-        </div>
-      </Panel>
-      <Panel title="本地工作台">
-        <div className="pad">
-          <label className="inline">
-            <input
-              type="checkbox"
-              checked={w.mcp}
-              onChange={(e) => update((w) => ({ ...w, mcp: e.target.checked }))}
-            />
-            模拟 MCP 连接
-          </label>
-          <p>
-            连接状态用于界面演示。工作数据保存在当前浏览器；笔记可以导出为
-            Markdown。
-          </p>
-          <small>刻间工作室 · v0.2.0</small>
         </div>
       </Panel>
     </>
