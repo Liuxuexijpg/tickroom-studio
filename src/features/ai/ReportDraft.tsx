@@ -3,6 +3,17 @@ import { navigate, notify, ui, update } from '../../store/workspace'
 import { useConnection } from './connection'
 import { useRequest } from './useRequest'
 
+export function downloadReport(title: string, text: string) {
+  const url = URL.createObjectURL(
+    new Blob([text], { type: 'text/markdown;charset=utf-8' }),
+  )
+  const a = document.createElement('a')
+  a.href = url
+  a.download = title.replace(/[\\/:*?"<>|]/g, '-') + '.md'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 30000)
+}
+
 export function ReportDraft({ title, body }: { title: string; body: string }) {
   const [draft, setDraft] = useState<string | null>(null)
   const [copyError, setCopyError] = useState('')
@@ -80,7 +91,17 @@ export function ReportDraft({ title, body }: { title: string; body: string }) {
           {request.error || copyError}
         </p>
       )}
+      <p className="help">
+        草稿关闭后不保留。存入档案后可在本浏览器的「复盘与档案 →
+        报告档案」查看。也可下载 .md 文件放进 Obsidian 仓库。
+      </p>
       <div className="actions">
+        <button
+          disabled={!text.trim()}
+          onClick={() => downloadReport(title, text)}
+        >
+          下载 .md
+        </button>
         <button disabled={!text.trim()} onClick={() => copy(true)}>
           复制提示词
         </button>

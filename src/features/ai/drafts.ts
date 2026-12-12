@@ -1,4 +1,10 @@
-import { itemTypes, type ItemType, type Priority } from '../../domain/model.ts'
+import {
+  repeats,
+  type Repeat,
+  itemTypes,
+  type ItemType,
+  type Priority,
+} from '../../domain/model.ts'
 
 const invalid = () => new Error('模型返回的草稿格式无效，请补充描述后重试。')
 export function readObject(text: string): Record<string, unknown> {
@@ -48,8 +54,19 @@ export function taskDraft(text: string) {
   const data = readObject(text)
   const title = stringField(data.title, 100)
   if (!title) throw invalid()
+  const time = data.time ?? ''
+  const repeat = data.repeat ?? ''
+  if (
+    typeof time !== 'string' ||
+    (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) ||
+    typeof repeat !== 'string' ||
+    (repeat && !Object.hasOwn(repeats, repeat))
+  )
+    throw invalid()
   return {
     title,
+    time,
+    repeat: repeat as Repeat | '',
     description: stringField(data.description, 2500),
     due: dateField(data.due),
     priority: (['high', 'low'].includes(String(data.priority))
@@ -65,6 +82,16 @@ export interface Choice {
   id: string
   name: string
   group?: string
+}
+export function studyDraft(result: string) {
+  const { steps } = readObject(result)
+  if (!Array.isArray(steps) || !steps.length || steps.length > 12)
+    throw invalid()
+  return steps.map((step) => {
+    const title = stringField(step?.title, 100)
+    if (!title) throw invalid()
+    return { title, due: dateField(step.due) }
+  })
 }
 export function chooseAction(text: string, choices: Choice[], focus: boolean) {
   const result = readObject(text)

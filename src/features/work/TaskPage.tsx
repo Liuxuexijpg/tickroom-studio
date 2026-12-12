@@ -1,3 +1,4 @@
+import { repeats } from '../../domain/model'
 import { TaskFocus } from '../../components/TaskFocus'
 import { useState } from 'react'
 import { Heading } from '../../components/Common'
@@ -231,6 +232,13 @@ export function TaskPage() {
                         {(task.done ? task.completedOn : task.due) ||
                           (task.done ? '日期未记录' : '未排期')}
                       </time>
+                      {!task.done && (task.time || task.repeat) && (
+                        <small>
+                          {[task.time, task.repeat && repeats[task.repeat]]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </small>
+                      )}
                       {key === 'overdue' && (
                         <small className="red">
                           逾期 {-dayGap(task.due, today)} 天

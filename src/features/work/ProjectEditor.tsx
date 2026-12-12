@@ -28,7 +28,15 @@ function nextColor() {
   return [...colors].sort((a, b) => count(a) - count(b))[0]
 }
 const newStage = (name: string): StageRow => ({ id: crypto.randomUUID(), name })
-export function ProjectEditor({ id, ai }: { id?: string; ai?: boolean }) {
+export function ProjectEditor({
+  id,
+  ai,
+  prompt,
+}: {
+  id?: string
+  ai?: boolean
+  prompt?: string
+}) {
   const project = useWorkspace((s) => s.data.projects.find((p) => p.id === id))
   const [color, setColor] = useState(() => project?.color || nextColor())
   const [start, setStart] = useState(project?.start || dateKey())
@@ -146,6 +154,7 @@ export function ProjectEditor({ id, ai }: { id?: string; ai?: boolean }) {
         <Prompt
           label="AI 起草项目"
           initialOpen={ai}
+          initialText={prompt}
           scope="指令、当前日期及已选流程"
           placeholder="例如：为医院设备巡检系统制定从投标到分期验收的项目流程"
           instruction="根据指令起草软件项目。仅返回 JSON 对象，字段 name、stages（阶段名称数组）、delivery、due。以选定流程为参考。交付计划需要同时提供交付物和 YYYY-MM-DD 日期，未约定完整计划时两项都留空。"

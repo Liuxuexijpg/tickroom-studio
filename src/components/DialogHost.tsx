@@ -1,3 +1,5 @@
+import { Capture } from '../features/agenda/Capture'
+import { GoalEditor } from '../features/agenda/GoalEditor'
 import { StageSchedule } from '../features/work/StageSchedule'
 import { useRef, useEffect, useState, useMemo } from 'react'
 import { useWorkspace, useUI, ui } from '../store/workspace'
@@ -6,6 +8,8 @@ import { WorkAction } from '../features/ai/WorkAction'
 import { active } from '../domain/selectors'
 import { Icon } from './Icon'
 import { QuickSearch } from './QuickSearch'
+import { TopicEditor, StudyDialog } from '../features/study/StudyEditors'
+import { VaultEditor } from '../features/study/Vault'
 import { ProjectEditor } from '../features/work/ProjectEditor'
 import {
   CreateMenu,
@@ -96,7 +100,13 @@ export function DialogHost() {
               ? '新建需求'
               : '新建任务'
         : {
+            goal: modal.kind === 'goal' && modal.id ? '编辑目标' : '新建目标',
+            capture: 'AI 安排',
             search: '快速查找',
+            topic: modal.kind === 'topic' && modal.id ? '编辑课题' : '新建课题',
+            studyPlan: '学习计划',
+            binding: '绑定 Obsidian 笔记',
+            vault: 'Obsidian 仓库',
             stagePlan: '阶段排期',
             report: 'AI 报告',
             note: '新笔记',
@@ -112,7 +122,14 @@ export function DialogHost() {
   return (
     <dialog
       ref={ref}
-      className={'modal ' + (modal.kind === 'search' ? 'searchModal' : '')}
+      className={
+        'modal ' +
+        (modal.kind === 'search'
+          ? 'searchModal'
+          : modal.kind === 'capture'
+            ? 'captureModal'
+            : '')
+      }
       aria-labelledby="dialogTitle"
       onCancel={(e) => {
         e.preventDefault()
@@ -137,8 +154,18 @@ export function DialogHost() {
         </button>
       </div>
       <div className="dialogBody">
-        {modal.kind === 'search' ? (
+        {modal.kind === 'goal' ? (
+          <GoalEditor {...modal} />
+        ) : modal.kind === 'capture' ? (
+          <Capture modal />
+        ) : modal.kind === 'search' ? (
           <QuickSearch />
+        ) : modal.kind === 'topic' ? (
+          <TopicEditor id={modal.id} />
+        ) : modal.kind === 'studyPlan' || modal.kind === 'binding' ? (
+          <StudyDialog {...modal} />
+        ) : modal.kind === 'vault' ? (
+          <VaultEditor />
         ) : modal.kind === 'create' ? (
           <CreateMenu />
         ) : modal.kind === 'stagePlan' ? (
@@ -160,7 +187,7 @@ export function DialogHost() {
         ) : (
           <>
             <FocusControls />
-            <WorkAction focus initialOpen={modal.ai} />
+            <WorkAction focus initialOpen={modal.ai} prompt={modal.prompt} />
           </>
         )}
       </div>

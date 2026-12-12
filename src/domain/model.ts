@@ -2,9 +2,11 @@ export type Area = 'work' | 'study' | 'life'
 export type Room = Area | 'plan' | 'focus'
 export type Page =
   | 'studio'
+  | 'agenda'
   | 'projects'
   | 'today'
   | 'timeline'
+  | 'study'
   | 'notes'
   | 'archive'
   | 'ai'
@@ -36,6 +38,9 @@ export interface NoteLink {
   taskId?: string
 }
 export interface Goal {
+  area?: Area
+  priority?: Priority
+  due?: string
   id: string
   name: string
   pct: number
@@ -65,7 +70,17 @@ export const itemTypes = {
   fix: '验收整改',
 }
 export type ItemType = keyof typeof itemTypes
+export const repeats = {
+  daily: '每天',
+  weekdays: '工作日',
+  weekly: '每周',
+  monthly: '每月',
+}
+export type Repeat = keyof typeof repeats
 export interface Task {
+  repeat?: Repeat
+  time?: string
+  anchorDay?: number
   milestoneId?: string
   itemType?: ItemType
   description?: string
@@ -80,7 +95,12 @@ export interface Task {
   completedOn?: string
   due: string
 }
+export interface ObsidianNote {
+  vault: string
+  file: string
+}
 export interface Topic {
+  obsidian?: ObsidianNote
   id: string
   name: string
   color: string
@@ -107,6 +127,8 @@ export interface Timer {
   phase: 'idle' | 'running' | 'paused' | 'done'
 }
 export interface Workspace {
+  studyTopic?: string
+  obsidianVault?: string
   goals?: Goal[]
   noteLinks?: Record<string, NoteLink>
   projects: Project[]
@@ -123,9 +145,16 @@ export interface Workspace {
   shirt: string
 }
 export type Dialog =
+  | { kind: 'capture' }
+  | { kind: 'goal'; id?: string; due?: string; area?: Area }
+  | { kind: 'topic'; id?: string }
+  | { kind: 'binding'; topic: string }
+  | { kind: 'studyPlan'; topic: string }
+  | { kind: 'vault' }
   | { kind: 'search' }
   | {
       kind: 'task'
+      due?: string
       milestoneId?: string
       ai?: boolean
       id?: string
@@ -138,11 +167,11 @@ export type Dialog =
   | { kind: 'deleteProject'; id: string }
   | { kind: 'milestone'; project?: string; id?: string }
   | { kind: 'create' }
-  | { kind: 'project'; id?: string; ai?: boolean }
-  | { kind: 'complete'; taskIds?: string[] }
+  | { kind: 'project'; id?: string; ai?: boolean; prompt?: string }
+  | { kind: 'complete'; taskIds?: string[]; prompt?: string }
   | { kind: 'report'; type: 'daily' | 'weekly' | 'stage'; project?: string }
   | { kind: 'note'; topic?: string }
-  | { kind: 'focus'; ai?: boolean }
+  | { kind: 'focus'; ai?: boolean; prompt?: string }
 export type Drawer = { kind: 'project' | 'room'; id: string }
 export const priorityLabels = { high: '高', medium: '中', low: '低' },
   statusLabels = { todo: '待处理', doing: '进行中', waiting: '等待中' }
@@ -156,10 +185,12 @@ export const areas = { work: '工作', study: '学习', life: '生活' },
   }
 export const pages: [Page, string, string][] = [
   ['studio', 'home', '工作室'],
+  ['agenda', 'calendar', '总日程'],
   ['projects', 'folder', '项目管理'],
   ['today', 'list', '任务清单'],
   ['timeline', 'gantt', '甘特时间轴'],
-  ['notes', 'book', '双链笔记库'],
+  ['study', 'study', '学习中心'],
+  ['notes', 'book', '知识库'],
   ['archive', 'archive', '复盘与档案'],
   ['ai', 'spark', 'AI 助手'],
   ['settings', 'settings', '系统设置'],

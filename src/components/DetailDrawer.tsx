@@ -1,13 +1,11 @@
-import { Planning, TopicForm } from '../features/studio/Planning'
+import { StudyPage } from '../features/study/StudyPage'
+import { Planning } from '../features/studio/Planning'
 import { useRef, useEffect } from 'react'
-import { useWorkspace, useUI, ui, toggleFocus } from '../store/workspace'
+import { useWorkspace, useUI, ui } from '../store/workspace'
 import { ProjectDetails } from '../features/work/ProjectDetails'
 import { active } from '../domain/selectors'
 import { rooms, type Room } from '../domain/model'
-import { duration } from '../domain/dates'
-import { minutesFor } from '../domain/focus'
 import { TaskCheck } from '../features/work/WorkPages'
-import { openNote } from '../features/notes/NotesPage'
 import { Icon } from './Icon'
 import { FocusControls } from '../features/studio/FloorPlan'
 export function DetailDrawer() {
@@ -67,43 +65,7 @@ export function DetailDrawer() {
               ))}
           </>
         ) : room === 'study' ? (
-          <>
-            <TopicForm />
-            {w.topics.map((t) => (
-              <article className="card" key={t.id}>
-                <h3>{t.name}</h3>
-                <small>本周学习 {duration(minutesFor(w, t.id, true))}</small>
-                {w.tasks
-                  .filter((x) => x.source === t.id)
-                  .map((x) => (
-                    <TaskCheck t={x} key={x.id} />
-                  ))}
-                <p>
-                  {t.notes.map((n) => (
-                    <button
-                      className="link blue"
-                      key={n}
-                      onClick={() => openNote(n)}
-                    >
-                      [[{n}]]
-                    </button>
-                  ))}
-                </p>
-                <div className="actions">
-                  <button className="primary" onClick={() => toggleFocus(t.id)}>
-                    专注学习
-                  </button>
-                  <button
-                    onClick={() =>
-                      ui({ dialog: { kind: 'note', topic: t.id } })
-                    }
-                  >
-                    ＋ 新笔记
-                  </button>
-                </div>
-              </article>
-            ))}
-          </>
+          <StudyPage compact />
         ) : room === 'plan' ? (
           <Planning />
         ) : room === 'focus' ? (

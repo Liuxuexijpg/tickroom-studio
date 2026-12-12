@@ -20,7 +20,9 @@ import {
 import { clock, duration } from '../../domain/dates'
 import { remaining, minutesFor, rounds, areaTimes } from '../../domain/focus'
 import { usePalette, accents } from './palette'
-import { SceneDefs, Avatar, Cat, LoungeFurniture, StudyDesk } from './Artwork'
+import { SceneDefs, Avatar, Cat, LoungeFurniture } from './Artwork'
+import { StudyDesk } from '../study/StudyDesk'
+import { currentTopic } from '../../domain/study'
 import { Hit, Workstation, TicketTerminal } from './Hardware'
 const layout: Record<Room, [number, number, number, number]> = {
   work: [12, 15, 619, 318],
@@ -400,6 +402,7 @@ export function FloorPlan({ now }: { now: number }) {
     { mode, wander, drawer } = useUI(),
     c = usePalette(),
     projects = active(w).sort(projectOrder),
+    study = currentTopic(w),
     [group, setGroup] = useState(0),
     max = Math.max(0, Math.ceil(projects.length / 3) - 1),
     page = Math.min(group, max),
@@ -552,17 +555,12 @@ export function FloorPlan({ now }: { now: number }) {
           <Dial now={now} />
         </Suite>
         <Suite room="study" meta={w.topics.length + ' 个课题'}>
-          {!w.topics.length && (
-            <text x="18" y="81" fontSize="14" fill={c.sub}>
-              ＋ 新建学习课题
-            </text>
-          )}
-          {w.topics[0] && (
-            <StudyDesk
-              topic={w.topics[0]}
-              hours={duration(minutesFor(w, w.topics[0].id, true, now))}
-            />
-          )}
+          <StudyDesk
+            topic={study}
+            hours={
+              study ? duration(minutesFor(w, study.id, true, now)) : undefined
+            }
+          />
         </Suite>
         <Suite room="plan" meta={(w.goals?.length || 0) + ' 个目标'}>
           <Board w={w} />

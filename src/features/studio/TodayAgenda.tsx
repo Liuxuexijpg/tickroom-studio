@@ -32,7 +32,7 @@ export const TodayAgenda = memo(function TodayAgenda({ day }: { day: string }) {
         <h3>
           待办任务 <small>{rows.length}</small>
         </h3>
-        <Action click={() => navigate('today')}>任务清单</Action>
+        <Action click={() => navigate('agenda')}>总日程</Action>
       </div>
       <div className="seg filter" role="group" aria-label="按分区查看待办">
         {Object.entries({ all: '全部', ...areas }).map(([key, name]) => (

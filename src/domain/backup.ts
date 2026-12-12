@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { Workspace } from './model.ts'
 import { finishSegment } from './focus.ts'
+import { validVault, validNoteFile } from './obsidian.ts'
 
 const text = z.string(),
   id = text.min(1).refine((k) => !(k in Object.prototype))
@@ -45,6 +46,9 @@ const project = z
           new Set(p.stageIds).size === p.stageIds.length)),
   )
 const task = z.object({
+  repeat: z.enum(['daily', 'weekly', 'monthly', 'weekdays']).optional(),
+  anchorDay: z.int().min(1).max(31).optional(),
+  time: text.regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
   id,
   title: text,
   description: text.optional(),
@@ -87,9 +91,22 @@ const timer = z
 const workspace = z
   .object({
     projects: z.array(project),
+    studyTopic: id.optional(),
+    obsidianVault: text.refine(validVault).optional(),
     tasks: z.array(task),
     topics: z.array(
-      z.object({ id, name: text, color: text, notes: z.array(text) }),
+      z.object({
+        id,
+        name: text,
+        color: text,
+        notes: z.array(text),
+        obsidian: z
+          .object({
+            vault: text.refine(validVault),
+            file: text.refine(validNoteFile),
+          })
+          .optional(),
+      }),
     ),
     notes: record(text),
     reviews: record(review),
@@ -101,7 +118,18 @@ const workspace = z
     dark: z.boolean(),
     shirt: text,
     goals: z
-      .array(z.object({ id, name: text, pct: z.number().min(0).max(100) }))
+      .array(
+        z.object({
+          id,
+          name: text,
+          area: z.enum(['work', 'study', 'life']).optional(),
+          priority: z.enum(['high', 'medium', 'low']).optional(),
+          due: z
+            .union([maybeDay, text.regex(/^\d{4}-(0[1-9]|1[0-2])$/)])
+            .optional(),
+          pct: z.number().min(0).max(100),
+        }),
+      )
       .optional(),
     noteLinks: record(
       z.object({ projectId: id, taskId: id.optional() }),

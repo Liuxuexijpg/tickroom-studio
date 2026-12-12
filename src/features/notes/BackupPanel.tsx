@@ -37,7 +37,8 @@ export function BackupPanel() {
     <Panel title="工作区备份">
       <div className="pad">
         <p>
-          导出项目、任务、笔记、档案、设置及专注记录。模型连接单独保存在当前浏览器。运行中的计时在备份内以暂停或已完成状态保存。
+          导出项目、任务、内置笔记、档案、设置及专注记录。含 Obsidian
+          库名和已绑定笔记路径，不含外部笔记正文和临时目录列表。模型连接单独保存在当前浏览器。运行中的计时在备份内以暂停或已完成状态保存。
         </p>
         <button onClick={download}>导出工作区 JSON</button>
         <label>

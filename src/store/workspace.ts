@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { initialWorkspace } from '../domain/seed'
+import { setVaultIndex } from './vault'
 import { replaceTask } from '../domain/taskList'
 import { dateKey } from '../domain/dates'
 import { finishSegment, remaining } from '../domain/focus'
@@ -35,6 +36,7 @@ export async function restoreWorkspace(data: Workspace) {
     JSON.stringify({ state: { data }, version: 1 }),
   )
   await useWorkspace.persist.rehydrate()
+  setVaultIndex(null)
   ui({
     drawer: null,
     dialog: null,
@@ -44,6 +46,7 @@ export async function restoreWorkspace(data: Workspace) {
   })
 }
 interface UI {
+  library: 'internal' | 'obsidian'
   page: Page
   mode: Mode
   drawer: Drawer | null
@@ -56,6 +59,7 @@ interface UI {
   set: (p: Partial<Omit<UI, 'set'>>) => void
 }
 export const useUI = create<UI>((set) => ({
+  library: 'internal',
   page: 'studio',
   mode: 'today',
   drawer: null,
@@ -103,20 +107,42 @@ export function toggleTask(id: string) {
     w.timer.taskId === id &&
     next.done &&
     ['running', 'paused'].includes(w.timer.phase)
-  update((data) => replaceTask(data, next, Date.now()))
+  const changed = replaceTask(w, next, Date.now())
+  const saved = changed.tasks[w.tasks.indexOf(t)]
+  const created = changed.tasks[w.tasks.length]
+  update(() => changed)
   notify(
-    (next.done ? '已完成' : '已重新打开') +
+    (created
+      ? '已排下次 ' + created.due
+      : next.done
+        ? '已完成'
+        : '已重新打开') +
       (ended ? '，本轮专注已结束' : '') +
       ' · ' +
       next.title,
     () => {
       const latest = useWorkspace.getState().data
       if (
-        !latest.tasks.includes(next) ||
+        !latest.tasks.includes(saved) ||
+        (created &&
+          (!latest.tasks.includes(created) ||
+            latest.timer.taskId === created.id ||
+            latest.sessions.some((s) => s.taskId === created.id) ||
+            Object.values(latest.noteLinks || {}).some(
+              (n) => n.taskId === created.id,
+            ))) ||
         latest.projects.some((p) => p.id === next.source && p.archived)
       )
         return notify('任务已变更，无法撤销')
-      update((data) => replaceTask(data, t, Date.now()))
+      update((data) =>
+        replaceTask(
+          created
+            ? { ...data, tasks: data.tasks.filter((task) => task !== created) }
+            : data,
+          t,
+          Date.now(),
+        ),
+      )
       notify('已撤销任务状态变更')
     },
   )
@@ -155,6 +181,9 @@ export function toggleFocus(source?: string, taskId?: string) {
   }
   update((w) => ({
     ...w,
+    studyTopic: w.topics.some((topic) => topic.id === (source || t.source))
+      ? source || t.source
+      : w.studyTopic,
     timer: {
       ...t,
       source: source || t.source,

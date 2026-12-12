@@ -1,3 +1,5 @@
+import { AgendaPage, Reminder } from '../features/agenda/AgendaPage'
+import { StudyPage } from '../features/study/StudyPage'
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   useWorkspace,
@@ -44,9 +46,9 @@ const Sidebar = memo(function Sidebar() {
       </div>
       <nav>
         <div className="navTitle">工作空间</div>
-        {pages.map(([id, icon, name], i) => (
+        {pages.map(([id, icon, name]) => (
           <div key={id}>
-            {i === 6 && <div className="navTitle">工具</div>}
+            {id === 'ai' && <div className="navTitle">工具</div>}
             <button
               title={name}
               aria-label={name}
@@ -165,10 +167,10 @@ function Topbar({ now }: { now: number }) {
       )}
       <button
         className="reportBtn"
-        onClick={() => ui({ dialog: { kind: 'report', type: 'daily' } })}
+        onClick={() => ui({ dialog: { kind: 'capture' } })}
       >
         <Icon name="spark" />
-        AI 日报
+        AI 安排
       </button>
       <button
         className="primary"
@@ -195,9 +197,11 @@ const WorkspaceView = memo(function WorkspaceView({
   day: string
 }) {
   const View = {
+    agenda: AgendaPage,
     projects: ProjectPortfolio,
     today: TaskPage,
     timeline: Timeline,
+    study: StudyPage,
     notes: NotesPage,
     archive: ArchivePage,
     ai: AssistantPage,
@@ -279,6 +283,7 @@ export default function App() {
           <RightPanel now={now} />
         </aside>
       )}
+      <Reminder now={now} />
       <DialogHost />
       {toast && !dialog && (
         <div className="toast" role="status">

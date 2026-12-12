@@ -1,3 +1,5 @@
+import { downloadReport } from '../ai/ReportDraft'
+import { Capture } from '../agenda/Capture'
 import { useWorkspace, ui, navigate } from '../../store/workspace'
 import { Heading, Panel, Empty } from '../../components/Common'
 export function ArchivePage() {
@@ -36,12 +38,35 @@ export function ArchivePage() {
           <Empty>在晚间复盘里点「存入笔记」，即可按日期回看。</Empty>
         )}
       </Panel>
-      <Panel title="报告档案">
+      <Panel
+        title="报告档案"
+        action={
+          <div className="actions">
+            <button
+              onClick={() => ui({ dialog: { kind: 'report', type: 'daily' } })}
+            >
+              写日报
+            </button>
+            <button
+              onClick={() => ui({ dialog: { kind: 'report', type: 'weekly' } })}
+            >
+              写周报
+            </button>
+          </div>
+        }
+      >
+        <p className="pad help">
+          保存在当前浏览器。下载 Markdown 文件后可放入 Obsidian
+          仓库，工作区备份也包含已归档报告。
+        </p>
         {Object.entries(w.reports)
           .sort(([a], [b]) => b.localeCompare(a))
           .map(([name, text]) => (
             <details className="archiveItem" key={name}>
               <summary>{name}</summary>
+              <button onClick={() => downloadReport(name, text)}>
+                下载 .md
+              </button>
               <pre>{text}</pre>
             </details>
           ))}
@@ -63,6 +88,7 @@ export function AssistantPage() {
         sub="起草项目、处理任务，或根据工作记录撰写报告"
         action={<button onClick={() => navigate('settings')}>模型设置</button>}
       />
+      <Capture />
       <Panel title="项目与执行">
         <div className="pad actions">
           <button onClick={() => ui({ dialog: { kind: 'project', ai: true } })}>

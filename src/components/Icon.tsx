@@ -1,4 +1,8 @@
 const paths: Record<string, string> = {
+  study: 'M2 9l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 9v7',
+  gem: 'M7 3h10l5 7-10 11L2 10z M2 10h20M7 3l5 18 5-18',
+  external: 'M14 3h7v7M21 3L10 14M18 13v7H4V6h7',
+  edit: 'M4 16 16 4l4 4L8 20H4zM14 6l4 4',
   search: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6',
   menu: 'M3 5h18M3 12h18M3 19h18',
   alert: 'M12 3 2 21h20z M12 9v5m0 3v.3',

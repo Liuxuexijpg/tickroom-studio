@@ -1,3 +1,4 @@
+import { repeats, type Repeat } from '../domain/model'
 import { replaceTask } from '../domain/taskList'
 import { minutesFor } from '../domain/focus'
 import { duration } from '../domain/dates'
@@ -36,6 +37,7 @@ export function TaskEditor({
   ai,
   id,
   source,
+  due: initialDue,
   title: suggestedTitle,
   milestoneId,
   stageId,
@@ -45,6 +47,7 @@ export function TaskEditor({
   id?: string
   source?: string
   milestoneId?: string
+  due?: string
   title?: string
   stageId?: string
   itemType?: ItemType
@@ -58,7 +61,9 @@ export function TaskEditor({
   const [title, setTitle] = useState(t?.title || suggestedTitle || '')
   const [description, setDescription] = useState(t?.description || '')
   const [priority, setPriority] = useState<Priority>(t?.priority || 'medium')
-  const [due, setDue] = useState(t ? t.due : dateKey())
+  const [reminder, setReminder] = useState(t?.time || '')
+  const [frequency, setFrequency] = useState(t?.repeat || '')
+  const [due, setDue] = useState(t ? t.due : initialDue || dateKey())
   const project = w.projects.find((p) => p.id === selectedSource)
   const stages = project ? projectStages(project) : []
   function submit(e: FormEvent<HTMLFormElement>) {
@@ -74,7 +79,21 @@ export function TaskEditor({
         : src === 'study' || w.topics.some((p) => p.id === src)
           ? 'study'
           : 'work'
+    const repeat = value(f, 'repeat') as Repeat | ''
+    const time = value(f, 'time')
+    if ((repeat || time) && !due) return notify('请先选择到期日期')
+    if (repeat && st === 'done' && (!t || t.done))
+      return notify('重复任务需要从未完成状态开始')
+    if (
+      repeat === 'weekdays' &&
+      [0, 6].includes(new Date(due + 'T12:00:00').getDay())
+    )
+      return notify('工作日重复请从周一到周五开始')
     const task: Task = {
+      repeat: repeat || undefined,
+      time: time || undefined,
+      anchorDay:
+        repeat === 'monthly' && t?.due === due ? t.anchorDay : undefined,
       id: t?.id || crypto.randomUUID(),
       title,
       milestoneId: project?.milestones?.find(
@@ -132,7 +151,7 @@ export function TaskEditor({
           initialOpen={ai}
           scope="指令、日期、所选来源及事项类型"
           placeholder="例如：周五前完成登录模块的回归测试，列出检查步骤"
-          instruction="把指令整理成一个可执行任务，只返回 JSON，字段 title、description、itemType（task/bid/requirement/test/bug/fix）、priority（high/medium/low）、due（YYYY-MM-DD 或空字符串）。不要编造已完成的工作。"
+          instruction="把指令整理成一个可执行任务，只返回 JSON，字段 title、description、itemType（task/bid/requirement/test/bug/fix）、priority（high/medium/low）、due（YYYY-MM-DD 或空字符串）、time（HH:mm 或空字符串）和 repeat（daily/weekly/monthly/weekdays 或空字符串）。重复任务填写首次日期。不要编造已完成的工作。"
           context={{
             today: dateKey(),
             source:
@@ -148,6 +167,8 @@ export function TaskEditor({
             setKind(draft.itemType)
             setPriority(draft.priority)
             setDue(draft.due)
+            setReminder(draft.time)
+            setFrequency(draft.repeat)
             notify('任务草稿已填入，可调整后保存')
           }}
         />
@@ -262,6 +283,35 @@ export function TaskEditor({
           />
         </label>
       </div>
+      <div className="two">
+        <label>
+          提醒时间
+          <input
+            type="time"
+            name="time"
+            value={reminder}
+            onChange={(e) => setReminder(e.target.value)}
+          />
+        </label>
+        <label>
+          重复
+          <select
+            name="repeat"
+            value={frequency}
+            onChange={(e) => setFrequency(e.target.value)}
+          >
+            <option value="">不重复</option>
+            {Object.entries(repeats).map(([v, n]) => (
+              <option key={v} value={v}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="help">
+        到期当天在工作台内提醒。完成后生成下一次，跳过已错过的日期。工作日指周一至周五。
+      </p>
       <label>
         执行状态
         <select

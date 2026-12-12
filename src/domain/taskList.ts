@@ -1,3 +1,4 @@
+import { followUp } from './recurrence.ts'
 import { dateKey } from './dates.ts'
 import type { ItemType, Status, Task, Workspace } from './model.ts'
 import { sourceName, taskOrder } from './selectors.ts'
@@ -97,6 +98,15 @@ export function replaceTask(w: Workspace, task: Task, now: number) {
   if (!previous) return w
   const stop =
     w.timer.taskId === task.id && (task.done || task.source !== previous.source)
+  const next =
+    !previous.done && task.done
+      ? followUp(task, dateKey(new Date(now)))
+      : undefined
+  const saved = next
+    ? { ...task, repeat: undefined, anchorDay: undefined }
+    : task
+  const tasks = w.tasks.map((t) => (t.id === task.id ? saved : t))
+  if (next) tasks.push(next)
   const data = stop ? finishSegment(w, now, true) : w
   return {
     ...data,
@@ -110,6 +120,6 @@ export function replaceTask(w: Workspace, task: Task, now: number) {
             ]),
           )
         : w.noteLinks,
-    tasks: w.tasks.map((t) => (t.id === task.id ? task : t)),
+    tasks,
   }
 }

@@ -1,3 +1,4 @@
+import { VaultSettings } from '../study/Vault'
 import { lazy, Suspense, useState } from 'react'
 import { ModelSettings } from '../ai/ModelSettings'
 import {
@@ -19,11 +20,12 @@ export function openNote(name: string) {
       : { ...w, notes: { ...w.notes, [name]: '# ' + name + '\n' } },
   )
   navigate('notes')
-  ui({ note: name })
+  ui({ note: name, library: 'internal' })
 }
 export function NotesPage() {
   const w = useWorkspace((s) => s.data),
     notes = w.notes,
+    library = useUI((s) => s.library),
     chosen = useUI((s) => s.note),
     name = Object.hasOwn(notes, chosen) ? chosen : Object.keys(notes)[0],
     [search, setSearch] = useState(''),
@@ -60,144 +62,172 @@ export function NotesPage() {
   return (
     <>
       <Heading
-        title="双链笔记库"
-        sub={'本地笔记 · ' + Object.keys(notes).length + ' 篇'}
+        title="知识库"
+        sub={
+          library === 'internal'
+            ? '内置双链笔记 · ' + Object.keys(notes).length + ' 篇'
+            : '通过 Obsidian 打开本地笔记'
+        }
         action={
-          <button
-            className="primary"
-            onClick={() => ui({ dialog: { kind: 'note' } })}
-          >
-            ＋ 新笔记
-          </button>
+          library === 'obsidian' ? (
+            <button onClick={() => navigate('study')}>学习中心</button>
+          ) : (
+            <button
+              className="primary"
+              onClick={() => ui({ dialog: { kind: 'note' } })}
+            >
+              ＋ 新笔记
+            </button>
+          )
         }
       />
-      <div className="noteLayout">
-        <Panel title="工作室笔记">
-          <div className="pad">
-            <input
-              aria-label="搜索笔记"
-              placeholder="搜索标题或正文"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            {Object.entries(notes)
-              .filter(([n, v]) =>
-                (n + v).toLowerCase().includes(search.toLowerCase()),
-              )
-              .map(([n]) => (
-                <button
-                  key={n}
-                  className={'file ' + (name === n ? 'on' : '')}
-                  onClick={() => ui({ note: n })}
-                >
-                  {n}.md
-                </button>
-              ))}
-          </div>
-        </Panel>
-        <Panel
-          title={name ? '工作室笔记 / ' + name + '.md' : '暂无笔记'}
-          action={
-            <button disabled={!name} onClick={download}>
-              导出 .md
-            </button>
-          }
+      <div className="seg libraryTabs">
+        <button
+          aria-pressed={library === 'internal'}
+          className={library === 'internal' ? 'selected' : ''}
+          onClick={() => ui({ library: 'internal' })}
         >
-          <div className="pad">
-            {name && (
-              <>
-                <div className="two">
-                  <label>
-                    关联项目
-                    <select
-                      value={project?.id || ''}
-                      onChange={(e) => bind(e.target.value)}
-                    >
-                      <option value="">无</option>
-                      {w.projects.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  {project && (
+          内置笔记
+        </button>
+        <button
+          aria-pressed={library === 'obsidian'}
+          className={library === 'obsidian' ? 'selected' : ''}
+          onClick={() => ui({ library: 'obsidian' })}
+        >
+          Obsidian
+        </button>
+      </div>
+      {library === 'obsidian' ? (
+        <VaultSettings browse />
+      ) : (
+        <div className="noteLayout">
+          <Panel title="工作室笔记">
+            <div className="pad">
+              <input
+                aria-label="搜索笔记"
+                placeholder="搜索标题或正文"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              {Object.entries(notes)
+                .filter(([n, v]) =>
+                  (n + v).toLowerCase().includes(search.toLowerCase()),
+                )
+                .map(([n]) => (
+                  <button
+                    key={n}
+                    className={'file ' + (name === n ? 'on' : '')}
+                    onClick={() => ui({ note: n })}
+                  >
+                    {n}.md
+                  </button>
+                ))}
+            </div>
+          </Panel>
+          <Panel
+            title={name ? '工作室笔记 / ' + name + '.md' : '暂无笔记'}
+            action={
+              <button disabled={!name} onClick={download}>
+                导出 .md
+              </button>
+            }
+          >
+            <div className="pad">
+              {name && (
+                <>
+                  <div className="two">
                     <label>
-                      关联任务
+                      关联项目
                       <select
-                        value={task?.id || ''}
-                        onChange={(e) =>
-                          bind(project.id, e.target.value || undefined)
-                        }
+                        value={project?.id || ''}
+                        onChange={(e) => bind(e.target.value)}
                       >
-                        <option value="">项目资料</option>
-                        {w.tasks
-                          .filter((t) => t.source === project.id)
-                          .map((t) => (
-                            <option key={t.id} value={t.id}>
-                              {t.title}
-                            </option>
-                          ))}
+                        <option value="">无</option>
+                        {w.projects.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
                       </select>
                     </label>
-                  )}
-                </div>
-                <div className="actions">
-                  {project && (
-                    <button
-                      onClick={() =>
-                        ui({ drawer: { kind: 'project', id: project.id } })
-                      }
-                    >
-                      打开项目
-                    </button>
-                  )}
-                  {task && (
-                    <button
-                      onClick={() =>
-                        ui({ dialog: { kind: 'task', id: task.id } })
-                      }
-                    >
-                      打开任务
-                    </button>
-                  )}
-                </div>
-              </>
-            )}
-            <textarea
-              disabled={!name}
-              className="editor"
-              aria-label="Markdown 正文"
-              value={text}
-              onChange={(e) =>
-                update((w) => ({
-                  ...w,
-                  notes: { ...w.notes, [name]: e.target.value },
-                }))
-              }
-            />
-            {[
-              ['双链', links],
-              ['反向链接', back],
-            ].map(([label, values]) => (
-              <p key={String(label)}>
-                {label}　
-                {(values as string[]).length
-                  ? (values as string[]).map((n) => (
+                    {project && (
+                      <label>
+                        关联任务
+                        <select
+                          value={task?.id || ''}
+                          onChange={(e) =>
+                            bind(project.id, e.target.value || undefined)
+                          }
+                        >
+                          <option value="">项目资料</option>
+                          {w.tasks
+                            .filter((t) => t.source === project.id)
+                            .map((t) => (
+                              <option key={t.id} value={t.id}>
+                                {t.title}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+                    )}
+                  </div>
+                  <div className="actions">
+                    {project && (
                       <button
-                        className="link blue"
-                        key={n}
-                        onClick={() => openNote(n)}
+                        onClick={() =>
+                          ui({ drawer: { kind: 'project', id: project.id } })
+                        }
                       >
-                        [[{n}]]
+                        打开项目
                       </button>
-                    ))
-                  : '暂无'}
-              </p>
-            ))}
-          </div>
-        </Panel>
-      </div>
+                    )}
+                    {task && (
+                      <button
+                        onClick={() =>
+                          ui({ dialog: { kind: 'task', id: task.id } })
+                        }
+                      >
+                        打开任务
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+              <textarea
+                disabled={!name}
+                className="editor"
+                aria-label="Markdown 正文"
+                value={text}
+                onChange={(e) =>
+                  update((w) => ({
+                    ...w,
+                    notes: { ...w.notes, [name]: e.target.value },
+                  }))
+                }
+              />
+              {[
+                ['双链', links],
+                ['反向链接', back],
+              ].map(([label, values]) => (
+                <p key={String(label)}>
+                  {label}　
+                  {(values as string[]).length
+                    ? (values as string[]).map((n) => (
+                        <button
+                          className="link blue"
+                          key={n}
+                          onClick={() => openNote(n)}
+                        >
+                          [[{n}]]
+                        </button>
+                      ))
+                    : '暂无'}
+                </p>
+              ))}
+            </div>
+          </Panel>
+        </div>
+      )}
     </>
   )
 }
@@ -206,6 +236,7 @@ export function Settings() {
   return (
     <>
       <Heading title="系统设置" sub="工作室外观与本地工作台" />
+      <VaultSettings />
       <ModelSettings />
       <Suspense fallback={<p>正在载入备份工具…</p>}>
         <BackupPanel />

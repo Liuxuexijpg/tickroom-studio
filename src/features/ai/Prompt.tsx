@@ -10,6 +10,7 @@ interface Props {
   instruction: string
   context?: unknown
   accept: (result: string) => void
+  initialText?: string
   initialOpen?: boolean
   reset?: () => void
 }
@@ -20,11 +21,12 @@ export function Prompt({
   instruction,
   context,
   accept,
+  initialText = '',
   initialOpen = false,
   reset,
 }: Props) {
   const [open, setOpen] = useState(initialOpen)
-  const [text, setText] = useState('')
+  const [text, setText] = useState(initialText)
   const { config, key, ready, label: model } = useConnection()
   const request = useRequest()
   return (
