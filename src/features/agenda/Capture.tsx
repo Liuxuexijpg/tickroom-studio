@@ -409,7 +409,12 @@ export function Capture({
             />
           ))}
           <div className="captureHint">
-            <small>提醒仅在工作台打开时显示，完成重复任务后生成下一次。</small>
+            <small>
+              {window.tickroom
+                ? '在系统托盘运行时也可提醒，退出后暂停。'
+                : '提醒仅在工作台打开时显示。'}
+              完成重复任务后生成下一次。
+            </small>
             <div className="actions">
               <button onClick={() => setRows([])}>返回修改</button>
               <button disabled={!valid} className="primary" onClick={confirm}>

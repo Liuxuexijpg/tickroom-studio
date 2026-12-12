@@ -342,7 +342,10 @@ export function TaskEditor({
         </label>
       </div>
       <p className="help">
-        到期当天在工作台内提醒。完成后生成下一次，跳过已错过的日期。工作日指周一至周五。
+        {window.tickroom
+          ? '到期当天提醒，可在设置中启用后台通知。'
+          : '到期当天在工作台内提醒。'}
+        完成后生成下一次，跳过已错过的日期。工作日指周一至周五。
       </p>
       {conflicts.length > 0 && (
         <p role="status" className="plannerAlert">

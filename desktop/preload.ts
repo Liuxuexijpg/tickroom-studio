@@ -1,8 +1,31 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import type { RuntimeState, RuntimeIntent } from '../src/domain/runtime.ts'
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { Desktop } from '../src/domain/desktop.ts'
 
 // The page gets a fixed set of operations. Paths are selected by native dialogs in main.
 const bridge: Desktop = {
+  runtime: () => ipcRenderer.invoke('runtime:info'),
+  preference: (name, value) =>
+    ipcRenderer.invoke('runtime:preference', name, value),
+  update: (cmd) => ipcRenderer.invoke('runtime:update', cmd),
+  releases: () => ipcRenderer.invoke('runtime:releases'),
+  testNotification: () => ipcRenderer.invoke('runtime:test'),
+  onRuntime: (callback) => {
+    const listen = (_event: IpcRendererEvent, state: RuntimeState) =>
+      callback(state)
+    ipcRenderer.on('runtime:changed', listen)
+    return () => {
+      ipcRenderer.removeListener('runtime:changed', listen)
+    }
+  },
+  onIntent: (callback) => {
+    const listen = (_event: IpcRendererEvent, intent: RuntimeIntent) =>
+      callback(intent)
+    ipcRenderer.on('runtime:intent', listen)
+    return () => {
+      ipcRenderer.removeListener('runtime:intent', listen)
+    }
+  },
   chat: (id, config, key, instruction, input) =>
     ipcRenderer.invoke('model:chat', id, config, key, instruction, input),
   cancelChat: (id) => ipcRenderer.invoke('model:cancel', id),
@@ -14,6 +37,7 @@ const bridge: Desktop = {
   configureArchive: (folder, auto) =>
     ipcRenderer.invoke('storage:archive', folder, auto),
   exportReport: (name) => ipcRenderer.invoke('report:export', name),
+  indexVault: () => ipcRenderer.invoke('obsidian:index'),
   openNote: (url) => ipcRenderer.invoke('obsidian:open', url),
 }
 contextBridge.exposeInMainWorld('tickroom', bridge)

@@ -148,6 +148,48 @@ export function applyPlans(w: Workspace, plans: Plan[]): Workspace {
   return result
 }
 
+// Convert only numbers with date or time units. Keep the weekday in 周三九点 untouched.
+function normalizeWhen(input: string) {
+  const digits = '零一二三四五六七八九'
+  return input.replace(
+    /(?<!周|星期)[〇零一二两三四五六七八九十]{1,3}(?=\s*(?:月|日|号|点|时|分))/g,
+    (raw, offset: number) => {
+      const context = input.slice(0, offset).trim()
+      const unit = input.slice(offset + raw.length).trimStart()[0]
+      if (unit === '分' && !/[点时]$/.test(context)) return raw
+      if ((unit === '日' || unit === '号') && !/月$/.test(context)) return raw
+      if (
+        unit === '时' &&
+        input
+          .slice(offset + raw.length)
+          .trimStart()
+          .startsWith('时间')
+      )
+        return raw
+      if (
+        raw === '一' &&
+        unit === '点' &&
+        context &&
+        !/(?:今[晚天日]|明[晚早天]|后天|午|上|早|晚|每天|[日号]|[周期][一二三四五六日天]|提醒我)$/.test(
+          context,
+        )
+      )
+        return raw
+      const value = raw.replaceAll('两', '二').replaceAll('〇', '零')
+      const parts = value.split('十')
+      if (parts.length === 1) {
+        if (value.length > 1 && !value.startsWith('零')) return raw
+        return Array.from(value, (n) => digits.indexOf(n)).join('')
+      }
+      if (parts.length !== 2 || parts.some((n) => n.length > 1)) return raw
+      return String(
+        (parts[0] ? digits.indexOf(parts[0]) : 1) * 10 +
+          (parts[1] ? digits.indexOf(parts[1]) : 0),
+      )
+    },
+  )
+}
+
 function parseWhen(s: string, today: string, repeat: Plan['repeat']) {
   const base = asDate(today)
   const timeMatch = s.match(
@@ -248,7 +290,7 @@ export function localPlans(w: Workspace, input: string, today = dateKey()) {
               ? 'monthly'
               : ''
       const { due, time, title } = parseWhen(
-        s
+        normalizeWhen(s)
           .replace(/(\d)\s+(?=[月日号])/g, '$1')
           .replace(/(明年|今年|\d{4}年|\d月)\s+(?=\d)/g, '$1'),
         today,

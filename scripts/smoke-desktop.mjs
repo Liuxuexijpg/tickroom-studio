@@ -74,6 +74,7 @@ const read = () => page.evaluate(() => window.tickroom.load().value)
 const snap = async (name) => {
   if (!process.env.TICKROOM_SCREENSHOTS) return
   await page.evaluate(() => document.fonts.ready)
+  await page.waitForTimeout(1100)
   await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows()[0].webContents.setBackgroundThrottling(false)
   })
@@ -118,7 +119,77 @@ try {
     await page.evaluate(() => localStorage.getItem('tickroom.workspace.v1')),
     null,
   )
-  await nav('系统设置')
+  const runtime = () =>
+    page.evaluate(async () => (await window.tickroom.runtime()).value)
+  const shell = await runtime()
+  assert.equal(shell.packaged, false)
+  assert.equal(shell.canNotify, false)
+  assert.equal(shell.update.phase, 'unsupported')
+  assert.equal(
+    await page.evaluate(
+      async () => (await window.tickroom.preference('startOnLogin', true)).ok,
+    ),
+    false,
+  )
+  assert.equal(
+    await page.evaluate(
+      async () => (await window.tickroom.preference('__proto__', true)).ok,
+    ),
+    false,
+  )
+  assert.equal(
+    await page.evaluate(
+      async () => (await window.tickroom.preference('autoCheck', false)).ok,
+    ),
+    true,
+  )
+  assert.equal(
+    await page.evaluate(
+      async () => (await window.tickroom.update('unknown')).ok,
+    ),
+    false,
+  )
+  const dispatch = async (channel, event) =>
+    app.evaluate(
+      ({ BrowserWindow }, { channel, event }) => {
+        BrowserWindow.getAllWindows()[0].webContents.send(
+          'runtime:' + channel,
+          event,
+        )
+      },
+      { channel, event },
+    )
+  await dispatch('intent', { kind: 'task', id: data.tasks[0].id })
+  await page.locator('dialog[open]').waitFor()
+  await dispatch('intent', { kind: 'settings' })
+  await page.locator('dialog[open]').waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('dialog[open]').waitFor({ state: 'hidden' })
+  await dispatch('intent', { kind: 'settings' })
+  await page.locator('.desktopSettings').waitFor()
+  const simulated = {
+    ...shell,
+    packaged: true,
+    canNotify: true,
+    tray: true,
+    startupAvailable: true,
+    update: { phase: 'available', version: '1.0.0', bytes: 113000000 },
+  }
+  await dispatch('changed', simulated)
+  await button('下载更新').waitFor()
+  await snap('updates')
+  await dispatch('changed', {
+    ...simulated,
+    update: { phase: 'downloading', percent: 40 },
+  })
+  await button('取消下载').waitFor()
+  await dispatch('changed', {
+    ...simulated,
+    update: { phase: 'ready', version: '1.0.0' },
+  })
+  await button('重启并安装').waitFor()
+  await dispatch('changed', await runtime())
+  await button('重启并安装').waitFor({ state: 'hidden' })
   await select(folder)
   await click('更改数据库目录')
   await button('系统设置').waitFor()
@@ -153,14 +224,69 @@ try {
     readFileSync(join(target, files[0]), 'utf8'),
     '# 独立测试报告\n\n工作进度',
   )
+  await page.locator('.archiveItem summary').last().click()
+  await app.evaluate(({ shell }) => {
+    shell.openExternal = async (link) => {
+      globalThis.lastObsidianLink = link
+    }
+  })
+  await click('另存并在 Obsidian 打开')
+  await page.getByText('已另存并请求 Obsidian 打开副本').waitFor()
+  const opened = await app.evaluate(() => globalThis.lastObsidianLink)
+  assert.equal(new URL(opened).searchParams.get('vault'), '测试仓库')
+  assert.equal(
+    new URL(opened).searchParams.get('file'),
+    '自定义/日报与周报/' + files[0],
+  )
+  assert.equal(readdirSync(target).length, 1)
+  await nav('系统设置')
+  await click('列出「测试仓库」笔记')
+  await page
+    .locator('.vaultPanel')
+    .getByText(/1 篇 Markdown/)
+    .waitFor()
+  const index = await page.evaluate(
+    async () => (await window.tickroom.indexVault()).value,
+  )
+  assert.deepEqual(index, {
+    vault: '测试仓库',
+    files: ['自定义/日报与周报/' + files[0]],
+  })
   await app.close()
   await launch()
+  assert.equal((await runtime()).preferences.autoCheck, false)
   assert.equal((await read()).data.tasks.length, 2)
   assert.equal(
     Object.values((await read()).data.reports)[0],
     '# 独立测试报告\n\n工作进度',
   )
   await nav('系统设置')
+  const exported = join(root, 'desktop-export.json')
+  await app.evaluate(({ session }, file) => {
+    session.defaultSession.once('will-download', (_event, item) => {
+      item.setSavePath(file)
+      item.once('done', (_event, status) => {
+        globalThis.testBackup = status
+      })
+    })
+  }, exported)
+  await click('导出工作区 JSON')
+  let completed
+  for (let i = 0; i < 50 && !completed; i++) {
+    completed = await app.evaluate(() => globalThis.testBackup)
+    if (!completed) await page.waitForTimeout(100)
+  }
+  assert.equal(completed, 'completed')
+  const json = readFileSync(exported, 'utf8')
+  const saved = JSON.parse(json)
+  assert.equal(saved.workspace.tasks.length, 2)
+  assert.equal(saved.workspace.obsidianVault, '测试仓库')
+  assert.equal(Object.values(saved.workspace.reports).length, 1)
+  assert.ok(
+    !json.includes('desktop.json') &&
+      !json.includes('tickroom.sqlite') &&
+      !json.includes('autoCheck'),
+  )
   const backup = join(root, 'migration.json')
   writeFileSync(
     backup,
@@ -213,7 +339,7 @@ try {
   assert.equal((await read()).data.tasks.at(-1).estimateMinutes, 30)
   assert.deepEqual(errors, [])
   console.log(
-    'Desktop smoke passed: isolated profile, SQLite, directory change, report archive, restart, import, recovery and AI planning.',
+    'Desktop smoke passed: isolated profile, SQLite, directory change, report archive, restart, import, recovery, notification routing, update controls and AI planning.',
   )
 } catch (error) {
   if (page && !page.isClosed())

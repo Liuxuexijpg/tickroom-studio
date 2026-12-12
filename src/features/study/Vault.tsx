@@ -13,7 +13,15 @@ import {
   type VaultIndex,
 } from '../../domain/obsidian'
 import { updateTopic } from '../../domain/study'
-import { ui, update, useWorkspace, notify } from '../../store/workspace'
+import { unwrap } from '../../domain/desktop'
+import {
+  ui,
+  update,
+  useWorkspace,
+  notify,
+  desktop,
+  useStorage,
+} from '../../store/workspace'
 import { setVaultIndex, useVaultIndex } from '../../store/vault'
 
 export function FolderPicker({
@@ -23,6 +31,24 @@ export function FolderPicker({
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [error, setError] = useState('')
+  const [reading, setReading] = useState(false)
+  const root = useStorage((s) => s.info?.vaultRoot)
+  const known = root && desktop ? vaultName(root) : ''
+  async function readVault() {
+    if (!desktop || !root || reading) return
+    setReading(true)
+    setError('')
+    try {
+      const index = unwrap(await desktop.indexVault())
+      if (useStorage.getState().info?.vaultRoot === root) choose(index)
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : '读取文件列表失败，请重试。',
+      )
+    } finally {
+      setReading(false)
+    }
+  }
   return (
     <>
       <input
@@ -45,9 +71,24 @@ export function FolderPicker({
           choose(index)
         }}
       />
-      <button type="button" onClick={() => input.current?.click()}>
+      {known && (
+        <button
+          type="button"
+          title={root}
+          disabled={reading}
+          onClick={readVault}
+        >
+          <Icon name="gem" />
+          {reading ? '正在列出笔记…' : '列出「' + known + '」笔记'}
+        </button>
+      )}
+      <button
+        type="button"
+        disabled={reading}
+        onClick={() => input.current?.click()}
+      >
         <Icon name="folder" />
-        选择本地目录
+        {known ? '选择其他目录' : '选择本地目录'}
       </button>
       {error && (
         <small className="red" role="alert">
@@ -177,7 +218,10 @@ export function VaultSettings({ browse = false }: { browse?: boolean }) {
           )}
         </div>
         <p className="help">
-          浏览器可能提示“上传”，刻间只在本页列出 Markdown
+          {desktop
+            ? '可直接列出报告仓库中的笔记，或单独选择学习目录。'
+            : '浏览器可能提示“上传”。'}
+          刻间只列出 Markdown
           路径，不读取正文或上传文件。刷新后列表清空，已绑定的笔记仍能打开。
         </p>
         {browse && (
@@ -340,8 +384,11 @@ export function BindingEditor({ topic }: { topic: Topic }) {
       {mode === 'folder' ? (
         <>
           <p className="help">
-            选含 .obsidian 的仓库根目录，再点一篇 .md
-            作为课题首页。浏览器可能提示“上传”，刻间只在本页列出路径，不上传文件。确认后记住库名和所选笔记。
+            选含 .obsidian 的仓库根目录，再点一篇 .md 作为课题首页。
+            {desktop
+              ? '可使用设置中已授权的报告仓库。'
+              : '浏览器可能提示“上传”。'}
+            只在本机列出路径，确认后记住库名和所选笔记。
           </p>
           <div className="actions">
             <FolderPicker

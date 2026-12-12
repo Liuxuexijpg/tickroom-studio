@@ -1,3 +1,4 @@
+import { vaultName, noteUrl } from '../../domain/obsidian'
 import { downloadReport } from '../ai/ReportDraft'
 import { Capture } from '../agenda/Capture'
 import {
@@ -13,11 +14,25 @@ import { Heading, Panel, Empty } from '../../components/Common'
 export function ArchivePage() {
   const w = useWorkspace((s) => s.data)
   const storage = useStorage((s) => s.info)
-  async function copy(name: string) {
+  async function copy(name: string, open = false) {
     if (!desktop) return
     try {
       const file = unwrap(await desktop.exportReport(name))
-      notify('已另存 · ' + file)
+      if (!open || !storage?.vaultRoot) return notify('已另存 · ' + file)
+      const root = storage.vaultRoot.replaceAll('\\', '/') + '/'
+      const written = file.replaceAll('\\', '/')
+      if (!written.startsWith(root) || written.slice(root.length).includes('#'))
+        return notify('已另存，无法生成打开链接。可在设置中打开报告目录。')
+      const url = noteUrl({
+        vault: vaultName(storage.vaultRoot),
+        file: written.slice(root.length),
+      })
+      try {
+        unwrap(await desktop.openNote(url))
+        notify('已另存并请求 Obsidian 打开副本')
+      } catch {
+        notify('副本已保存。请确认安装了 Obsidian 并已打开此仓库。')
+      }
     } catch (e) {
       notify(e instanceof Error ? e.message : '无法写入副本，请检查目录。')
     }
@@ -99,7 +114,12 @@ export function ArchivePage() {
                 下载 .md
               </button>
               {storage?.vaultRoot && (
-                <button onClick={() => copy(name)}>另存到报告目录</button>
+                <div className="actions">
+                  <button onClick={() => copy(name)}>另存到报告目录</button>
+                  <button onClick={() => copy(name, true)}>
+                    另存并在 Obsidian 打开
+                  </button>
+                </div>
               )}
               <pre>{text}</pre>
             </details>

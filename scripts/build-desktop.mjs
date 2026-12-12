@@ -7,6 +7,6 @@ await build({
   platform: 'node',
   target: 'node22',
   format: 'cjs',
-  external: ['electron'],
+  external: ['electron', 'electron-updater'],
   logLevel: 'info',
 })

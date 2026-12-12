@@ -129,6 +129,17 @@ export class WorkspaceDatabase {
   load(): DatabaseState {
     return structuredClone(this.cached)
   }
+  // The main process only inspects these fields, never cloning notes or reports on a timer.
+  reminderData() {
+    const data = this.cached.data
+    if (!data) return null
+    return {
+      tasks: data.tasks,
+      projects: data.projects,
+      timer: data.timer,
+      last: data.sessions.at(-1),
+    }
+  }
   report(title: string): string {
     const reports = this.cached.data?.reports
     if (!reports || !Object.hasOwn(reports, title))

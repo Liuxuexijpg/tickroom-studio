@@ -1,3 +1,4 @@
+import { useDesktop, VersionBadge } from '../features/notes/DesktopSettings'
 import { AgendaPage, Reminder } from '../features/agenda/AgendaPage'
 import { StudyPage } from '../features/study/StudyPage'
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -59,6 +60,7 @@ const Sidebar = memo(function Sidebar() {
             >
               <Icon name={icon} />
               <span>{name}</span>
+              {id === 'settings' && <VersionBadge />}
               {(id === 'projects' || id === 'today') && (
                 <em>
                   {id === 'projects'
@@ -211,6 +213,7 @@ const WorkspaceView = memo(function WorkspaceView({
   return <View />
 })
 export default function App() {
+  useDesktop()
   const { page, large, dialog, toast, undo, mode } = useUI(),
     dark = useWorkspace((s) => s.data.dark),
     running = useWorkspace((s) => s.data.timer.phase === 'running'),

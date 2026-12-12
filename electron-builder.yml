@@ -1,0 +1,55 @@
+appId: io.github.liuxuexijpg.tickroom
+productName: Tickroom Studio
+copyright: Copyright © 2026 Liuxuexijpg
+directories:
+  output: release
+  buildResources: build
+electronDist: node_modules/electron/dist
+electronLanguages:
+  - zh-CN
+  - zh-TW
+  - en-US
+asar: true
+npmRebuild: false
+files:
+  - desktop-build/main.cjs
+  - desktop-build/preload.cjs
+  - desktop-build/web/index.html
+  - desktop-build/web/hourglass.svg
+  - desktop-build/web/assets/**/*
+  - desktop-build/web/licenses/*.txt
+  - build/icon.ico
+  - build/tray.png
+  - LICENSE
+  - "!node_modules/{@fontsource-variable,react,react-dom,scheduler,zod,zustand}/**/*"
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+toolsets:
+  nsis: "1.2.1"
+  winCodeSign: "1.1.0"
+win:
+  target: nsis
+  icon: build/icon.ico
+  artifactName: Tickroom-Studio-Setup-${version}.${ext}
+nsis:
+  oneClick: true
+  perMachine: false
+  packElevateHelper: false
+  deleteAppDataOnUninstall: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: 刻间工作室
+  uninstallDisplayName: 刻间工作室 · Tickroom Studio
+  installerLanguages:
+    - zh_CN
+    - en_US
+publish:
+  provider: github
+  owner: Liuxuexijpg
+  repo: tickroom-studio
+  releaseType: release

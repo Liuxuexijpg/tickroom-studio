@@ -1,9 +1,15 @@
 {
   "name": "tickroom-studio",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "description": "刻间工作室 · 面向软件项目交付的本地个人工作台",
+  "author": "Liuxuexijpg",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Liuxuexijpg/tickroom-studio.git"
+  },
   "engines": {
     "node": ">=22.12.0"
   },
@@ -13,30 +19,42 @@
     "preview": "vite preview",
     "check": "tsc --noEmit && tsc -p tsconfig.desktop.json",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "format": "prettier --write src tests *.json *.ts index.html README.md",
+    "format": "prettier --write src desktop scripts tests *.json *.ts index.html README.md",
     "build:local": "npm run check && vite build --outDir desktop-build/web && node scripts/build-desktop.mjs",
     "local": "npm run build:local && electron .",
-    "test:local": "npm run build:local && node scripts/smoke-desktop.mjs"
+    "test:local": "npm run build:local && node scripts/smoke-desktop.mjs",
+    "dist:win": "npm run build:local && node scripts/package-win.mjs && node scripts/check-release.mjs --write",
+    "test:win": "node scripts/check-release.mjs --launch && node scripts/test-updater.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.2.0",
     "@fontsource-variable/geist-mono": "^5.2.0",
+    "electron-updater": "6.8.11",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "zod": "^4.6.7",
     "zustand": "^5.0.6"
   },
   "devDependencies": {
+    "@electron/asar": "3.4.1",
     "@types/node": "24.19.5",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^5.1.0",
+    "app-builder-lib": "26.18.0",
     "electron": "45.7.0",
-    "esbuild": "0.27.7",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "js-yaml": "4.3.3",
     "playwright-core": "1.62.1",
     "prettier": "^3.6.0",
     "typescript": "~5.9.3",
     "vite": "^7.2.0"
+  },
+  "overrides": {
+    "tar": "8.1.7",
+    "minimatch@>=7 <11.0.8": "11.0.12",
+    "esbuild": "$esbuild"
   },
   "main": "desktop-build/main.cjs"
 }

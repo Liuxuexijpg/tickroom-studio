@@ -1,3 +1,4 @@
+import { DesktopSettings } from './DesktopSettings'
 import { StoragePanel } from './StoragePanel'
 import { VaultSettings } from '../study/Vault'
 import { BackupPanel } from './BackupPanel'
@@ -235,6 +236,7 @@ export function Settings() {
   return (
     <>
       <Heading title="系统设置" sub="工作室外观与本地工作台" />
+      <DesktopSettings />
       <StoragePanel />
       <VaultSettings />
       <ModelSettings />

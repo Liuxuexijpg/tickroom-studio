@@ -15,9 +15,10 @@ import {
   renameSync,
   writeFileSync,
 } from 'node:fs'
+import { opendir, realpath } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { validVault } from '../src/domain/obsidian.ts'
+import { indexNotes, validVault } from '../src/domain/obsidian.ts'
 import type { StorageInfo } from '../src/domain/desktop.ts'
 import { WorkspaceDatabase } from './database.ts'
 
@@ -76,6 +77,7 @@ function safeFolder(root: string) {
 
 function childDirectory(root: string, folder: string, create: boolean) {
   let current = safeFolder(root)
+  if (relative(root, current)) throw Error('报告仓库位置已变动，请重新选择。')
   for (const name of reportFolder(folder).split('/')) {
     const next = join(current, name)
     if (create && !existsSync(next)) mkdirSync(next)
@@ -241,6 +243,37 @@ export class LocalStorage {
     if (!this.config.vaultRoot) throw Error('请先选择报告仓库。')
     safeFolder(this.config.vaultRoot)
     this.configure({ reportFolder: reportFolder(folder), autoArchive: auto })
+  }
+  // Reuse a previously selected vault only on explicit request. Never open Markdown bodies.
+  async indexVault() {
+    const config = this.config
+    const root = config.vaultRoot
+    if (!root) throw Error('请先选择仓库目录。')
+    const queue = [root]
+    const paths: string[] = []
+    let count = 0
+    while (queue.length) {
+      const folder = queue.pop()!
+      if (this.config !== config || relative(folder, await realpath(folder)))
+        throw Error('仓库位置已变动，请重新选择。')
+      const directory = await opendir(folder)
+      for await (const item of directory) {
+        if (item.isSymbolicLink() || item.name.startsWith('.')) continue
+        if (++count > 100000)
+          throw Error('目录过大，可改用复制笔记 URL 的方式绑定。')
+        const file = join(folder, item.name)
+        if (item.isDirectory()) queue.push(file)
+        else if (item.isFile() && item.name.toLowerCase().endsWith('.md')) {
+          paths.push(
+            basename(root) + '/' + relative(root, file).replaceAll('\\', '/'),
+          )
+        }
+      }
+    }
+    if (this.config !== config) throw Error('仓库已切换，请重新读取。')
+    const index = indexNotes(paths)
+    if (!index) throw Error('此仓库还没有可列出的 Markdown 笔记。')
+    return index
   }
   get reportPath() {
     return childDirectory(

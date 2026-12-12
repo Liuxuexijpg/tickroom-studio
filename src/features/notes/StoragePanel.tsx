@@ -1,3 +1,4 @@
+import { setVaultIndex } from '../../store/vault'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Panel } from '../../components/Common'
 import { Icon } from '../../components/Icon'
@@ -116,7 +117,9 @@ export function StoragePanel({ welcome = false }: { welcome?: boolean }) {
               auto ?? info.autoArchive,
             )
           : await desktop.action(action)
-      useStorage.setState({ info: unwrap(result) })
+      const next = unwrap(result)
+      if (next.vaultRoot !== info.vaultRoot) setVaultIndex(null)
+      useStorage.setState({ info: next })
       setFolder(null)
       setAuto(null)
       if (action === 'save') notify('报告归档设置已保存')
@@ -197,7 +200,7 @@ export function StoragePanel({ welcome = false }: { welcome?: boolean }) {
             <h3>报告副本 · Obsidian</h3>
             <p>
               可将已归档的日报、周报和阶段汇报另存为 Markdown
-              文件。修改副本不会反向覆盖档案，切换或解绑目录也不会删除文件。
+              文件。学习中心可以按需列出这个仓库的笔记。修改副本不会反向覆盖档案，切换或解绑目录也不会删除文件。
             </p>
             {info.vaultRoot && <code>{info.vaultRoot}</code>}
             <div className="actions">

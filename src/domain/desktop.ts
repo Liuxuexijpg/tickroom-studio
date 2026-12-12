@@ -1,3 +1,5 @@
+import type { VaultIndex } from './obsidian.ts'
+import type { NativeBridge } from './runtime.ts'
 import type { Connection } from '../features/ai/client.ts'
 import type { Workspace } from './model.ts'
 
@@ -23,7 +25,7 @@ export type DesktopAction =
   | 'openDatabaseFolder'
   | 'openReportFolder'
   | 'restorePrevious'
-export interface Desktop {
+export interface Desktop extends NativeBridge {
   chat: (
     id: string,
     config: Connection,
@@ -41,6 +43,7 @@ export interface Desktop {
     auto: boolean,
   ) => Promise<Result<StorageInfo>>
   exportReport: (name: string) => Promise<Result<string>>
+  indexVault: () => Promise<Result<VaultIndex>>
   openNote: (url: string) => Promise<Result<boolean>>
 }
 declare global {

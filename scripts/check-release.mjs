@@ -1,0 +1,164 @@
+import {
+  readFileSync,
+  writeFileSync,
+  statSync,
+  existsSync,
+  createReadStream,
+} from 'node:fs'
+import { createHash } from 'node:crypto'
+import { gunzipSync } from 'node:zlib'
+import { resolve, join } from 'node:path'
+import { spawnSync, execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { getPath7za } from 'app-builder-lib/out/toolsets/7zip.js'
+import { strict as assert } from 'node:assert'
+import { load } from 'js-yaml'
+import { listPackage, extractFile } from '@electron/asar'
+
+const root = resolve('release')
+const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
+const file = 'Tickroom-Studio-Setup-' + version + '.exe'
+const block = file + '.blockmap'
+const yaml = 'latest.yml'
+const assets = [file, block, yaml]
+const manifest = load(readFileSync(join(root, yaml), 'utf8'))
+const resources = join(root, 'win-unpacked', 'resources')
+const feed = load(readFileSync(join(resources, 'app-update.yml'), 'utf8'))
+assert.equal(feed.provider, 'github')
+assert.equal(feed.owner, 'Liuxuexijpg')
+assert.equal(feed.repo, 'tickroom-studio')
+assert.equal(feed.host, undefined)
+assert.equal(manifest.version, version)
+assert.equal(manifest.path, file)
+assert.equal(manifest.files.length, 1)
+assert.equal(manifest.files[0].url, file)
+assert.equal(manifest.files[0].size, statSync(join(root, file)).size)
+async function hash(name, algorithm, encoding) {
+  const digest = createHash(algorithm)
+  for await (const piece of createReadStream(join(root, name)))
+    digest.update(piece)
+  return digest.digest(encoding)
+}
+assert.equal(manifest.sha512, await hash(file, 'sha512', 'base64'))
+assert.equal(manifest.files[0].sha512, manifest.sha512)
+const chunks = JSON.parse(gunzipSync(readFileSync(join(root, block))))
+assert.ok(chunks.files.length)
+assert.equal(
+  chunks.files.flatMap((row) => row.sizes).reduce((s, n) => s + n, 0),
+  manifest.files[0].size,
+)
+assert.ok(!existsSync(join(resources, 'default_app.asar')))
+const archive = join(resources, 'app.asar')
+const files = listPackage(archive).map((name) =>
+  name.replaceAll('\\', '/').replace(/^\//, ''),
+)
+const pkg = JSON.parse(extractFile(archive, 'package.json'))
+assert.equal(pkg.version, version)
+assert.equal(pkg.main, 'desktop-build/main.cjs')
+for (const entry of [
+  pkg.main,
+  'desktop-build/preload.cjs',
+  'desktop-build/web/index.html',
+  'node_modules/electron-updater/package.json',
+  'LICENSE',
+  'build/icon.ico',
+  'build/tray.png',
+])
+  assert.ok(files.includes(entry), 'Missing ' + entry)
+for (const name of files) {
+  assert.doesNotMatch(
+    name,
+    /(^|\/)(?:\.env(?:\.|$)|\.git\/|locations\.json$|desktop\.json$|reminders\.json$)|\.(?:sqlite|db)(?:-shm|-wal)?$|\.(?:pem|key|p12|pfx)$/i,
+  )
+  if (name === 'node_modules' || name.startsWith('node_modules/')) continue
+  assert.match(
+    name,
+    /^(?:desktop-build(?:\/(?:main\.cjs|preload\.cjs|web(?:\/(?:index\.html|hourglass\.svg|licenses(?:\/Geist(?:-Mono)?\.txt)?|assets(?:\/[\w.-]+\.(?:woff2|css|js))?))?))?|package\.json|LICENSE|build(?:\/(?:tray\.png|icon\.ico))?)$/,
+  )
+  if (/\.(?:js|cjs|html|css|json)$/.test(name)) {
+    const text = extractFile(archive, join(...name.split('/'))).toString('utf8')
+    if (
+      /(?:[a-z]:[\\\/]+Users[\\\/]+|github_pat_[A-Za-z0-9_]{25,}|ghp_[a-zA-Z0-9]{20,}|-----BEGIN [^\n]+PRIVATE KEY-----)/i.test(
+        text,
+      )
+    )
+      throw Error('检测到可能的本机路径或凭证，请检查 ' + name)
+  }
+}
+const output = []
+for (const name of assets)
+  output.push((await hash(name, 'sha256', 'hex')) + '  ' + name)
+const sums = join(root, 'SHA256SUMS.txt')
+const contents = output.join('\n') + '\n'
+if (process.argv.includes('--write')) writeFileSync(sums, contents)
+else assert.equal(readFileSync(sums, 'utf8'), contents)
+console.log(
+  'Verified packaged code, update feed, manifest, block map and SHA-256 sums for ' +
+    version,
+)
+async function verifyPayload() {
+  // Inspect the actual NSIS payload without changing Windows, shortcuts or the registry.
+  const data = readFileSync(join(root, file))
+  assert.equal(data.subarray(0, 2).toString(), 'MZ')
+  const header = Buffer.from('377abcaf271c', 'hex')
+  let start = -1,
+    end = -1
+  while ((start = data.indexOf(header, start + 1)) !== -1) {
+    const length =
+      32 +
+      Number(data.readBigUInt64LE(start + 12)) +
+      Number(data.readBigUInt64LE(start + 20))
+    if (length > data.length / 2 && length <= data.length - start) {
+      end = start + length
+      break
+    }
+  }
+  assert.ok(start >= 0 && end > start, '无法定位 Windows 应用包。')
+  const zip = await getPath7za()
+  const tmp = mkdtempSync(join(tmpdir(), 'tickroom-payload-'))
+  try {
+    const payload = join(tmp, 'application.7z')
+    writeFileSync(payload, data.subarray(start, end), { flag: 'wx' })
+    execFileSync(zip, ['t', '-bd', payload], { windowsHide: true })
+    for (const key of [
+      'resources/app.asar',
+      'resources/app-update.yml',
+      'Tickroom Studio.exe',
+    ]) {
+      const packed = execFileSync(
+        zip,
+        ['e', '-so', payload, join(...key.split('/'))],
+        { windowsHide: true, maxBuffer: 320 * 1024 * 1024 },
+      )
+      assert.ok(
+        packed.equals(readFileSync(join(root, 'win-unpacked', key))),
+        '安装器内容与测试产物不同 · ' + key,
+      )
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true, maxRetries: 3 })
+  }
+  console.log(
+    'Verified embedded Windows runtime, app.asar, updater feed and archive integrity.',
+  )
+}
+if (process.argv.includes('--launch')) {
+  await verifyPayload()
+  const args = ['--tickroom-self-test', '--disable-gpu']
+  if (process.argv.includes('--check-release')) args.push('--check-release')
+  const result = spawnSync(
+    join(root, 'win-unpacked', 'Tickroom Studio.exe'),
+    args,
+    { windowsHide: true, timeout: 105000, encoding: 'utf8' },
+  )
+  if (result.error) throw result.error
+  assert.equal(
+    result.status,
+    0,
+    'Windows self-test failed, code ' + result.status,
+  )
+  console.log(
+    'Windows isolated startup, preload, SQLite and onboarding passed.',
+  )
+}

@@ -13,18 +13,43 @@ import {
 } from 'electron'
 import { dirname, join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { appId, attachDesktop } from './runtime.ts'
+import { blankWorkspace } from '../src/domain/seed.ts'
 import type { DesktopAction, Result } from '../src/domain/desktop.ts'
 import { safeObsidianUrl } from './links.ts'
 import { LocalStorage } from './locations.ts'
 
 const origin = 'tickroom://app/'
+// The packaged self-test can only use a freshly allocated, empty profile.
+const selfTest = process.argv.includes('--tickroom-self-test')
+const temporary = selfTest
+  ? mkdtempSync(join(tmpdir(), 'tickroom-check-'))
+  : undefined
+const devProfile = !app.isPackaged
+  ? process.env.TICKROOM_TEST_PROFILE
+  : undefined
+const isolated = !!temporary || !!devProfile
 const profile =
-  !app.isPackaged && process.env.TICKROOM_TEST_PROFILE
-    ? resolve(process.env.TICKROOM_TEST_PROFILE)
-    : join(app.getPath('appData'), 'Tickroom Studio')
+  temporary ||
+  (devProfile
+    ? resolve(devProfile)
+    : join(
+        app.getPath('appData'),
+        app.isPackaged ? 'Tickroom Studio' : 'Tickroom Studio Dev',
+      ))
+if (temporary)
+  process.once('exit', () => {
+    try {
+      rmSync(temporary, { recursive: true, force: true, maxRetries: 3 })
+    } catch {
+      /* Windows can release cache files asynchronously on exit. */
+    }
+  })
 app.setPath('userData', profile)
-app.setAppUserModelId('io.github.liuxuexijpg.tickroom')
+app.setAppUserModelId(app.isPackaged ? appId : appId + '.dev')
+app.setName('Tickroom Studio')
 protocol.registerSchemesAsPrivileged([
   {
     scheme: 'tickroom',
@@ -32,6 +57,7 @@ protocol.registerSchemesAsPrivileged([
   },
 ])
 
+let runtime: ReturnType<typeof attachDesktop>
 let main: BrowserWindow
 let storage: LocalStorage
 const info = () => storage.info(app.getVersion())
@@ -147,7 +173,10 @@ async function choose(command: DesktopAction) {
         reload = true
       }
     } else throw Error('未识别的操作。')
-    if (reload) main.reload()
+    if (reload) {
+      runtime.clearNotifications()
+      main.reload()
+    }
     return info()
   } finally {
     choosing = false
@@ -187,6 +216,11 @@ function register() {
       }
     })
   }
+  handle('runtime:info', runtime.state)
+  handle('runtime:preference', runtime.setPreference)
+  handle('runtime:update', runtime.update)
+  handle('runtime:releases', runtime.releases)
+  handle('runtime:test', runtime.testNotification)
   handle('model:chat', chatRequest)
   handle('model:cancel', cancelChat)
   main.webContents.on('did-start-navigation', () => cancelAll())
@@ -198,6 +232,7 @@ function register() {
     return info()
   })
   handle('report:export', (name: string) => storage.archive(name))
+  handle('obsidian:index', () => storage.indexVault())
   handle('obsidian:open', async (link: string) => {
     await shell.openExternal(safeObsidianUrl(link))
     return true
@@ -208,6 +243,7 @@ async function start() {
   try {
     storage = new LocalStorage(profile)
   } catch (err) {
+    if (selfTest) throw err
     const message = failure(err)
     const choice = await dialog.showMessageBox({
       type: 'warning',
@@ -267,9 +303,11 @@ async function start() {
     show: false,
     autoHideMenuBar: true,
     backgroundColor: '#f5f7fb',
-    title: '刻间工作室',
+    icon: join(app.getAppPath(), 'build', 'icon.ico'),
+    title: app.isPackaged ? '刻间工作室' : '刻间工作室 · 开发版',
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),
+      backgroundThrottling: !isolated,
       nodeIntegration: false,
       sandbox: true,
       contextIsolation: true,
@@ -282,25 +320,50 @@ async function start() {
   main.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   main.webContents.on('will-navigate', (e) => e.preventDefault())
   main.webContents.on('will-redirect', (e) => e.preventDefault())
+  runtime = attachDesktop(main, storage, profile, isolated, confirm)
   register()
-  if (app.isPackaged || !process.env.TICKROOM_TEST_PROFILE)
+  if (!isolated && !runtime.silentStart)
     main.once('ready-to-show', () => main.show())
   await main.loadURL(origin)
+  if (selfTest) {
+    const result = await main.webContents.executeJavaScript(`(async()=>{
+      const api=window.tickroom
+      if(!api || !api.load().ok || !(await api.runtime()).ok) return false
+      for(let i=0;i<60;i++){
+        if(document.querySelector('.localWelcome')&&document.querySelector('button'))return true
+        await new Promise(resolve=>setTimeout(resolve,100))
+      }
+      return false
+    })()`)
+    if (!result || !runtime.iconReady || storage.db.load().data !== null)
+      return app.exit(12)
+    storage.db.save(0, blankWorkspace())
+    if (storage.db.load().revision !== 1) return app.exit(13)
+    if (process.argv.includes('--check-release')) {
+      const current = await runtime.update('check')
+      if (!['available', 'current'].includes(current.update.phase))
+        return app.exit(14)
+    }
+    app.quit()
+  }
 }
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
-  app.on('second-instance', () => {
-    if (!main || main.isDestroyed()) return
-    if (main.isMinimized()) main.restore()
-    main.show()
-    main.focus()
-  })
+  app.on('second-instance', () => runtime?.open())
   app.on('window-all-closed', () => app.quit())
-  app.on('will-quit', () => storage?.db.close())
+  app.on('will-quit', () => {
+    runtime?.dispose()
+    storage?.db.close()
+  })
+  if (selfTest) setTimeout(() => app.exit(15), 90000).unref()
   app
     .whenReady()
     .then(start)
     .catch((error) => {
+      if (selfTest) {
+        console.error('Desktop self-test failed.')
+        return app.exit(11)
+      }
       const result = failure(error)
       dialog.showErrorBox(
         '刻间工作室无法启动',

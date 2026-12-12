@@ -195,7 +195,7 @@ test('拒绝越界子目录，文件名适配 Windows', () => {
   assert.equal(reportName('aux'), '报告-aux')
   assert.doesNotMatch(reportName('..\\路径/标题:[]*'), /[\\/:*[\]]/)
 })
-test('阻止报告沿目录链接写入外部位置', (t) => {
+test('阻止报告及笔记列表沿目录链接访问外部位置', async (t) => {
   const root = folder(t),
     vault = join(root, 'vault'),
     external = join(root, 'outside')
@@ -214,6 +214,15 @@ test('阻止报告沿目录链接写入外部位置', (t) => {
   }
   assert.throws(() => writeMarkdown(vault, 'link/报告', '秘密', 'abc'))
   assert.equal(readdirSync(external).length, 0)
+  writeFileSync(join(external, '外部.md'), '')
+  writeFileSync(join(vault, '公开.md'), '')
+  const storage = new LocalStorage(root)
+  try {
+    storage.chooseVault(vault)
+    assert.deepEqual((await storage.indexVault()).files, ['公开.md'])
+  } finally {
+    storage.db.close()
+  }
 })
 test('桌面外链仅接受指定仓库的笔记操作，拒绝任意路径和额外指令', () => {
   assert.equal(
@@ -232,4 +241,27 @@ test('桌面外链仅接受指定仓库的笔记操作，拒绝任意路径和�
     'obsidian://open?path=x',
   ])
     assert.throws(() => safeObsidianUrl(s))
+})
+
+test('复用已选报告库只列出 Markdown 相对路径，跳过隐藏目录并响应解除授权', async (t) => {
+  const root = folder(t),
+    vault = join(root, '测试仓库')
+  mkdirSync(join(vault, '课程'), { recursive: true })
+  mkdirSync(join(vault, '.obsidian'))
+  writeFileSync(join(vault, '课程', '入门.md'), '本机正文')
+  writeFileSync(join(vault, '附件.png'), '')
+  writeFileSync(join(vault, '.obsidian', '配置.md'), '')
+  const storage = new LocalStorage(root)
+  try {
+    await assert.rejects(storage.indexVault(), /先选择/)
+    storage.chooseVault(vault)
+    assert.deepEqual(await storage.indexVault(), {
+      vault: '测试仓库',
+      files: ['课程/入门.md'],
+    })
+    storage.chooseVault('')
+    await assert.rejects(storage.indexVault(), /先选择/)
+  } finally {
+    storage.db.close()
+  }
 })

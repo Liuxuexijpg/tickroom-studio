@@ -1,0 +1,78 @@
+.desktopSettings .desktopVersion {
+  font: 12px var(--mono);
+  color: var(--sub);
+}
+.desktopBody {
+  padding: 0 18px 16px;
+  color: var(--sub);
+  line-height: 1.65;
+}
+.desktopBody b {
+  color: var(--ink);
+}
+.desktopUpdate {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+  padding: 14px 0;
+  flex-wrap: wrap;
+}
+.desktopUpdate .actions {
+  flex-wrap: wrap;
+}
+.desktopUpdate p {
+  margin: 0;
+}
+.desktopUpdate progress {
+  display: block;
+  width: min(330px, 100%);
+  height: 6px;
+  margin: 6px 0;
+  accent-color: var(--blue);
+}
+.desktopOptions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+.desktopBody small,
+.desktopOptions .link {
+  font-size: 12px;
+}
+.desktopBody .desktopOption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  margin: 6px 0;
+  cursor: pointer;
+  color: var(--ink);
+}
+.desktopBody label:has(:disabled) {
+  color: var(--mut);
+  cursor: default;
+}
+.desktopOption input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--blue);
+  margin: 0;
+}
+.nav em.versionBadge {
+  color: var(--blue);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+  background: var(--pick);
+  padding: 1px 6px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+@media (max-width: 740px) {
+  .desktopOptions {
+    grid-template-columns: 1fr;
+  }
+}
