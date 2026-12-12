@@ -11,6 +11,7 @@ import {
   toggleFocus,
   endFocus,
   storageKey,
+  reloadBrowserWorkspace,
 } from '../store/workspace'
 import { active, sourceName, projectOrder } from '../domain/selectors'
 import { remaining } from '../domain/focus'
@@ -249,7 +250,7 @@ export default function App() {
       else if (state.large) ui({ large: false })
     }
     function sync(e: StorageEvent) {
-      if (e.key === storageKey) void useWorkspace.persist.rehydrate()
+      if (e.key === storageKey) reloadBrowserWorkspace()
     }
     document.addEventListener('keydown', key)
     window.addEventListener('storage', sync)

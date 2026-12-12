@@ -88,7 +88,7 @@ const timer = z
       t.remaining <= t.minutes * 60 &&
       (t.phase === 'running') === (t.started !== null),
   )
-const workspace = z
+export const workspaceSchema = z
   .object({
     projects: z.array(project),
     studyTopic: id.optional(),
@@ -147,7 +147,7 @@ const backup = z.object({
   format: z.literal('tickroom-workspace'),
   version: z.literal(1),
   savedAt: z.iso.datetime(),
-  workspace,
+  workspace: workspaceSchema,
 })
 export function exportBackup(data: Workspace, now = Date.now()) {
   return {

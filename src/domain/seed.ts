@@ -141,3 +141,26 @@ export function initialWorkspace(): Workspace {
     shirt: '#334155',
   }
 }
+
+export function blankWorkspace(): Workspace {
+  return {
+    projects: [],
+    tasks: [],
+    topics: [],
+    notes: {},
+    reviews: {},
+    reports: {},
+    drafts: {},
+    sessions: [],
+    seedDay: dateKey(),
+    dark: false,
+    shirt: '#334155',
+    timer: {
+      source: 'work',
+      minutes: 25,
+      remaining: 1500,
+      started: null,
+      phase: 'idle',
+    },
+  }
+}

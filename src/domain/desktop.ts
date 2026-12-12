@@ -1,0 +1,45 @@
+import type { Workspace } from './model.ts'
+
+export interface StorageInfo {
+  database: string
+  defaultDatabase: string
+  vaultRoot: string
+  reportFolder: string
+  autoArchive: boolean
+  version: string
+  hasRecovery: boolean
+}
+export interface DatabaseState {
+  revision: number
+  data: Workspace | null
+}
+export type Result<T> = { ok: true; value: T } | { ok: false; error: string }
+export type DesktopAction =
+  | 'chooseDatabase'
+  | 'defaultDatabase'
+  | 'chooseVault'
+  | 'forgetVault'
+  | 'openDatabaseFolder'
+  | 'openReportFolder'
+  | 'restorePrevious'
+export interface Desktop {
+  load: () => Result<DatabaseState>
+  save: (revision: number, next: Workspace, restore: boolean) => Result<number>
+  info: () => Promise<Result<StorageInfo>>
+  action: (command: DesktopAction) => Promise<Result<StorageInfo>>
+  configureArchive: (
+    folder: string,
+    auto: boolean,
+  ) => Promise<Result<StorageInfo>>
+  exportReport: (name: string) => Promise<Result<string>>
+  openNote: (url: string) => Promise<Result<boolean>>
+}
+declare global {
+  interface Window {
+    tickroom?: Desktop
+  }
+}
+export function unwrap<T>(result: Result<T>): T {
+  if (!result.ok) throw new Error(result.error)
+  return result.value
+}

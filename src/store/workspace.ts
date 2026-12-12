@@ -1,6 +1,6 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
-import { initialWorkspace } from '../domain/seed'
+import { unwrap, type StorageInfo } from '../domain/desktop'
+import { initialWorkspace, blankWorkspace } from '../domain/seed'
 import { setVaultIndex } from './vault'
 import { replaceTask } from '../domain/taskList'
 import { dateKey } from '../domain/dates'
@@ -18,24 +18,101 @@ interface Store {
   update: (change: (data: Workspace) => Workspace) => void
 }
 export const storageKey = 'tickroom.workspace.v1'
-export const useWorkspace = create<Store>()(
-  persist(
-    (set) => ({
-      data: initialWorkspace(),
-      update: (change) => set((s) => ({ data: change(s.data) })),
-    }),
-    { name: storageKey, version: 1, partialize: ({ data }) => ({ data }) },
-  ),
-)
+export const desktop = window.tickroom
+let revision = 0
+interface StorageState {
+  firstRun: boolean
+  fatal: string
+  unsaved: string
+  info?: StorageInfo
+}
+export const useStorage = create<StorageState>(() => ({
+  firstRun: false,
+  fatal: '',
+  unsaved: '',
+}))
+export async function refreshStorage() {
+  if (desktop) useStorage.setState({ info: unwrap(await desktop.info()) })
+}
+function browserData() {
+  const raw = localStorage.getItem(storageKey)
+  if (!raw) return initialWorkspace()
+  const saved = JSON.parse(raw)
+  if (saved.version !== 1 || !saved.state?.data?.tasks)
+    throw Error('无法识别当前工作区，请检查备份。')
+  return saved.state.data as Workspace
+}
+function start() {
+  try {
+    if (!desktop) {
+      if (location.protocol === 'tickroom:')
+        throw Error('本地存储组件未就绪，请重启应用。')
+      return browserData()
+    }
+    const current = unwrap(desktop.load())
+    revision = current.revision
+    if (!current.data) useStorage.setState({ firstRun: true })
+    return current.data || blankWorkspace()
+  } catch {
+    useStorage.setState({
+      fatal:
+        '无法打开已保存的工作区。原数据未改动，请检查磁盘、浏览器存储权限或备份后重新打开。',
+    })
+    return blankWorkspace()
+  }
+}
+function persist(data: Workspace, restore = false) {
+  if (useStorage.getState().fatal) throw Error('工作区无法写入。')
+  if (desktop) revision = unwrap(desktop.save(revision, data, restore))
+  else
+    localStorage.setItem(
+      storageKey,
+      JSON.stringify({ state: { data }, version: 1 }),
+    )
+  useStorage.setState({ unsaved: '', firstRun: false })
+}
+function trySave(data: Workspace) {
+  try {
+    persist(data)
+  } catch (err) {
+    useStorage.setState({
+      unsaved:
+        desktop && err instanceof Error
+          ? err.message
+          : '请检查浏览器剩余空间与存储权限。',
+    })
+  }
+}
+export const useWorkspace = create<Store>()((set, get) => ({
+  data: start(),
+  update: (change) => {
+    const current = get().data
+    const data = change(current)
+    if (data === current) return
+    trySave(data)
+    set({ data })
+  },
+}))
+export function reloadBrowserWorkspace() {
+  if (desktop || useStorage.getState().unsaved) return
+  try {
+    useWorkspace.setState({ data: browserData() })
+  } catch {
+    useStorage.setState({
+      fatal: '另一个窗口的工作区格式无法识别，请重新打开。',
+    })
+  }
+}
+export function retrySave() {
+  trySave(useWorkspace.getState().data)
+}
 export function update(change: (w: Workspace) => Workspace) {
   useWorkspace.getState().update(change)
 }
 export async function restoreWorkspace(data: Workspace) {
-  localStorage.setItem(
-    storageKey,
-    JSON.stringify({ state: { data }, version: 1 }),
-  )
-  await useWorkspace.persist.rehydrate()
+  persist(data, true)
+  useWorkspace.setState({ data })
+  if (desktop) void refreshStorage()
   setVaultIndex(null)
   ui({
     drawer: null,
@@ -87,6 +164,7 @@ export function openDelivery({
 }
 let toastTimer: ReturnType<typeof setTimeout>
 export function notify(toast: string, undo: (() => void) | null = null) {
+  if (useStorage.getState().unsaved) toast = '本次更改尚未保存，请检查存储。'
   ui({ toast, undo })
   clearTimeout(toastTimer)
   toastTimer = setTimeout(

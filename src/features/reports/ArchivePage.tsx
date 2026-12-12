@@ -1,9 +1,27 @@
 import { downloadReport } from '../ai/ReportDraft'
 import { Capture } from '../agenda/Capture'
-import { useWorkspace, ui, navigate } from '../../store/workspace'
+import {
+  useStorage,
+  desktop,
+  useWorkspace,
+  ui,
+  navigate,
+  notify,
+} from '../../store/workspace'
+import { unwrap } from '../../domain/desktop'
 import { Heading, Panel, Empty } from '../../components/Common'
 export function ArchivePage() {
   const w = useWorkspace((s) => s.data)
+  const storage = useStorage((s) => s.info)
+  async function copy(name: string) {
+    if (!desktop) return
+    try {
+      const file = unwrap(await desktop.exportReport(name))
+      notify('已另存 · ' + file)
+    } catch (e) {
+      notify(e instanceof Error ? e.message : '无法写入副本，请检查目录。')
+    }
+  }
   return (
     <>
       <Heading
@@ -56,8 +74,21 @@ export function ArchivePage() {
         }
       >
         <p className="pad help">
-          保存在当前浏览器。下载 Markdown 文件后可放入 Obsidian
-          仓库，工作区备份也包含已归档报告。
+          {desktop ? '保存在本机 SQLite 数据库。' : '保存在当前浏览器。'}
+          工作区备份包含已归档报告。
+          {storage && (
+            <span className="archiveTarget">
+              {storage.vaultRoot
+                ? 'Markdown 副本目录 · ' +
+                  storage.vaultRoot +
+                  ' / ' +
+                  storage.reportFolder
+                : '可在系统设置选择 Obsidian 报告目录。'}{' '}
+              <button className="link" onClick={() => navigate('settings')}>
+                归档设置
+              </button>
+            </span>
+          )}
         </p>
         {Object.entries(w.reports)
           .sort(([a], [b]) => b.localeCompare(a))
@@ -67,6 +98,9 @@ export function ArchivePage() {
               <button onClick={() => downloadReport(name, text)}>
                 下载 .md
               </button>
+              {storage?.vaultRoot && (
+                <button onClick={() => copy(name)}>另存到报告目录</button>
+              )}
               <pre>{text}</pre>
             </details>
           ))}

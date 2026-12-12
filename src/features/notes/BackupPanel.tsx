@@ -3,9 +3,9 @@ import { Panel } from '../../components/Common'
 import { dateKey } from '../../domain/dates'
 import { exportBackup, readBackup } from '../../domain/backup'
 import type { Workspace } from '../../domain/model'
-import { restoreWorkspace, useWorkspace } from '../../store/workspace'
+import { desktop, restoreWorkspace, useWorkspace } from '../../store/workspace'
 
-export function BackupPanel() {
+export function BackupPanel({ welcome = false }: { welcome?: boolean } = {}) {
   const [pending, setPending] = useState<Workspace | null>(null)
   const [message, setMessage] = useState('')
   const selection = useRef(0)
@@ -34,13 +34,23 @@ export function BackupPanel() {
     }
   }
   return (
-    <Panel title="工作区备份">
+    <Panel title={welcome ? '从备份导入' : '工作区备份'}>
       <div className="pad">
-        <p>
-          导出项目、任务、内置笔记、档案、设置及专注记录。含 Obsidian
-          库名和已绑定笔记路径，不含外部笔记正文和临时目录列表。模型连接单独保存在当前浏览器。运行中的计时在备份内以暂停或已完成状态保存。
-        </p>
-        <button onClick={download}>导出工作区 JSON</button>
+        {welcome ? (
+          <p>
+            在原浏览器地址的「系统设置 → 工作区备份」导出
+            JSON，再在这里选择文件。导入不会删除浏览器里的数据。
+          </p>
+        ) : (
+          <>
+            <p>
+              导出项目、任务、目标、内置笔记、报告、复盘、外观及专注记录。包含
+              Obsidian
+              库名和绑定路径，不包含外部正文、目录权限或模型配置。运行中的计时在备份内以暂停或已完成状态保存。
+            </p>
+            <button onClick={download}>导出工作区 JSON</button>
+          </>
+        )}
         <label>
           选择备份文件
           <input
@@ -61,7 +71,10 @@ export function BackupPanel() {
               {Object.keys(pending.notes).length} 篇笔记 ·{' '}
               {Object.keys(pending.reports).length} 份报告
             </p>
-            <p>确认后将用此备份替换当前工作区。</p>
+            <p>
+              确认后将用此备份替换当前工作区。
+              {desktop && !welcome && '数据库会保留上一次导入前的恢复点。'}
+            </p>
             <div className="actions">
               <button
                 className="primary"
@@ -71,7 +84,7 @@ export function BackupPanel() {
                     setPending(null)
                     setMessage('工作区已恢复。')
                   } catch {
-                    setMessage('恢复失败，请检查浏览器存储空间。')
+                    setMessage('恢复失败，请检查可用存储空间和权限。')
                   }
                 }}
               >

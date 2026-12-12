@@ -1,5 +1,7 @@
+import { StoragePanel } from './StoragePanel'
 import { VaultSettings } from '../study/Vault'
-import { lazy, Suspense, useState } from 'react'
+import { BackupPanel } from './BackupPanel'
+import { useState } from 'react'
 import { ModelSettings } from '../ai/ModelSettings'
 import {
   useWorkspace,
@@ -9,9 +11,6 @@ import {
   navigate,
 } from '../../store/workspace'
 import { Panel, Heading } from '../../components/Common'
-const BackupPanel = lazy(async () => ({
-  default: (await import('./BackupPanel')).BackupPanel,
-}))
 export function openNote(name: string) {
   if (!name.trim() || name in Object.prototype || name.length > 110) return
   update((w) =>
@@ -236,11 +235,10 @@ export function Settings() {
   return (
     <>
       <Heading title="系统设置" sub="工作室外观与本地工作台" />
+      <StoragePanel />
       <VaultSettings />
       <ModelSettings />
-      <Suspense fallback={<p>正在载入备份工具…</p>}>
-        <BackupPanel />
-      </Suspense>
+      <BackupPanel />
       <Panel title="工作室外观">
         <div className="pad settings">
           <label>

@@ -13,3 +13,14 @@ test-results/
 Thumbs.db
 .idea/
 .vscode/
+desktop-build/
+release/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+tickroom-*.json
+*.pfx
+*.pem
+*.key
+*.p12

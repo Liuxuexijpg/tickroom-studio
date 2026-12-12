@@ -1,6 +1,6 @@
 {
   "name": "tickroom-studio",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "description": "刻间工作室 · 面向软件项目交付的本地个人工作台",
@@ -11,24 +11,32 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "check": "tsc --noEmit",
+    "check": "tsc --noEmit && tsc -p tsconfig.desktop.json",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "format": "prettier --write src tests *.json *.ts index.html README.md"
+    "format": "prettier --write src tests *.json *.ts index.html README.md",
+    "build:local": "npm run check && vite build --outDir desktop-build/web && node scripts/build-desktop.mjs",
+    "local": "npm run build:local && electron .",
+    "test:local": "npm run build:local && node scripts/smoke-desktop.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "^5.2.0",
+    "@fontsource-variable/geist-mono": "^5.2.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "zod": "^4.6.7",
-    "zustand": "^5.0.6",
-    "@fontsource-variable/geist": "^5.2.0",
-    "@fontsource-variable/geist-mono": "^5.2.0"
+    "zustand": "^5.0.6"
   },
   "devDependencies": {
-    "typescript": "~5.9.3",
-    "vite": "^7.2.0",
-    "@vitejs/plugin-react": "^5.1.0",
+    "@types/node": "24.19.5",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
-    "prettier": "^3.6.0"
-  }
+    "@vitejs/plugin-react": "^5.1.0",
+    "electron": "45.7.0",
+    "esbuild": "0.27.7",
+    "playwright-core": "1.62.1",
+    "prettier": "^3.6.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.2.0"
+  },
+  "main": "desktop-build/main.cjs"
 }

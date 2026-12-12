@@ -1,5 +1,14 @@
 import { useState } from 'react'
-import { navigate, notify, ui, update } from '../../store/workspace'
+import {
+  navigate,
+  notify,
+  ui,
+  useUI,
+  update,
+  desktop,
+  useStorage,
+} from '../../store/workspace'
+import { unwrap } from '../../domain/desktop'
 import { useConnection } from './connection'
 import { useRequest } from './useRequest'
 
@@ -17,11 +26,43 @@ export function downloadReport(title: string, text: string) {
 export function ReportDraft({ title, body }: { title: string; body: string }) {
   const [draft, setDraft] = useState<string | null>(null)
   const [copyError, setCopyError] = useState('')
+  const storage = useStorage((s) => s.info)
+  const [saving, setSaving] = useState(false)
   const text = draft ?? body
   const connection = useConnection()
   const request = useRequest()
   const instruction =
     '请按原文的日期、受众和报告类型写一份简洁的中文 Markdown 报告。区分已完成、风险和下一步，保留项目名称、数据与验收结论。只依据提供的记录，不得虚构进度。直接输出正文。'
+  async function save() {
+    if (saving || !text.trim()) return
+    let name = title
+    update((w) => {
+      let version = 1
+      while (Object.hasOwn(w.reports, name) && w.reports[name] !== text)
+        name = title + ' · 第 ' + ++version + ' 稿'
+      return { ...w, reports: { ...w.reports, [name]: text } }
+    })
+    if (useStorage.getState().unsaved) return
+    let message = '报告已存入档案'
+    if (desktop && storage?.autoArchive) {
+      setSaving(true)
+      try {
+        unwrap(await desktop.exportReport(name))
+        message = '已存入档案并写入 Markdown 副本'
+      } catch (err) {
+        setCopyError(
+          '档案已保存，Markdown 副本写入失败。' +
+            (err instanceof Error ? err.message : '请检查目录。') +
+            ' 可在报告档案中重试。',
+        )
+        return
+      } finally {
+        setSaving(false)
+      }
+    }
+    if (useUI.getState().dialog?.kind === 'report') ui({ dialog: null })
+    notify(message)
+  }
   async function copy(prompt: boolean) {
     try {
       await navigator.clipboard.writeText(
@@ -92,8 +133,14 @@ export function ReportDraft({ title, body }: { title: string; body: string }) {
         </p>
       )}
       <p className="help">
-        草稿关闭后不保留。存入档案后可在本浏览器的「复盘与档案 →
-        报告档案」查看。也可下载 .md 文件放进 Obsidian 仓库。
+        草稿关闭后不保留。存入档案后可在「复盘与档案 →
+        报告档案」查看，数据保存在
+        {desktop ? '本机 SQLite 数据库' : '当前浏览器'}。
+        {storage?.autoArchive && (
+          <span className="archiveTarget">
+            同时另存到 {storage.vaultRoot} / {storage.reportFolder}
+          </span>
+        )}
       </p>
       <div className="actions">
         <button
@@ -110,20 +157,10 @@ export function ReportDraft({ title, body }: { title: string; body: string }) {
         </button>
         <button
           className="primary"
-          disabled={request.busy || !text.trim()}
-          onClick={() => {
-            update((w) => {
-              let name = title
-              let version = 1
-              while (Object.hasOwn(w.reports, name) && w.reports[name] !== text)
-                name = title + ' · 第 ' + ++version + ' 稿'
-              return { ...w, reports: { ...w.reports, [name]: text } }
-            })
-            ui({ dialog: null })
-            notify('报告已存入档案')
-          }}
+          disabled={saving || request.busy || !text.trim()}
+          onClick={save}
         >
-          存入档案
+          {saving ? '正在归档…' : '存入档案'}
         </button>
       </div>
     </>
