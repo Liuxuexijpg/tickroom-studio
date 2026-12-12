@@ -26,6 +26,15 @@ export function ModelSettings() {
   return (
     <Panel title="AI 模型连接">
       <div className="pad aiSettings">
+        <p className="help">
+          当前启用 ·{' '}
+          {settings.selected
+            ? settings.profiles[settings.selected].model +
+              '（' +
+              settings.profiles[settings.selected].baseUrl +
+              '）'
+            : '未启用'}
+        </p>
         <div className="two">
           <label>
             模型服务
@@ -120,6 +129,16 @@ export function ModelSettings() {
           >
             {request.busy ? '测试中…' : '测试连接'}
           </button>
+          {request.busy && (
+            <button
+              onClick={() => {
+                request.cancel()
+                setMessage('已取消测试。')
+              }}
+            >
+              取消测试
+            </button>
+          )}
           {settings.selected && (
             <button
               onClick={() => {

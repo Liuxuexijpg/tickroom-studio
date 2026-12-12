@@ -1,3 +1,4 @@
+import { TaskFocus } from '../../components/TaskFocus'
 import { useState } from 'react'
 import { Heading, Status } from '../../components/Common'
 import { Icon } from '../../components/Icon'
@@ -18,8 +19,9 @@ import {
   nextDeliveryDate,
   projectDates,
   stageName,
+  projectStages,
 } from '../../domain/workflow'
-import { navigate, ui, useWorkspace } from '../../store/workspace'
+import { navigate, openDelivery, ui, useWorkspace } from '../../store/workspace'
 
 import { ProjectCheckpoint } from './ProjectActions'
 
@@ -80,9 +82,11 @@ function DeliveryWeek({ w, projects }: { w: Workspace; projects: Project[] }) {
                 items.map((item) => (
                   <button
                     key={item.key}
-                    onClick={() =>
-                      ui({ drawer: { kind: 'project', id: item.id } })
-                    }
+                    style={{
+                      borderColor: projects.find((p) => p.id === item.id)
+                        ?.color,
+                    }}
+                    onClick={() => openDelivery(item)}
                   >
                     <b>{item.delivery}</b>
                     <small>{item.name}</small>
@@ -104,12 +108,11 @@ export function ProjectPortfolio() {
   const [filter, setFilter] = useState<Filter>('在办项目')
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState('priority')
-  const list = w.projects
-    .filter(
-      (p) =>
-        inFilter(p, filter) &&
-        p.name.toLowerCase().includes(search.trim().toLowerCase()),
-    )
+  const matches = w.projects.filter((p) =>
+    p.name.toLowerCase().includes(search.trim().toLowerCase()),
+  )
+  const list = matches
+    .filter((p) => inFilter(p, filter))
     .sort((a, b) => {
       if (sort === 'progress')
         return b.progress - a.progress || projectOrder(a, b)
@@ -152,7 +155,7 @@ export function ProjectPortfolio() {
               onClick={() => setFilter(f)}
             >
               {f}
-              <b>{w.projects.filter((p) => inFilter(p, f)).length}</b>
+              <b>{matches.filter((p) => inFilter(p, f)).length}</b>
             </button>
           ))}
         </div>
@@ -195,6 +198,7 @@ export function ProjectPortfolio() {
                   className="portfolioName"
                   onClick={() => ui({ drawer: { kind: 'project', id: p.id } })}
                 >
+                  <i className="projectDot" style={{ background: p.color }} />
                   {p.name}
                   <Icon name="chev" />
                 </button>
@@ -209,7 +213,12 @@ export function ProjectPortfolio() {
                 </small>
                 <span className="rowProgress">
                   <i>
-                    <i style={{ width: p.progress + '%' }} />
+                    <i
+                      style={{
+                        width: p.progress + '%',
+                        backgroundColor: p.color,
+                      }}
+                    />
                   </i>
                   {p.progress}%
                 </span>
@@ -226,6 +235,7 @@ export function ProjectPortfolio() {
                     >
                       {task.title}
                     </button>
+                    {!p.archived && <TaskFocus task={task} />}
                     <small>
                       {stageName(p, task.stageId) || '项目通用'} ·{' '}
                       {statusLabels[task.status]} ·{' '}
@@ -243,7 +253,13 @@ export function ProjectPortfolio() {
                       <button
                         className="link blue"
                         onClick={() =>
-                          ui({ dialog: { kind: 'task', source: p.id } })
+                          ui({
+                            dialog: {
+                              kind: 'task',
+                              source: p.id,
+                              stageId: projectStages(p)[p.stage].id,
+                            },
+                          })
                         }
                       >
                         ＋ 阶段任务

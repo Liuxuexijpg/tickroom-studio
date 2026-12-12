@@ -1,0 +1,154 @@
+.taskToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+}
+.taskToolbar input {
+  width: min(260px, 100%);
+}
+.taskToolbar select {
+  max-width: 100%;
+}
+.taskToolbar .aiComplete {
+  margin-inline-start: auto;
+}
+.taskSection ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.taskGroupTitle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-block: 1px solid var(--line);
+  padding: 7px 18px;
+  margin: 0;
+  background: var(--rail);
+  font-size: 12px;
+}
+.taskGroupTitle small {
+  font: 11px var(--mono);
+  color: var(--sub);
+}
+.taskGroupTitle.overdue {
+  color: var(--red);
+}
+.taskGroupTitle.today {
+  color: var(--blue);
+}
+.inboxRow {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) minmax(90px, 0.23fr) 86px 95px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.inboxRow:hover {
+  background: var(--rail);
+}
+.inboxRow:last-child {
+  border: 0;
+}
+.inboxRow > input {
+  margin: 0;
+}
+.inboxTitle {
+  min-width: 0;
+}
+.inboxTitle > .portfolioLink {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.taskOrigin,
+.taskOrigin .link,
+.taskTags,
+.inboxStatus,
+.inboxDate {
+  font-size: 12px;
+  color: var(--sub);
+}
+.taskOrigin {
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+.taskOrigin .link {
+  font-weight: 500;
+  padding: 0;
+}
+.taskTags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.taskTags .priority {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--soft);
+}
+.taskTags {
+  align-items: center;
+}
+.taskTags .high {
+  background: color-mix(in srgb, var(--amber) 10%, var(--panel));
+  color: var(--amber);
+  font-weight: 600;
+}
+.inboxStatus select {
+  width: 100%;
+  font-size: 12px;
+  padding: 4px;
+}
+.inboxDate {
+  text-align: right;
+}
+.inboxDate small {
+  display: block;
+}
+.finished .inboxTitle > .portfolioLink {
+  text-decoration: line-through;
+  color: var(--mut);
+}
+@media (max-width: 740px) {
+  .taskPage .portfolioActions {
+    flex-wrap: wrap;
+  }
+  .taskToolbar {
+    padding: 9px;
+  }
+  .taskToolbar input {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  .taskToolbar select {
+    flex: 1;
+    min-width: 0;
+  }
+  .taskToolbar .aiComplete {
+    margin: 0;
+  }
+  .inboxRow {
+    grid-template-columns: 16px minmax(0, 1fr) 90px;
+    gap: 4px 8px;
+    padding: 10px;
+  }
+  .inboxTitle {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .inboxStatus {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .taskTags {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .inboxDate {
+    grid-column: 3;
+    grid-row: 2;
+  }
+}

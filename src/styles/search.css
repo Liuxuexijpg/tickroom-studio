@@ -1,0 +1,61 @@
+.searchModal {
+  width: min(600px, 94vw);
+}
+.searchModal .dialogHead {
+  border: 0;
+  padding-bottom: 0;
+}
+.searchModal .dialogBody {
+  padding-top: 10px;
+}
+.queryField {
+  position: relative;
+}
+.queryField .ic {
+  position: absolute;
+  left: 13px;
+  top: 13px;
+  color: var(--mut);
+}
+.queryField input {
+  width: 100%;
+  font-size: 14px;
+  padding: 10px 12px 10px 38px;
+}
+#results {
+  max-height: 48dvh;
+  overflow: auto;
+  margin-top: 12px;
+}
+#results button {
+  width: 100%;
+  gap: 12px;
+  border: 0;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 10px 12px;
+}
+#results span {
+  flex: 1;
+  min-width: 0;
+}
+#results strong,
+#results small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#results button[aria-selected='true'] {
+  background: var(--pick);
+}
+#results button[aria-selected='true'] .ic {
+  color: var(--blue);
+}
+.searchFoot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}

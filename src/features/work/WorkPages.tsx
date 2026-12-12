@@ -1,113 +1,32 @@
-import {
-  projectDates,
-  stageName,
-  nextDeliveryDate,
-} from '../../domain/workflow'
+import { projectStages, projectDates } from '../../domain/workflow'
 import { useState } from 'react'
-import { useWorkspace, ui, navigate, toggleTask } from '../../store/workspace'
-import {
-  active,
-  deliveries,
-  sourceName,
-  taskOrder,
-  projectOrder,
-  nextTask,
-} from '../../domain/selectors'
-import {
-  priorityLabels,
-  itemTypes,
-  statusLabels,
-  agenda,
-  type Project,
-  type Task,
-} from '../../domain/model'
-import {
-  dayGap,
-  dueLabel,
-  dateKey,
-  weekStart,
-  offsetDate,
-} from '../../domain/dates'
-import { Icon } from '../../components/Icon'
-import { Heading, Panel, Status, Empty, Action } from '../../components/Common'
-export function ProjectTable({ projects }: { projects: Project[] }) {
-  const w = useWorkspace((s) => s.data)
-  return (
-    <div className="tableScroll">
-      <table>
-        <thead>
-          <tr>
-            {[
-              '项目名称',
-              '状态',
-              '当前阶段',
-              '总进度',
-              '下一步任务',
-              '交付日',
-              '',
-            ].map((x) => (
-              <th key={x}>{x}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {projects.map((p) => (
-            <tr
-              className="clickable"
-              key={p.id}
-              onClick={() => ui({ drawer: { kind: 'project', id: p.id } })}
-            >
-              <td>
-                <button className="pName">
-                  <span className="pIcon">
-                    <Icon
-                      name={
-                        p.id === 'p2'
-                          ? 'bars'
-                          : p.id === 'p3'
-                            ? 'layers'
-                            : 'screen'
-                      }
-                    />
-                  </span>
-                  {p.name}
-                </button>
-              </td>
-              <td>
-                <Status p={p} />
-              </td>
-              <td>{p.stages[p.stage]}</td>
-              <td>
-                <span className="percent">
-                  <i>
-                    <b style={{ width: p.progress + '%' }} />
-                  </i>
-                  {p.progress}%
-                </span>
-              </td>
-              <td>{nextTask(w, p)?.title || '—'}</td>
-              <td className={dayGap(nextDeliveryDate(p)) <= 3 ? 'amber' : ''}>
-                {nextDeliveryDate(p).slice(5).replace('-', '/') || '未排期'}
-              </td>
-              <td>›</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {!projects.length && <Empty>当前条件下没有项目。</Empty>}
-    </div>
-  )
-}
-export function TaskCheck({ t, stage }: { t: Task; stage?: string }) {
+import { useWorkspace, ui, toggleTask } from '../../store/workspace'
+import { active, projectOrder } from '../../domain/selectors'
+import { itemTypes, statusLabels, type Task } from '../../domain/model'
+import { dayGap, dateKey, weekStart, offsetDate } from '../../domain/dates'
+import { Heading, Panel } from '../../components/Common'
+export function TaskCheck({
+  t,
+  stage,
+  archived,
+}: {
+  t: Task
+  stage?: string
+  archived?: boolean
+}) {
   return (
     <div className={'taskLine ' + (t.done ? 'done' : '')}>
       <input
         type="checkbox"
         aria-label={'完成 ' + t.title}
+        disabled={archived}
         checked={t.done}
         onChange={() => toggleTask(t.id)}
       />
-      <button onClick={() => ui({ dialog: { kind: 'task', id: t.id } })}>
+      <button
+        disabled={archived}
+        onClick={() => ui({ dialog: { kind: 'task', id: t.id } })}
+      >
         {t.title}
       </button>
       <small>
@@ -118,265 +37,6 @@ export function TaskCheck({ t, stage }: { t: Task; stage?: string }) {
         {t.done ? '已完成' : statusLabels[t.status]}
       </small>
     </div>
-  )
-}
-export function Schedule() {
-  return (
-    <div className="schedule">
-      {agenda.map(([time, name, area]) => (
-        <div key={time}>
-          <time>{time}</time>
-          <strong>{name}</strong>
-          <small>{area}</small>
-        </div>
-      ))}
-    </div>
-  )
-}
-function TaskQueue() {
-  const w = useWorkspace((s) => s.data),
-    [done, setDone] = useState(false),
-    [selectedFilter, setFilter] = useState('all')
-  const [typeFilter, setTypeFilter] = useState('all')
-  const filter = [
-    'all',
-    'work',
-    'study',
-    'life',
-    ...active(w).map((p) => p.id),
-    ...w.topics.map((t) => t.id),
-  ].includes(selectedFilter)
-    ? selectedFilter
-    : 'all'
-  const list = w.tasks.filter(
-      (t) =>
-        (typeFilter === 'all' || (t.itemType || 'task') === typeFilter) &&
-        !w.projects.find((p) => p.id === t.source)?.archived &&
-        (filter === 'all' || t.source === filter),
-    ),
-    rows = list.filter((t) => t.done === done).sort(taskOrder)
-  return (
-    <Panel
-      title="我的任务"
-      action={
-        <div className="actions">
-          <button
-            className="link blue"
-            onClick={() =>
-              ui({
-                dialog: {
-                  kind: 'complete',
-                  source: filter === 'all' ? undefined : filter,
-                  itemType: typeFilter === 'all' ? undefined : typeFilter,
-                },
-              })
-            }
-          >
-            AI 完成任务
-          </button>
-          <Action
-            icon="plus"
-            click={() =>
-              ui({
-                dialog: {
-                  kind: 'task',
-                  source: filter === 'all' ? 'work' : filter,
-                },
-              })
-            }
-          >
-            添加任务
-          </Action>
-        </div>
-      }
-    >
-      <div className="toolbar">
-        <div className="seg">
-          {[false, true].map((k) => (
-            <button
-              key={String(k)}
-              className={done === k ? 'on' : ''}
-              onClick={() => setDone(k)}
-            >
-              {k ? '已完成' : '未完成'}{' '}
-              {list.filter((t) => t.done === k).length}
-            </button>
-          ))}
-        </div>
-        <select
-          aria-label="按事项类型筛选"
-          value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value)}
-        >
-          <option value="all">全部类型</option>
-          {Object.entries(itemTypes).map(([k, l]) => (
-            <option key={k} value={k}>
-              {l}
-            </option>
-          ))}
-        </select>
-        <select
-          value={filter}
-          aria-label="任务来源"
-          onChange={(e) => setFilter(e.target.value)}
-        >
-          <option value="all">全部来源</option>
-          {[
-            ...active(w),
-            ...w.topics,
-            { id: 'work', name: '工作杂活' },
-            { id: 'study', name: '其他学习' },
-            { id: 'life', name: '生活' },
-          ].map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="tableScroll">
-        <table>
-          <thead>
-            <tr>
-              {[
-                '任务名称',
-                '所属项目 / 来源',
-                '执行状态',
-                '优先级',
-                '到期',
-              ].map((s) => (
-                <th key={s}>{s}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((t) => (
-              <tr key={t.id}>
-                <td>
-                  <div className={'taskCell ' + (t.done ? 'done' : '')}>
-                    <input
-                      type="checkbox"
-                      checked={t.done}
-                      onChange={() => toggleTask(t.id)}
-                      aria-label={'完成 ' + t.title}
-                    />
-                    <button
-                      onClick={() => ui({ dialog: { kind: 'task', id: t.id } })}
-                    >
-                      {t.itemType && t.itemType !== 'task' && (
-                        <small className="itemType">
-                          {itemTypes[t.itemType]}
-                        </small>
-                      )}
-                      {t.title}
-                    </button>
-                  </div>
-                </td>
-                <td>
-                  {sourceName(w, t.source)}
-                  {t.stageId && (
-                    <small className="taskStage">
-                      {stageName(
-                        w.projects.find((p) => p.id === t.source),
-                        t.stageId,
-                      )}
-                    </small>
-                  )}
-                </td>
-                <td>{t.done ? '已完成' : statusLabels[t.status]}</td>
-                <td className={t.priority === 'high' ? 'red' : ''}>
-                  {priorityLabels[t.priority]}
-                </td>
-                <td>{dueLabel(t.due)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!rows.length && <Empty>当前筛选下没有任务。</Empty>}
-      </div>
-    </Panel>
-  )
-}
-export function TaskPage() {
-  const w = useWorkspace((s) => s.data),
-    ps = active(w),
-    blocked = ps.sort(projectOrder).find((p) => p.block),
-    near = deliveries(w)[0],
-    risk = blocked || near
-  return (
-    <>
-      <Heading
-        title="任务清单"
-        sub={
-          ps.length +
-          ' 个在办项目 · ' +
-          w.tasks.filter(
-            (t) =>
-              !t.done && !w.projects.find((p) => p.id === t.source)?.archived,
-          ).length +
-          ' 项未完成任务'
-        }
-        action={
-          <button
-            className="primary"
-            onClick={() => ui({ dialog: { kind: 'task' } })}
-          >
-            <Icon name="plus" />
-            新建任务
-          </button>
-        }
-      />
-      {risk && (
-        <div className="attention">
-          <b className={blocked ? 'red' : ''}>
-            {blocked ? '优先解阻' : '最近交付'}
-          </b>
-          <strong>{risk.name}</strong>
-          {blocked?.block || near?.delivery}
-          <Action
-            click={() => ui({ drawer: { kind: 'project', id: risk.id } })}
-          >
-            查看详情
-          </Action>
-        </div>
-      )}
-      <div className="lower">
-        <TaskQueue />
-        <div>
-          <Panel title="今日日程">
-            <Schedule />
-          </Panel>
-          <Panel
-            title="交付节点"
-            action={<Action click={() => navigate('timeline')}>时间轴</Action>}
-          >
-            {deliveries(w).map((p) => (
-              <button
-                className="delivery"
-                key={p.key}
-                onClick={() => ui({ drawer: { kind: 'project', id: p.id } })}
-              >
-                <time>{p.due.slice(5)}</time>
-                <span>
-                  <b>{p.delivery}</b>
-                  <small>{p.name}</small>
-                </span>
-                <small>
-                  {dayGap(p.due) < 0 ? '已逾期' : '剩 ' + dayGap(p.due) + ' 天'}
-                </small>
-              </button>
-            ))}
-            {!deliveries(w).length && <Empty>暂无计划交付</Empty>}
-          </Panel>
-          <button
-            className="btn full"
-            onClick={() => ui({ dialog: { kind: 'focus' } })}
-          >
-            专注计时
-          </button>
-        </div>
-      </div>
-    </>
   )
 }
 export function Timeline() {
@@ -397,7 +57,7 @@ export function Timeline() {
     <>
       <Heading
         title="甘特时间轴"
-        sub="阶段条按项目周期估算，菱形标记实际计划交付和验收日期。"
+        sub="点击阶段名称设置起止日期。虚线为估算排期，菱形标记交付与验收。"
       />
       <Panel
         title={origin + ' — ' + offsetDate(days - 1, start)}
@@ -449,15 +109,44 @@ export function Timeline() {
             return (
               <section key={p.id}>
                 <h3>{p.name}</h3>
-                {p.stages.map((stage, i) => {
-                  const left = Math.max(0, base + (span * i) / p.stages.length),
+                {projectStages(p).map((stage, i) => {
+                  const plan = p.stagePlans?.[stage.id]
+                  const left = Math.max(
+                      0,
+                      plan
+                        ? dayGap(plan.start, origin)
+                        : base + (span * i) / p.stages.length,
+                    ),
                     right = Math.min(
                       days,
-                      base + (span * (i + 1)) / p.stages.length,
+                      plan
+                        ? dayGap(plan.end, origin) + 1
+                        : base + (span * (i + 1)) / p.stages.length,
                     )
                   return (
                     <div className="ganttRow" key={i}>
-                      <span>{stage}</span>
+                      <button
+                        className="link stageDateButton"
+                        title={
+                          plan ? plan.start + ' 至 ' + plan.end : '设置阶段排期'
+                        }
+                        onClick={() =>
+                          ui({
+                            dialog: {
+                              kind: 'stagePlan',
+                              projectId: p.id,
+                              stageId: stage.id,
+                            },
+                          })
+                        }
+                      >
+                        {stage.name}
+                        <small>
+                          {plan
+                            ? plan.start.slice(5) + ' — ' + plan.end.slice(5)
+                            : '估算'}
+                        </small>
+                      </button>
                       <div
                         className="lane"
                         style={{ backgroundSize: 100 / days + '% 100%' }}
@@ -467,7 +156,10 @@ export function Timeline() {
                             style={{
                               left: (100 * left) / days + '%',
                               width: (100 * (right - left)) / days + '%',
-                              background: p.color,
+                              background: plan ? p.color : 'transparent',
+                              border: plan
+                                ? undefined
+                                : '1px dashed ' + p.color,
                               opacity: i > p.stage ? 0.45 : 1,
                             }}
                           />

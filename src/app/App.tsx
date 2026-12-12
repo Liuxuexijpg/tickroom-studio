@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   useWorkspace,
   useUI,
@@ -10,9 +10,9 @@ import {
   endFocus,
   storageKey,
 } from '../store/workspace'
-import { active, sourceName } from '../domain/selectors'
+import { active, sourceName, projectOrder } from '../domain/selectors'
 import { remaining } from '../domain/focus'
-import { clock } from '../domain/dates'
+import { clock, dateKey } from '../domain/dates'
 import { pages } from '../domain/model'
 import { Icon } from '../components/Icon'
 import { DetailDrawer } from '../components/DetailDrawer'
@@ -20,17 +20,19 @@ import { useConnection } from '../features/ai/connection'
 import { DialogHost } from '../components/DialogHost'
 import { StudioPage } from '../features/studio/StudioPage'
 import { RightPanel } from '../features/studio/RightPanel'
-import { TaskPage, Timeline } from '../features/work/WorkPages'
+import { Timeline } from '../features/work/WorkPages'
+import { TaskPage } from '../features/work/TaskPage'
 import { ProjectPortfolio } from '../features/work/ProjectPortfolio'
 import { NotesPage, Settings } from '../features/notes/NotesPage'
 import { ArchivePage, AssistantPage } from '../features/reports/ArchivePage'
-function Sidebar() {
+const Sidebar = memo(function Sidebar() {
   const connection = useConnection()
   const w = useWorkspace((s) => s.data),
     page = useUI((s) => s.page),
-    ps = active(w)
+    ps = active(w).sort(projectOrder),
+    archived = new Set(w.projects.filter((p) => p.archived).map((p) => p.id))
   return (
-    <aside className="sidebar">
+    <aside className="sidebar" aria-label="主导航">
       <div className="brand">
         <i>
           <Icon name="glass" />
@@ -47,6 +49,7 @@ function Sidebar() {
             {i === 6 && <div className="navTitle">工具</div>}
             <button
               title={name}
+              aria-label={name}
               aria-current={page === id ? 'page' : undefined}
               className={'nav ' + (page === id ? 'on' : '')}
               onClick={() => navigate(id)}
@@ -57,11 +60,8 @@ function Sidebar() {
                 <em>
                   {id === 'projects'
                     ? ps.length
-                    : w.tasks.filter(
-                        (t) =>
-                          !t.done &&
-                          !w.projects.find((p) => p.id === t.source)?.archived,
-                      ).length}
+                    : w.tasks.filter((t) => !t.done && !archived.has(t.source))
+                        .length}
                 </em>
               )}
             </button>
@@ -76,7 +76,7 @@ function Sidebar() {
             onClick={() => ui({ drawer: { kind: 'project', id: p.id } })}
           >
             <i style={{ background: p.color }} />
-            {p.name}
+            <span title={p.name}>{p.name}</span>
           </button>
         ))}
       </section>
@@ -91,23 +91,71 @@ function Sidebar() {
       </div>
     </aside>
   )
+})
+function MobileMenu() {
+  const ref = useRef<HTMLDialogElement>(null)
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button
+        className="mobileMenu iconBtn"
+        aria-label="打开导航"
+        onClick={() => {
+          setOpen(true)
+          ref.current?.showModal()
+        }}
+      >
+        <Icon name="menu" />
+      </button>
+      <dialog
+        ref={ref}
+        className="mobileNav"
+        onClose={() => setOpen(false)}
+        aria-label="导航"
+        onClick={(event) => {
+          if (
+            event.target === event.currentTarget ||
+            (event.target as Element).closest('button')
+          )
+            ref.current?.close()
+        }}
+      >
+        <button
+          className="closeNav"
+          aria-label="关闭导航"
+          onClick={() => ref.current?.close()}
+        >
+          <Icon name="close" />
+        </button>
+        {open && <Sidebar />}
+      </dialog>
+    </>
+  )
 }
 function Topbar({ now }: { now: number }) {
   const w = useWorkspace((s) => s.data),
-    page = useUI((s) => s.page),
     timer = w.timer,
     busy = ['running', 'paused'].includes(timer.phase)
   return (
     <header className={'top ' + (busy ? 'busy' : '')}>
-      <div className="crumb">
-        <span>个人工作台</span>
-        <b>{pages.find(([id]) => id === page)?.[2]}</b>
-      </div>
-      <strong className="brandTitle">刻间工作室</strong>
+      <MobileMenu />
+      <button
+        className="searchTrigger"
+        aria-label="快速查找"
+        aria-keyshortcuts="Control+k Meta+k"
+        onClick={() => ui({ dialog: { kind: 'search' } })}
+      >
+        <Icon name="search" />
+        <span>搜索项目、任务、笔记</span>
+        <kbd>Ctrl K</kbd>
+      </button>
       <div className="push" />
       {busy && (
         <div className="focuspill">
-          <span>{sourceName(w, timer.source)}</span>
+          <span>
+            {w.tasks.find((t) => t.id === timer.taskId)?.title ||
+              sourceName(w, timer.source)}
+          </span>
           <b>{clock(remaining(timer, now))}</b>
           <button onClick={() => toggleFocus()}>
             {timer.phase === 'paused' ? '继续' : '暂停'}
@@ -115,16 +163,19 @@ function Topbar({ now }: { now: number }) {
           <button onClick={endFocus}>结束</button>
         </div>
       )}
-      <button onClick={() => ui({ dialog: { kind: 'create' } })}>
-        <Icon name="plus" />
-        新建
-      </button>
       <button
-        className="primary"
+        className="reportBtn"
         onClick={() => ui({ dialog: { kind: 'report', type: 'daily' } })}
       >
         <Icon name="spark" />
         AI 日报
+      </button>
+      <button
+        className="primary"
+        onClick={() => ui({ dialog: { kind: 'create' } })}
+      >
+        <Icon name="plus" />
+        新建
       </button>
       <button
         className="iconBtn"
@@ -136,11 +187,32 @@ function Topbar({ now }: { now: number }) {
     </header>
   )
 }
+// Refresh date-based filters at midnight without rendering every list on each clock tick.
+const WorkspaceView = memo(function WorkspaceView({
+  page,
+}: {
+  page: Exclude<(typeof pages)[number][0], 'studio'>
+  day: string
+}) {
+  const View = {
+    projects: ProjectPortfolio,
+    today: TaskPage,
+    timeline: Timeline,
+    notes: NotesPage,
+    archive: ArchivePage,
+    ai: AssistantPage,
+    settings: Settings,
+  }[page]
+  return <View />
+})
 export default function App() {
-  const { page, large, dialog, toast } = useUI(),
+  const { page, large, dialog, toast, undo, mode } = useUI(),
     dark = useWorkspace((s) => s.data.dark),
     running = useWorkspace((s) => s.data.timer.phase === 'running'),
     [now, setNow] = useState(Date.now)
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+  }, [page])
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
   }, [dark])
@@ -161,7 +233,14 @@ export default function App() {
   useEffect(() => {
     function key(e: KeyboardEvent) {
       const state = useUI.getState()
-      if (e.key !== 'Escape' || state.dialog) return
+      if (e.isComposing) return
+      const modalOpen = state.dialog || document.querySelector('dialog[open]')
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        if (!modalOpen) ui({ dialog: { kind: 'search' } })
+        return
+      }
+      if (modalOpen || e.key !== 'Escape') return
       if (state.drawer) ui({ drawer: null })
       else if (state.large) ui({ large: false })
     }
@@ -178,7 +257,9 @@ export default function App() {
   return (
     <div
       className={
-        'app ' + (page === 'studio' ? 'studio' : '') + (large ? ' large' : '')
+        'app ' +
+        (page === 'studio' ? 'studio mode-' + mode : '') +
+        (large ? ' large' : '')
       }
     >
       <Sidebar />
@@ -187,33 +268,22 @@ export default function App() {
         <div className="scroll" key={page}>
           {page === 'studio' ? (
             <StudioPage now={now} />
-          ) : page === 'projects' ? (
-            <ProjectPortfolio />
-          ) : page === 'today' ? (
-            <TaskPage />
-          ) : page === 'timeline' ? (
-            <Timeline />
-          ) : page === 'notes' ? (
-            <NotesPage />
-          ) : page === 'archive' ? (
-            <ArchivePage />
-          ) : page === 'ai' ? (
-            <AssistantPage />
           ) : (
-            <Settings />
+            <WorkspaceView page={page} day={dateKey(new Date(now))} />
           )}
         </div>
         <DetailDrawer />
       </main>
       {page === 'studio' && (
-        <aside className="right">
+        <aside className="right" key={mode}>
           <RightPanel now={now} />
         </aside>
       )}
       <DialogHost />
       {toast && !dialog && (
         <div className="toast" role="status">
-          {toast}
+          <span>{toast}</span>
+          {undo && <button onClick={undo}>撤销</button>}
         </div>
       )}
     </div>

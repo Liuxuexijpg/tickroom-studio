@@ -27,7 +27,21 @@ export interface Milestone {
   result: keyof typeof acceptanceStates
   record: string
 }
+export interface StagePlanDates {
+  start: string
+  end: string
+}
+export interface NoteLink {
+  projectId: string
+  taskId?: string
+}
+export interface Goal {
+  id: string
+  name: string
+  pct: number
+}
 export interface Project {
+  stagePlans?: Record<string, StagePlanDates>
   id: string
   name: string
   color: string
@@ -52,6 +66,7 @@ export const itemTypes = {
 }
 export type ItemType = keyof typeof itemTypes
 export interface Task {
+  milestoneId?: string
   itemType?: ItemType
   description?: string
   id: string
@@ -77,12 +92,14 @@ export interface Review {
   next: string
 }
 export interface Session {
+  taskId?: string
   source: string
   start: number
   end: number
   round: boolean
 }
 export interface Timer {
+  taskId?: string
   source: string
   minutes: number
   remaining: number
@@ -90,6 +107,8 @@ export interface Timer {
   phase: 'idle' | 'running' | 'paused' | 'done'
 }
 export interface Workspace {
+  goals?: Goal[]
+  noteLinks?: Record<string, NoteLink>
   projects: Project[]
   tasks: Task[]
   topics: Topic[]
@@ -104,8 +123,10 @@ export interface Workspace {
   shirt: string
 }
 export type Dialog =
+  | { kind: 'search' }
   | {
       kind: 'task'
+      milestoneId?: string
       ai?: boolean
       id?: string
       source?: string
@@ -113,11 +134,12 @@ export type Dialog =
       stageId?: string
       itemType?: ItemType
     }
+  | { kind: 'stagePlan'; projectId: string; stageId: string }
   | { kind: 'deleteProject'; id: string }
   | { kind: 'milestone'; project?: string; id?: string }
   | { kind: 'create' }
   | { kind: 'project'; id?: string; ai?: boolean }
-  | { kind: 'complete'; source?: string; workOnly?: boolean; itemType?: string }
+  | { kind: 'complete'; taskIds?: string[] }
   | { kind: 'report'; type: 'daily' | 'weekly' | 'stage'; project?: string }
   | { kind: 'note'; topic?: string }
   | { kind: 'focus'; ai?: boolean }
@@ -141,31 +163,5 @@ export const pages: [Page, string, string][] = [
   ['archive', 'archive', '复盘与档案'],
   ['ai', 'spark', 'AI 助手'],
   ['settings', 'settings', '系统设置'],
-]
-export const goals = [
-  {
-    name: '作品集上线',
-    pct: 60,
-    steps: ['域名设计', '3 个案例', '上线'],
-    done: 2,
-  },
-  {
-    name: '软考高级',
-    pct: 30,
-    steps: ['教材一轮', '真题 5 套', '论文'],
-    done: 1,
-  },
-  {
-    name: '跑完半马',
-    pct: 45,
-    steps: ['周跑 20km', '10km 测试', '报名'],
-    done: 1,
-  },
-]
-export const agenda = [
-  ['10:00', '官网客户周会', '工作'],
-  ['15:00', 'OA 需求评审', '工作'],
-  ['19:30', '夜跑 5km', '生活'],
-  ['21:00', 'Tauri 源码阅读', '学习'],
 ]
 export const emptyReview = (): Review => ({ best: '', stuck: '', next: '' })

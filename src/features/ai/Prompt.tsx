@@ -59,6 +59,12 @@ export function Prompt({
             <small>
               发送至 {model}（{config.baseUrl}） · {scope}
             </small>
+            {context !== undefined && (
+              <details className="aiContext">
+                <summary>查看待发送上下文</summary>
+                <pre>{JSON.stringify(context, null, 2)}</pre>
+              </details>
+            )}
             <div className="actions">
               <button
                 type="button"

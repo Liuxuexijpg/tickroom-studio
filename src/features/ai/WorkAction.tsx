@@ -13,9 +13,7 @@ import { chooseAction, type Choice } from './drafts'
 import { Prompt } from './Prompt'
 
 interface Scope {
-  source?: string
-  workOnly?: boolean
-  itemType?: string
+  taskIds?: string[]
 }
 function actionChoices(w: Workspace, focus: boolean, scope: Scope): Choice[] {
   const projects = active(w)
@@ -24,14 +22,11 @@ function actionChoices(w: Workspace, focus: boolean, scope: Scope): Choice[] {
   const archived = new Set(
     w.projects.filter((p) => p.archived).map((p) => p.id),
   )
+  const allowed = scope.taskIds && new Set(scope.taskIds)
   return w.tasks
     .filter(
       (t) =>
-        !t.done &&
-        !archived.has(t.source) &&
-        (!scope.source || t.source === scope.source) &&
-        (!scope.workOnly || t.area === 'work') &&
-        (!scope.itemType || (t.itemType || 'task') === scope.itemType),
+        !t.done && !archived.has(t.source) && (!allowed || allowed.has(t.id)),
     )
     .map((t) => ({ id: t.id, name: t.title, group: sourceName(w, t.source) }))
 }
@@ -78,7 +73,6 @@ export function WorkAction({
     } else {
       toggleTask(current.id)
       ui({ dialog: null })
-      notify('已完成 · ' + current.name)
     }
   }
   return (

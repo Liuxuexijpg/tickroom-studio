@@ -37,6 +37,7 @@ export function finishSegment(
             ...w.sessions,
             {
               source: t.source,
+              taskId: t.taskId,
               start: t.started,
               end: stop,
               round: left === 0,
@@ -51,35 +52,50 @@ export function finishSegment(
     },
   }
 }
-const baseline: Record<string, [number, number]> = {
-  p1: [50, 610],
-  p2: [0, 180],
-  p3: [35, 300],
-  s1: [30, 200],
-  s2: [0, 60],
-}
 export function minutesFor(
   w: Workspace,
   id: string,
-  week = false,
+  week: boolean | 'all' = false,
   now = Date.now(),
+  taskId?: string,
+) {
+  return elapsedMinutes(w, week, now, (it) =>
+    taskId ? it.taskId === taskId : it.source === id,
+  )
+}
+export function areaTimes(w: Workspace, week = true, now = Date.now()) {
+  const study = new Set(['study', ...w.topics.map((t) => t.id)])
+  return {
+    work: elapsedMinutes(
+      w,
+      week,
+      now,
+      (t) => !study.has(t.source) && t.source !== 'life',
+    ),
+    study: elapsedMinutes(w, week, now, (t) => study.has(t.source)),
+    life: minutesFor(w, 'life', week, now),
+  }
+}
+
+function elapsedMinutes(
+  w: Workspace,
+  week: boolean | 'all',
+  now: number,
+  matches: (it: Pick<Timer, 'source' | 'taskId'>) => boolean,
 ) {
   const date = new Date(now),
-    start = week
-      ? weekStart(date)
-      : new Date(date.getFullYear(), date.getMonth(), date.getDate()),
-    valid = week
-      ? dateKey(weekStart(new Date(w.seedDay + 'T12:00:00'))) === dateKey(start)
-      : w.seedDay === dateKey(date)
-  const sourceExists =
-    w.projects.some((p) => p.id === id) || w.topics.some((t) => t.id === id)
-  let ms =
-    (valid && sourceExists ? baseline[id]?.[week ? 1 : 0] || 0 : 0) * 60000
+    start =
+      week === 'all'
+        ? new Date(0)
+        : week
+          ? weekStart(date)
+          : new Date(date.getFullYear(), date.getMonth(), date.getDate())
+  let ms = 0
   for (const it of w.sessions)
-    if (it.source === id)
+    if (matches(it))
       ms += Math.max(0, Math.min(it.end, now) - Math.max(it.start, +start))
   const t = w.timer
-  if (t.started !== null && t.source === id)
+  if (t.started !== null && matches(t))
     ms += Math.max(
       0,
       Math.min(now, t.started + t.remaining * 1000) -
@@ -89,12 +105,6 @@ export function minutesFor(
 }
 export function rounds(w: Workspace, now = Date.now()) {
   const date = dateKey(new Date(now))
-  return (
-    (w.seedDay === date
-      ? w.projects.filter((p) => p.id === 'p1' || p.id === 'p3').length +
-        Number(w.topics.some((t) => t.id === 's1'))
-      : 0) +
-    w.sessions.filter((s) => s.round && dateKey(new Date(s.end)) === date)
-      .length
-  )
+  return w.sessions.filter((s) => s.round && dateKey(new Date(s.end)) === date)
+    .length
 }

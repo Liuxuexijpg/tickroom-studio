@@ -76,6 +76,11 @@ export function saveProject(
       p.id === project.id
         ? {
             ...project,
+            stagePlans:
+              p.stagePlans &&
+              Object.fromEntries(
+                Object.entries(p.stagePlans).filter(([id]) => ids.has(id)),
+              ),
             archived: p.archived,
             milestones: p.milestones?.map(detach),
           }
@@ -90,6 +95,11 @@ export function deleteProject(w: Workspace, id: string): Workspace {
   return {
     ...w,
     projects,
+    noteLinks:
+      w.noteLinks &&
+      Object.fromEntries(
+        Object.entries(w.noteLinks).filter(([, link]) => link.projectId !== id),
+      ),
     tasks: w.tasks.filter((t) => t.source !== id),
     sessions: w.sessions.filter((s) => s.source !== id),
     timer:
@@ -100,6 +110,7 @@ export function deleteProject(w: Workspace, id: string): Workspace {
               projects.find((p) => !p.archived)?.id ||
               w.topics[0]?.id ||
               'work',
+            taskId: undefined,
             started: null,
             remaining: w.timer.minutes * 60,
             phase: 'idle',

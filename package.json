@@ -1,6 +1,6 @@
 {
   "name": "tickroom-studio",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "刻间工作室 · 面向软件项目交付的本地个人工作台",
@@ -18,6 +18,7 @@
   "dependencies": {
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "zod": "^4.6.7",
     "zustand": "^5.0.6",
     "@fontsource-variable/geist": "^5.2.0",
     "@fontsource-variable/geist-mono": "^5.2.0"

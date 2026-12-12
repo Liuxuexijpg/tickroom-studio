@@ -13,9 +13,25 @@ import { useWorkspace, update, ui, notify } from '../../store/workspace'
 import { Prompt } from '../ai/Prompt'
 import { projectDraft } from '../ai/drafts'
 
+const colors = [
+  '#5b8cff',
+  '#22c39a',
+  '#ff8a4c',
+  '#9771e8',
+  '#e7698d',
+  '#2ca9cb',
+  '#da9c32',
+]
+function nextColor() {
+  const used = active(useWorkspace.getState().data)
+  const count = (color: string) => used.filter((p) => p.color === color).length
+  return [...colors].sort((a, b) => count(a) - count(b))[0]
+}
 const newStage = (name: string): StageRow => ({ id: crypto.randomUUID(), name })
 export function ProjectEditor({ id, ai }: { id?: string; ai?: boolean }) {
   const project = useWorkspace((s) => s.data.projects.find((p) => p.id === id))
+  const [color, setColor] = useState(() => project?.color || nextColor())
+  const [start, setStart] = useState(project?.start || dateKey())
   const [name, setName] = useState(project?.name || '')
   const [delivery, setDelivery] = useState(project?.delivery || '')
   const [due, setDue] = useState(project?.due || '')
@@ -77,7 +93,7 @@ export function ProjectEditor({ id, ai }: { id?: string; ai?: boolean }) {
       stages: names,
       stageIds: stages.map((s) => s.id),
       stage: stages.findIndex((s) => s.id === current),
-      color: project?.color || '#5b8cff',
+      color,
       progress: Number(value('progress')),
       start: value('start'),
       block: value('block'),
@@ -108,7 +124,10 @@ export function ProjectEditor({ id, ai }: { id?: string; ai?: boolean }) {
         w.timer.source === id
           ? {
               ...w.timer,
-              source: active(w).find((p) => p.id !== id)?.id || w.topics[0].id,
+              source:
+                active(w).find((p) => p.id !== id)?.id ||
+                w.topics[0]?.id ||
+                'work',
             }
           : w.timer,
     }))
@@ -158,6 +177,34 @@ export function ProjectEditor({ id, ai }: { id?: string; ai?: boolean }) {
           autoFocus
         />
       </label>
+      <div className="colorChoices" role="group" aria-label="项目颜色">
+        项目颜色
+        {[
+          ...new Set(
+            [...colors, project?.color].filter((c): c is string => !!c),
+          ),
+        ].map((c, i) => (
+          <button
+            type="button"
+            key={c}
+            style={{ backgroundColor: c }}
+            aria-label={
+              [
+                '蓝色',
+                '绿色',
+                '橙色',
+                '紫色',
+                '粉色',
+                '青色',
+                '金色',
+                '原有颜色',
+              ][i]
+            }
+            aria-pressed={color === c}
+            onClick={() => setColor(c)}
+          />
+        ))}
+      </div>
       <div className="two">
         <label>
           流程模板
@@ -276,7 +323,8 @@ export function ProjectEditor({ id, ai }: { id?: string; ai?: boolean }) {
             name="start"
             type="date"
             required
-            defaultValue={project?.start || dateKey()}
+            value={start}
+            onChange={(e) => setStart(e.target.value)}
           />
         </label>
         <label>
@@ -317,6 +365,7 @@ export function ProjectEditor({ id, ai }: { id?: string; ai?: boolean }) {
             type="date"
             name="due"
             ref={dueRef}
+            min={start}
             value={due}
             onChange={(e) => setDue(e.target.value)}
           />

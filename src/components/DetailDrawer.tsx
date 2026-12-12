@@ -1,8 +1,9 @@
+import { Planning, TopicForm } from '../features/studio/Planning'
 import { useRef, useEffect } from 'react'
 import { useWorkspace, useUI, ui, toggleFocus } from '../store/workspace'
 import { ProjectDetails } from '../features/work/ProjectDetails'
 import { active } from '../domain/selectors'
-import { goals, rooms, type Room } from '../domain/model'
+import { rooms, type Room } from '../domain/model'
 import { duration } from '../domain/dates'
 import { minutesFor } from '../domain/focus'
 import { TaskCheck } from '../features/work/WorkPages'
@@ -66,55 +67,45 @@ export function DetailDrawer() {
               ))}
           </>
         ) : room === 'study' ? (
-          w.topics.map((t) => (
-            <article className="card" key={t.id}>
-              <h3>{t.name}</h3>
-              <small>本周学习 {duration(minutesFor(w, t.id, true))}</small>
-              {w.tasks
-                .filter((x) => x.source === t.id)
-                .map((x) => (
-                  <TaskCheck t={x} key={x.id} />
-                ))}
-              <p>
-                {t.notes.map((n) => (
-                  <button
-                    className="link blue"
-                    key={n}
-                    onClick={() => openNote(n)}
-                  >
-                    [[{n}]]
+          <>
+            <TopicForm />
+            {w.topics.map((t) => (
+              <article className="card" key={t.id}>
+                <h3>{t.name}</h3>
+                <small>本周学习 {duration(minutesFor(w, t.id, true))}</small>
+                {w.tasks
+                  .filter((x) => x.source === t.id)
+                  .map((x) => (
+                    <TaskCheck t={x} key={x.id} />
+                  ))}
+                <p>
+                  {t.notes.map((n) => (
+                    <button
+                      className="link blue"
+                      key={n}
+                      onClick={() => openNote(n)}
+                    >
+                      [[{n}]]
+                    </button>
+                  ))}
+                </p>
+                <div className="actions">
+                  <button className="primary" onClick={() => toggleFocus(t.id)}>
+                    专注学习
                   </button>
-                ))}
-              </p>
-              <div className="actions">
-                <button className="primary" onClick={() => toggleFocus(t.id)}>
-                  专注学习
-                </button>
-                <button
-                  onClick={() => ui({ dialog: { kind: 'note', topic: t.id } })}
-                >
-                  ＋ 新笔记
-                </button>
-              </div>
-            </article>
-          ))
+                  <button
+                    onClick={() =>
+                      ui({ dialog: { kind: 'note', topic: t.id } })
+                    }
+                  >
+                    ＋ 新笔记
+                  </button>
+                </div>
+              </article>
+            ))}
+          </>
         ) : room === 'plan' ? (
-          goals.map((g) => (
-            <article className="card" key={g.name}>
-              <h3>
-                {g.name} · {g.pct}%
-              </h3>
-              <progress value={g.pct} max={100} />
-              <div className="nodes">
-                {g.steps.map((n, i) => (
-                  <span key={n} className={i < g.done ? 'on' : ''}>
-                    {i < g.done ? '✓ ' : ''}
-                    {n}
-                  </span>
-                ))}
-              </div>
-            </article>
-          ))
+          <Planning />
         ) : room === 'focus' ? (
           <>
             <FocusControls />

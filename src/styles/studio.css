@@ -2,36 +2,68 @@
   position: relative;
 }
 .mapHead {
-  min-height: 34px;
-  padding: 0 2px 6px;
+  min-height: 36px;
+  margin: 0 2px 14px;
+  gap: 10px;
 }
-.mapHead h2 {
-  font-size: 14px;
+.mapHead h1 {
+  margin-right: auto;
   white-space: nowrap;
 }
-.mapHead small {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.mapHead .btn {
+  padding: 7px 10px;
+  border-radius: 8px;
+  height: 36px;
 }
-.legend {
-  margin-left: auto;
-  font-size: 11px;
-  color: var(--mut);
-  white-space: nowrap;
+.modeDock .seg {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 9px;
 }
-.mapHead button {
-  font-size: 11px;
-  padding: 4px 9px;
+.modeDock button {
+  padding: 4px 15px;
+  font-size: 13px;
+  color: var(--sub);
+  border-radius: 6px;
+}
+.modeDock .selected,
+.modeDock .selected:hover {
+  color: var(--blue);
+  background: var(--pick);
 }
 .art {
   display: block;
   width: 100%;
   height: auto;
-  filter: drop-shadow(0 8px 24px #0f172a14);
+  filter: drop-shadow(0 4px 7px #24345a0a);
 }
-[data-theme='dark'] .art {
-  filter: drop-shadow(0 8px 24px #0006);
+.art.zoomed .suite {
+  display: none;
+}
+.art.show-work .zone-work,
+.art.show-focus .zone-focus,
+.art.show-study .zone-study,
+.art.show-plan .zone-plan,
+.art.show-life .zone-life {
+  display: block;
+}
+.zoneTabs {
+  display: flex;
+  justify-content: space-between;
+  gap: 2px;
+  margin: 0 0 6px;
+}
+.zoneTabs button {
+  font-size: 12px;
+  padding: 6px 3px;
+  background: transparent;
+  border: none;
+  color: var(--sub);
+}
+.zoneTabs [aria-pressed='true'] {
+  color: var(--blue);
+  font-weight: 650;
+  background: var(--pick);
 }
 .art text {
   user-select: none;
@@ -101,72 +133,175 @@
 .pager button {
   padding: 1px 7px;
 }
-.modeDock {
-  display: flex;
-  justify-content: center;
-  margin-top: -22px;
-  position: relative;
-  pointer-events: none;
-}
-.modeDock .seg {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  padding: 4px;
-  box-shadow: var(--sh);
-  pointer-events: auto;
-}
-.modeDock button {
-  padding: 6px 16px;
-  font-size: 13px;
-}
+
 .homeProjects {
-  margin-top: 14px;
+  margin-top: 18px;
+  container-type: inline-size;
 }
-.homeProjects table td {
-  padding: 7px 8px;
-  white-space: nowrap;
+.homeProjects .panelTop {
+  padding: 11px 18px;
 }
-.homeProjects .percent i {
+.homeProjects .link,
+.right .subhead .link {
+  color: var(--blue);
+  font-weight: 500;
+}
+.summaryHead,
+.summaryRow {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.2fr) minmax(86px, 0.72fr) minmax(0, 1.2fr)
+    minmax(100px, 0.65fr);
+  align-items: center;
+  gap: 16px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--line);
+}
+.summaryHead {
+  color: var(--mut);
+  background: var(--rail);
+  font-size: 12px;
+  padding-block: 7px;
+}
+.summaryRow:hover {
+  background: var(--rail);
+}
+.summaryRow button {
+  padding: 0;
+  border: 0;
+  background: none;
+  justify-content: flex-start;
+  text-align: left;
+  min-width: 0;
+}
+.summaryRow button:hover {
+  color: var(--blue);
+}
+.summaryName > span {
   width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  flex: none;
+  background: color-mix(in srgb, currentColor 12%, var(--panel));
+  display: grid;
+  place-items: center;
+}
+.summaryName .ic {
+  width: 18px;
+  height: 18px;
+}
+.summaryName {
+  gap: 10px;
+}
+.summaryName div,
+.eventRow span {
+  min-width: 0;
+}
+.summaryName strong,
+.summaryName small,
+.summaryNext span,
+.eventRow strong,
+.eventRow small,
+.taskText strong,
+.taskText small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.summaryName strong {
+  font-size: 14px;
+  font-weight: 630;
+}
+.summaryRow .percent {
+  font-size: 12px;
+}
+.summaryRow .percent i {
+  flex: 1;
+  max-width: 94px;
+  height: 6px;
+  background: var(--line);
+  overflow: hidden;
+}
+.summaryNext .ic,
+.eventRow .ic {
+  color: var(--mut);
+}
+.summaryDue {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  font-size: 12px;
+}
+.summaryDue time {
+  font-size: 11px;
+  color: var(--mut);
+}
+.summaryDue time.red {
+  color: var(--red);
+}
+@container (max-width:560px) {
+  .summaryHead {
+    display: none;
+  }
+  .summaryRow {
+    grid-template-columns: minmax(0, 1fr) 90px;
+    gap: 6px 12px;
+    padding: 12px;
+  }
+  .summaryName {
+    grid-area: 1/1;
+  }
+  .summaryDue {
+    grid-area: 1/2;
+    align-items: flex-end;
+  }
+  .summaryNext {
+    grid-area: 2/1;
+  }
+  .summaryRow .percent {
+    grid-area: 2/2;
+  }
 }
 .large .main {
   position: fixed;
   inset: 12px;
   z-index: 5;
+  overflow: auto;
   background-color: var(--bg);
   box-shadow: 0 0 0 100vmax #191b344d;
-  border-radius: 8px;
+  border-radius: 12px;
 }
 .large .scroll {
   max-width: min(100%, calc((100dvh - 112px) * 1.96));
   margin: auto;
 }
-.large .modeDock {
-  margin-top: 6px;
-}
 .large .homeProjects {
   display: none;
 }
 .dayHead {
-  padding: 4px 2px 14px;
-}
-.dayHead > small {
-  font-family: var(--mono);
-  color: var(--blue);
-  letter-spacing: 1px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 5px;
+  flex-wrap: wrap;
 }
 .dayHead h2 {
   font-size: 20px;
-  margin: 4px 0 3px;
+  font-weight: 680;
 }
 .dayHead p {
   font-size: 12px;
   color: var(--mut);
 }
-.stats {
+.right .stats {
   display: grid;
-  grid-template-columns: 1fr 1.2fr 0.9fr;
-  padding: 14px 4px;
+  grid-template-columns: 1fr 1.2fr 1fr;
+  padding: 12px 0;
+  background: var(--rail);
+  box-shadow: none;
+  border: 0;
+  margin: 14px 0 18px;
 }
 .stats div {
   text-align: center;
@@ -175,19 +310,25 @@
   border-left: 1px solid var(--line);
 }
 .stats b {
-  font: 600 22px/1.4 var(--mono);
+  font-size: 22px;
+  line-height: 1.25;
+  font-weight: 650;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .stats b em {
-  font: 11px var(--mono);
+  font: 12px var(--mono);
   color: var(--mut);
 }
 .stats small {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
+  margin-top: 4px;
 }
-.homeAlert {
-  margin: 14px 0;
+.right .homeAlert {
+  background: color-mix(in srgb, var(--red) 5%, var(--panel));
+  border-color: color-mix(in srgb, var(--red) 17%, var(--panel));
+  box-shadow: none;
   padding: 12px 14px;
 }
 .homeAlert > div,
@@ -196,16 +337,27 @@
   align-items: center;
   justify-content: space-between;
 }
-.homeAlert > strong {
+.homeAlert b {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+}
+.homeAlert strong {
   display: block;
-  margin-top: 5px;
+  margin-top: 6px;
+  font-size: 15px;
 }
 .homeAlert p {
+  font-size: 13px;
   color: var(--sub);
-  margin: 2px 0 5px;
+  margin: 3px 0;
 }
 .homeAlert .link {
-  font-size: 11px;
+  text-align: left;
+}
+.homeAlert > .link {
+  color: var(--blue);
 }
 .badge {
   background: var(--redBg);
@@ -214,49 +366,99 @@
   font-size: 11px;
 }
 .subhead {
-  margin: 16px 0 7px;
+  margin: 18px 0 10px;
 }
 .subhead h3 {
-  font-size: 13px;
+  font-size: 15px;
 }
-.right h3 {
-  margin: 10px 0 5px;
+.subhead h3 small {
+  font: 12px var(--mono);
+}
+.right > h3 {
+  margin: 18px 0 6px;
+}
+.filter {
+  display: flex;
+  border-radius: 9px;
 }
 .filter button {
-  font-size: 11px;
+  flex: 1;
+  border-radius: 6px;
+  color: var(--sub);
+}
+.dueCounts {
+  display: flex;
+  gap: 10px;
+  color: var(--mut);
+  font-size: 12px;
+  margin-top: 10px;
 }
 .homeTask {
-  gap: 7px;
-  padding: 9px 0;
+  gap: 8px;
+  padding: 11px 0;
   border-bottom: 1px solid var(--line);
 }
-.homeTask > button {
-  display: grid;
-  justify-content: start;
+.homeTask .taskText {
+  display: block;
   flex: 1;
-  gap: 1px;
   text-align: left;
   min-width: 0;
   padding: 0;
 }
-.homeTask strong {
-  font-weight: 550;
-  font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  overflow: hidden;
+.taskText strong,
+.eventRow strong {
+  font-weight: 560;
+  font-size: 14px;
 }
-.homeTask > small {
+.homeTask .taskText small,
+.eventRow small {
+  font-size: 12px;
+  margin-top: 2px;
+}
+.homeTask time,
+.eventRow time {
+  font: 12px var(--mono);
   white-space: nowrap;
+}
+.homeTask .startTask {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--sub);
+  padding: 0;
+}
+.startTask .ic {
+  width: 14px;
+  height: 14px;
+}
+.current .startTask,
+.homeTask .startTask:hover {
+  color: var(--blue);
+  background: var(--pick);
 }
 .more {
   width: 100%;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--mut);
-  padding: 7px;
+  padding: 9px;
 }
-.right .schedule {
-  padding: 0;
+.more:hover {
+  color: var(--blue);
+}
+.eventRow {
+  display: flex;
+  gap: 12px;
+  text-align: left;
+  width: 100%;
+  border: 0;
+  padding: 7px 0;
+}
+.eventRow time {
+  min-width: 48px;
+}
+.eventRow span {
+  flex: 1;
 }
 .barRow {
   padding: 7px 0;
@@ -276,33 +478,42 @@
 .right .actions button {
   font-size: 11px;
 }
+
 @media (max-width: 760px) {
-  .legend {
+  .mapHead {
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .mapHead .btn span {
     display: none;
   }
-  .mapHead button {
-    margin-left: auto;
+  .mapHead h1 {
+    font-size: 20px;
   }
-  .sceneScroll {
-    overflow-x: auto;
+  .modeDock button {
+    padding: 5px clamp(4px, 2vw, 12px);
+    font-size: 12px;
   }
-  .art {
-    min-width: 710px;
+  .homeProjects {
+    margin-top: 12px;
   }
-  .space {
-    max-width: 100%;
+  .homeProjects .panelTop {
+    padding: 9px 12px;
   }
-  .modeDock {
-    margin-top: 0;
-  }
-  .right {
-    padding: 15px;
+  .large .main {
+    inset: 4px;
   }
   .large .scroll {
-    height: 100%;
+    max-width: none;
+  }
+  .large .sceneScroll {
     overflow: auto;
   }
-  .homeProjects table {
-    min-width: 650px;
+  .large .art:not(.zoomed) {
+    min-width: 780px;
+  }
+  .large .zoneTabs {
+    position: sticky;
+    left: 0;
   }
 }

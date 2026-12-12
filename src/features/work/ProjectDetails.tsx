@@ -1,4 +1,6 @@
+import { openNote } from '../notes/NotesPage'
 import { useState } from 'react'
+import { TaskFocus } from '../../components/TaskFocus'
 import { Icon } from '../../components/Icon'
 import { Status } from '../../components/Common'
 import { duration } from '../../domain/dates'
@@ -71,7 +73,9 @@ export function ProjectDetails({ p }: { p: Project }) {
           <div className="detailProgress">
             <small>整体进度</small>
             <i>
-              <i style={{ width: p.progress + '%' }} />
+              <i
+                style={{ width: p.progress + '%', backgroundColor: p.color }}
+              />
             </i>
             <b>{p.progress}%</b>
           </div>
@@ -97,6 +101,7 @@ export function ProjectDetails({ p }: { p: Project }) {
                   {next.title}
                   <Icon name="chev" />
                 </button>
+                {!p.archived && <TaskFocus task={next} />}
                 <small>
                   {stageName(p, next.stageId) || '项目通用'} ·{' '}
                   {statusLabels[next.status]}
@@ -156,7 +161,7 @@ export function ProjectDetails({ p }: { p: Project }) {
                     {group.id === current.id && <small> · 当前阶段</small>}
                   </h3>
                   {list.map((t) => (
-                    <TaskCheck key={t.id} t={t} />
+                    <TaskCheck key={t.id} t={t} archived={p.archived} />
                   ))}
                 </section>
               )
@@ -176,6 +181,27 @@ export function ProjectDetails({ p }: { p: Project }) {
           )}
         </>
       )}
+      {tab === 'overview' &&
+        Object.entries(w.noteLinks || {}).some(
+          ([name, link]) =>
+            link.projectId === p.id && Object.hasOwn(w.notes, name),
+        ) && (
+          <section className="detailSection">
+            <h3>项目资料</h3>
+            <div className="linkedItems">
+              {Object.entries(w.noteLinks || {})
+                .filter(
+                  ([name, link]) =>
+                    link.projectId === p.id && Object.hasOwn(w.notes, name),
+                )
+                .map(([name]) => (
+                  <button key={name} onClick={() => openNote(name)}>
+                    {name}
+                  </button>
+                ))}
+            </div>
+          </section>
+        )}
       <footer className="detailFooter">
         {p.archived ? (
           <button

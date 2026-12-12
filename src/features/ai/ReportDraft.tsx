@@ -91,7 +91,13 @@ export function ReportDraft({ title, body }: { title: string; body: string }) {
           className="primary"
           disabled={request.busy || !text.trim()}
           onClick={() => {
-            update((w) => ({ ...w, reports: { ...w.reports, [title]: text } }))
+            update((w) => {
+              let name = title
+              let version = 1
+              while (Object.hasOwn(w.reports, name) && w.reports[name] !== text)
+                name = title + ' · 第 ' + ++version + ' 稿'
+              return { ...w, reports: { ...w.reports, [name]: text } }
+            })
             ui({ dialog: null })
             notify('报告已存入档案')
           }}

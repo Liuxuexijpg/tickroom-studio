@@ -31,7 +31,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 3px 10px;
-  background: var(--rail);
+  background: var(--panel);
   padding: 10px 16px;
   border-bottom: 1px solid var(--line);
 }
@@ -43,8 +43,9 @@
   color: var(--sub);
 }
 .portfolioFilters button[aria-pressed='true'] {
-  background: var(--ink);
-  color: var(--panel);
+  background: var(--pick);
+  color: var(--blue);
+  font-weight: 650;
 }
 .portfolioFilters b {
   font: 11px var(--mono);
@@ -67,15 +68,25 @@
 .portfolioHead {
   background: var(--rail);
   border-block: 1px solid var(--line);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--sub);
 }
 .portfolioRow {
   align-items: start;
-  padding-block: 15px;
+  padding-block: 16px;
   border-bottom: 1px solid var(--line);
   overflow-wrap: anywhere;
+}
+.portfolioRow:hover {
+  background: var(--rail);
+}
+.projectDot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+  margin-right: 2px;
 }
 .portfolioRow:last-child {
   border-bottom: 0;
@@ -91,12 +102,12 @@
 .detailSection > small {
   display: block;
   color: var(--sub);
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 3px;
 }
 .portfolioRow .state {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 3px;
 }
 .portfolioRow .blockReason {
@@ -114,7 +125,7 @@
   padding: 0;
   text-align: left;
   background: transparent;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 550;
   overflow-wrap: anywhere;
 }
@@ -142,15 +153,15 @@
   display: flex;
   gap: 6px;
   align-items: center;
-  font: 10px var(--mono);
+  font: 12px var(--mono);
   color: var(--sub);
   margin-top: 4px;
 }
 .rowProgress > i,
 .detailProgress > i {
   display: block;
-  width: min(72px, 45%);
-  height: 4px;
+  width: min(108px, 68%);
+  height: 6px;
   background: var(--line);
   border-radius: 2px;
   overflow: hidden;
@@ -342,5 +353,75 @@
   }
   .weekDay {
     flex: 0 0 100px;
+  }
+}
+.colorChoices {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--sub);
+  padding: 6px 0;
+}
+.colorChoices button {
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  padding: 0;
+  border: 2px solid var(--panel);
+}
+.colorChoices [aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.taskFocus {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  color: var(--blue);
+  border-radius: 5px;
+  gap: 2px;
+  margin-inline-start: 8px;
+  font-size: 12px;
+  background: var(--pick);
+  padding: 2px 6px;
+}
+.taskFocus:hover {
+  background: var(--blue);
+  color: var(--panel);
+}
+.taskFocus .ic {
+  width: 13px;
+  height: 13px;
+}
+.portfolioRow .state,
+.projectState .state {
+  width: fit-content;
+  border-radius: 5px;
+  padding: 2px 7px;
+  background: color-mix(in srgb, currentColor 8%, var(--panel));
+}
+.portfolioRow .state {
+  margin-top: 6px;
+}
+@media (max-width: 700px) {
+  .portfolioFilters {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .portfolioFilters button {
+    padding: 6px 1px;
+    font-size: 12px;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .portfolioRow .taskFocus {
+    margin: 4px 0 0;
+  }
+  .portfolioBar select {
+    min-width: 0;
+  }
+  .portfolioRow {
+    padding-block: 12px;
   }
 }

@@ -1,0 +1,115 @@
+import { dateKey } from './dates.ts'
+import type { ItemType, Status, Task, Workspace } from './model.ts'
+import { sourceName, taskOrder } from './selectors.ts'
+import { stageName } from './workflow.ts'
+import { finishSegment } from './focus.ts'
+
+export const taskViews = {
+  open: '未完成',
+  overdue: '已逾期',
+  today: '今天到期',
+  doing: '进行中',
+  waiting: '等待中',
+  done: '已完成',
+} as const
+export type TaskView = keyof typeof taskViews
+export const taskGroups = {
+  overdue: '已逾期',
+  today: '今天到期',
+  upcoming: '以后到期',
+  unscheduled: '未排期',
+  completed: '完成记录',
+} as const
+
+export function taskGroup(t: Task, today: string): keyof typeof taskGroups {
+  if (t.done) return 'completed'
+  if (!t.due) return 'unscheduled'
+  if (t.due < today) return 'overdue'
+  return t.due === today ? 'today' : 'upcoming'
+}
+export function matchesView(t: Task, view: TaskView, today = dateKey()) {
+  if (t.done) return view === 'done'
+  if (view === 'overdue' || view === 'today')
+    return taskGroup(t, today) === view
+  return view === 'open' || t.status === view
+}
+export function byDeadline(a: Task, b: Task) {
+  return (a.due || '9999').localeCompare(b.due || '9999') || taskOrder(a, b)
+}
+export function taskList(
+  w: Workspace,
+  source: string,
+  type: ItemType | '',
+  search: string,
+) {
+  const projects = new Map(w.projects.map((p) => [p.id, p]))
+  const query = search.trim().toLowerCase()
+  return w.tasks
+    .flatMap((task) => {
+      const project = projects.get(task.source)
+      if (
+        project?.archived ||
+        (source && source !== task.source) ||
+        (type && type !== (task.itemType || 'task'))
+      )
+        return []
+      const origin = project?.name || sourceName(w, task.source)
+      const stage =
+        stageName(project, task.stageId) || (project ? '项目通用' : '')
+      if (
+        query &&
+        ![task.title, origin, stage].some((value) =>
+          value.toLowerCase().includes(query),
+        )
+      )
+        return []
+      return [{ task, origin, stage, projectId: project?.id }]
+    })
+    .sort(({ task: a }, { task: b }) => {
+      if (a.done && b.done)
+        return (
+          (b.completedOn || '').localeCompare(a.completedOn || '') ||
+          taskOrder(a, b)
+        )
+      if (a.done !== b.done) return Number(a.done) - Number(b.done)
+      return byDeadline(a, b)
+    })
+}
+
+export function changeTaskStatus(w: Workspace, id: string, status: Status) {
+  const task = w.tasks.find((t) => t.id === id)
+  if (
+    !task ||
+    task.done ||
+    task.status === status ||
+    w.projects.some((p) => p.id === task.source && p.archived)
+  )
+    return w
+  return {
+    ...w,
+    tasks: w.tasks.map((t) => (t.id === id ? { ...t, status } : t)),
+  }
+}
+
+// A completed or reassigned task must not keep accruing time on its old source.
+export function replaceTask(w: Workspace, task: Task, now: number) {
+  const previous = w.tasks.find((t) => t.id === task.id)
+  if (!previous) return w
+  const stop =
+    w.timer.taskId === task.id && (task.done || task.source !== previous.source)
+  const data = stop ? finishSegment(w, now, true) : w
+  return {
+    ...data,
+    timer: stop ? { ...data.timer, taskId: undefined } : data.timer,
+    noteLinks:
+      previous.source !== task.source && w.noteLinks
+        ? Object.fromEntries(
+            Object.entries(w.noteLinks).map(([name, link]) => [
+              name,
+              link.taskId === task.id ? { projectId: link.projectId } : link,
+            ]),
+          )
+        : w.noteLinks,
+    tasks: w.tasks.map((t) => (t.id === task.id ? task : t)),
+  }
+}

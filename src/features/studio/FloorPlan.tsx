@@ -1,3 +1,4 @@
+import { byDeadline } from '../../domain/taskList'
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   useWorkspace,
@@ -8,39 +9,25 @@ import {
   endFocus,
   setFocus,
 } from '../../store/workspace'
-import { rooms, goals, type Room, type Workspace } from '../../domain/model'
+import { rooms, type Room, type Workspace } from '../../domain/model'
 import {
   active,
   projectOrder,
-  taskOrder,
+  sourceName,
   sources,
   deliveries,
 } from '../../domain/selectors'
-import { clock, duration, dateKey, weekStart } from '../../domain/dates'
-import { remaining, minutesFor, rounds } from '../../domain/focus'
+import { clock, duration } from '../../domain/dates'
+import { remaining, minutesFor, rounds, areaTimes } from '../../domain/focus'
 import { usePalette, accents } from './palette'
 import { SceneDefs, Avatar, Cat, LoungeFurniture, StudyDesk } from './Artwork'
 import { Hit, Workstation, TicketTerminal } from './Hardware'
-const layout: Record<Room, [number, number, number, number, string]> = {
-  work: [12, 15, 619, 318, 'A-01 · WORK'],
-  focus: [642, 15, 346, 207, 'A-02 · FOCUS'],
-  study: [12, 345, 304, 146, 'B-01 · STUDY'],
-  plan: [327, 345, 304, 146, 'B-02 · PLAN'],
-  life: [642, 234, 346, 257, 'B-03 · LOUNGE'],
-}
-export function areaTimes(w: Workspace) {
-  const sample =
-    dateKey(weekStart(new Date(w.seedDay + 'T12:00:00'))) ===
-    dateKey(weekStart(new Date()))
-  return {
-    work: w.projects.reduce(
-      (a, p) => a + minutesFor(w, p.id, true),
-      sample ? 90 : 0,
-    ),
-    study: w.topics.reduce((a, p) => a + minutesFor(w, p.id, true), 0),
-    plan: sample ? 60 : 0,
-    life: sample ? 240 : 0,
-  }
+const layout: Record<Room, [number, number, number, number]> = {
+  work: [12, 15, 619, 318],
+  focus: [642, 15, 346, 207],
+  study: [12, 345, 304, 146],
+  plan: [327, 345, 304, 146],
+  life: [642, 234, 346, 257],
 }
 function Suite({
   room,
@@ -56,18 +43,20 @@ function Suite({
   const w = useWorkspace((s) => s.data),
     mode = useUI((s) => s.mode),
     c = usePalette(),
-    [x, y, width, h, code] = layout[room],
+    [x, y, width, h] = layout[room],
     color = accents[room],
-    tagWidth = room === 'focus' || pct !== undefined ? 120 : 84
-  const hours = areaTimes(w),
-    label =
-      mode === 'week'
-        ? duration(room === 'focus' ? hours.work + hours.study : hours[room])
-        : meta
+    tagWidth = pct !== undefined ? 126 : 89
+  let label = meta
+  if (mode === 'week' && room !== 'plan') {
+    const hours = areaTimes(w)
+    label = duration(
+      room === 'focus' ? hours.work + hours.study + hours.life : hours[room],
+    )
+  }
   return (
     <Hit
       label={rooms[room] + '详情'}
-      className="suite"
+      className={'suite zone-' + room}
       transform={`translate(${x} ${y})`}
       action={() => ui({ drawer: { kind: 'room', id: room }, wander: room })}
     >
@@ -76,7 +65,8 @@ function Suite({
         height={h}
         fill={c.floor[room]}
         stroke={c.wall}
-        strokeWidth="2.4"
+        rx="8"
+        strokeWidth="1.5"
       />
       <rect width={width} height={h} fill="url(#grid10)" />
       {mode !== 'today' && (
@@ -91,12 +81,12 @@ function Suite({
         <rect
           width={tagWidth}
           height="26"
-          rx="3"
+          rx="6"
           fill={c.card}
           stroke={c.cardLine}
           filter="url(#smallShadow)"
         />
-        <rect width="26" height="26" rx="3" fill={color} />
+        <rect width="26" height="26" rx="6" fill={color} />
         <text
           x="13"
           y="18"
@@ -107,7 +97,7 @@ function Suite({
         >
           {String(Object.keys(layout).indexOf(room) + 1).padStart(2, '0')}
         </text>
-        <text x="35" y="18" fontSize="13" fontWeight="700" fill={c.ink}>
+        <text x="35" y="18" fontSize="14" fontWeight="700" fill={c.ink}>
           {rooms[room]}
         </text>
         {pct !== undefined && (
@@ -134,37 +124,20 @@ function Suite({
         {label && (
           <g transform={`translate(${tagWidth + 5} 2)`}>
             <rect
-              width={label.length * 9 + 14}
+              width={label.length * 10 + 15}
               height="22"
               rx="3"
               fill={c.card}
               stroke={c.cardLine}
             />
-            <text x="7" y="15" fontSize="11" fill={c.sub}>
+            <text x="7" y="15" fontSize="12" fill={c.sub}>
               {label}
             </text>
           </g>
         )}
       </g>
-      <path
-        d={`M0 14V0h14M${width - 14} 0h14v14M${width} ${h - 14}v14h-14M14 ${h}H0v-14`}
-        stroke={color}
-        strokeWidth="2.6"
-        fill="none"
-        strokeLinecap="square"
-      />
-      <text
-        x={width - 9}
-        y={h - 8}
-        textAnchor="end"
-        fontSize="9"
-        letterSpacing="1"
-        fill={c.sub}
-        className="mono"
-      >
-        {code}
-      </text>
       <rect
+        rx="8"
         x="1.5"
         y="1.5"
         width={width - 3}
@@ -196,6 +169,14 @@ export function FocusControls() {
         >
           {[
             ['工作项目', active(w)],
+            [
+              '其他事项',
+              [
+                { id: 'work', name: '工作杂活' },
+                { id: 'study', name: '其他学习' },
+                { id: 'life', name: '生活' },
+              ],
+            ],
             ['学习课题', w.topics],
           ].map(([name, rows]) => (
             <optgroup key={String(name)} label={String(name)}>
@@ -293,13 +274,13 @@ function Dial({ now }: { now: number }) {
           filter="url(#glow10)"
         />
         <g textAnchor="middle" fill="#94a3b8">
-          <text y="-19" fontSize="9.5">
+          <text y="-19" fontSize="11.5">
             {
               {
-                running: 'FOCUS · 专注中',
-                idle: 'READY · 准备',
-                paused: 'PAUSED · 暂停',
-                done: 'DONE · 完成',
+                running: '专注中',
+                idle: '准备',
+                paused: '已暂停',
+                done: '已完成',
               }[t.phase]
             }
           </text>
@@ -313,7 +294,7 @@ function Dial({ now }: { now: number }) {
             {clock(left)}
           </text>
           <text y="29" fontSize="10.5">
-            {p?.name.slice(0, 9)}
+            {sourceName(w, t.source).slice(0, 8)}
           </text>
         </g>
         <circle
@@ -351,12 +332,17 @@ function Board({ w }: { w: Workspace }) {
           stroke={c.cardLine}
         />
         <text x="10" y="15" fill={c.sub} fontSize="10" className="mono">
-          OKR · 年度目标
+          年度目标
         </text>
-        {goals.map((g, i) => (
-          <g key={g.name} transform={`translate(0 ${17 * i})`}>
+        {!w.goals?.length && (
+          <text x="10" y="46" fill={c.sub} fontSize="13">
+            ＋ 设置第一个目标
+          </text>
+        )}
+        {(w.goals || []).slice(0, 3).map((g, i) => (
+          <g key={g.id} transform={`translate(0 ${17 * i})`}>
             <text x="10" y="37" fontSize="11.5" fill={c.ink}>
-              {g.name}
+              {g.name.slice(0, 6)}
             </text>
             <rect x="88" y="31" width="60" height="4" rx="2" fill={c.faint} />
             <rect
@@ -399,6 +385,17 @@ function Board({ w }: { w: Workspace }) {
   )
 }
 export function FloorPlan({ now }: { now: number }) {
+  const [zone, setZone] = useState<Room | 'all'>('all')
+  const [phone, setPhone] = useState(
+    () => matchMedia('(max-width: 760px)').matches,
+  )
+  useEffect(() => {
+    const mq = matchMedia('(max-width: 760px)')
+    const resize = () => setPhone(mq.matches)
+    mq.addEventListener('change', resize)
+    return () => mq.removeEventListener('change', resize)
+  }, [])
+  const zoom = phone && zone !== 'all' ? layout[zone] : null
   const w = useWorkspace((s) => s.data),
     { mode, wander, drawer } = useUI(),
     c = usePalette(),
@@ -408,7 +405,7 @@ export function FloorPlan({ now }: { now: number }) {
     page = Math.min(group, max),
     seats = projects.slice(page * 3, page * 3 + 3),
     busy = ['running', 'paused'].includes(w.timer.phase),
-    life = w.tasks.filter((t) => t.area === 'life' && !t.done)
+    life = w.tasks.filter((t) => t.area === 'life' && !t.done).sort(byDeadline)
   useEffect(() => {
     if (busy || mode === 'night' || drawer) return
     let step = 0
@@ -426,13 +423,16 @@ export function FloorPlan({ now }: { now: number }) {
       mode === 'night'
         ? [854, 386]
         : busy
-          ? w.topics.some((s) => s.id === w.timer.source)
-            ? [196, 482]
-            : [
-                [162, 175],
-                [458, 175],
-                [162, 317],
-              ][seats.findIndex((s) => s.id === w.timer.source)] || [312, 184]
+          ? w.timer.source === 'life'
+            ? [819, 454]
+            : w.timer.source === 'study' ||
+                w.topics.some((s) => s.id === w.timer.source)
+              ? [196, 482]
+              : [
+                  [162, 175],
+                  [458, 175],
+                  [162, 317],
+                ][seats.findIndex((s) => s.id === w.timer.source)] || [312, 184]
           : {
               work: [315, 192],
               plan: [548, 483],
@@ -444,214 +444,205 @@ export function FloorPlan({ now }: { now: number }) {
       mode === 'night'
         ? [888, 388]
         : busy
-          ? [point[0] + 42, point[1] + 7]
+          ? [point[0] - 49, point[1] + 7]
           : [911, 433]
   return (
-    <svg
-      className="art"
-      viewBox="0 0 1000 510"
-      role="group"
-      aria-label="项目工位工作室平面图"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <SceneDefs />
-      <defs>
-        <pattern id="hazard" width="8" height="8" patternUnits="userSpaceOnUse">
-          <rect width="8" height="8" fill="#0b0f17" />
-          <path
-            d="M-2 2l4-4M0 8l8-8m-2 10 4-4"
-            stroke="#fbbf24"
-            strokeWidth="3"
-          />
-        </pattern>
-      </defs>
-      <rect
-        x="5"
-        y="8"
-        width="990"
-        height="492"
-        rx="2"
-        fill={c.plate}
-        stroke={c.plateLine}
-        filter="url(#furnitureShadow)"
-      />
-      <path
-        d="M1 15V3h12M987 3h12v12M999 495v12h-12M13 507H1v-12"
-        stroke={c.sub}
-        fill="none"
-      />
-      <Suite
-        room="work"
-        meta={projects.length + ' 个项目'}
-        pct={
-          projects.length
-            ? Math.round(
-                projects.reduce((s, p) => s + p.progress, 0) / projects.length,
-              )
-            : undefined
+    <>
+      {phone && (
+        <div className="zoneTabs" role="group" aria-label="查看分区">
+          {(['all', 'work', 'focus', 'study', 'plan', 'life'] as const).map(
+            (id) => (
+              <button
+                key={id}
+                aria-pressed={zone === id}
+                onClick={() => setZone(id)}
+              >
+                {id === 'all' ? '全景' : rooms[id]}
+              </button>
+            ),
+          )}
+        </div>
+      )}
+      <svg
+        className={'art' + (zoom ? ' zoomed show-' + zone : '')}
+        viewBox={
+          zoom
+            ? [zoom[0] - 5, zoom[1] - 5, zoom[2] + 10, zoom[3] + 10].join(' ')
+            : '0 0 1000 505'
         }
+        role="group"
+        aria-label="项目工位工作室平面图"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       >
+        <SceneDefs />
         <rect
-          x="17"
-          y="44"
-          width="582"
-          height="268"
-          fill="none"
-          stroke={c.deskLine}
-          strokeDasharray="2 4"
+          x="5"
+          y="8"
+          width="990"
+          height="492"
+          rx="12"
+          fill={c.plate}
+          stroke={c.plateLine}
+          filter="url(#furnitureShadow)"
         />
-        <rect x="303" y="48" width="10" height="258" fill={c.faint} />
-        {Array.from({ length: 26 }, (_, i) => (
-          <path key={i} d={`M305 ${52 + i * 10}h6`} stroke={c.deskLine} />
-        ))}
-        <path
-          d="M27 172h266m30 0h266"
-          stroke="#38bdf8"
-          strokeDasharray="10 6"
-          opacity=".55"
-        />
-        {Array.from({ length: 29 }, (_, i) => (
-          <path
-            key={i}
-            d={`M${20 + i * 20} 312v${i % 5 === 0 ? -7 : -3}`}
-            stroke={c.sub}
-          />
-        ))}
-        <text x="22" y="307" fill={c.sub} fontSize="8.5" className="mono">
-          ZONE A · {projects.length} PROJECTS
-        </text>
-        {[
-          [27, 51],
-          [323, 51],
-          [27, 193],
-        ].map(([x, y], i) => (
-          <Workstation
-            key={seats[i]?.id || i}
-            project={seats[i]}
-            x={x}
-            y={y}
-            tasks={w.tasks.filter((t) => t.source === seats[i]?.id)}
-            focused={busy && w.timer.source === seats[i]?.id}
-          />
-        ))}
-        <TicketTerminal
-          tasks={w.tasks
-            .filter((t) => t.source === 'work' && !t.done)
-            .sort(taskOrder)}
-        />
-        {max > 0 && (
-          <foreignObject x="474" y="7" width="130" height="30">
-            <div className="pager" onClick={(e) => e.stopPropagation()}>
-              <button
-                aria-label="上一组工位"
-                disabled={!page}
-                onClick={() => setGroup(page - 1)}
-              >
-                ‹
-              </button>
-              {page + 1}/{max + 1}
-              <button
-                aria-label="下一组工位"
-                disabled={page === max}
-                onClick={() => setGroup(page + 1)}
-              >
-                ›
-              </button>
-            </div>
-          </foreignObject>
-        )}
-      </Suite>
-      <Suite
-        room="focus"
-        pct={Math.min(100, Math.round((rounds(w, now) / 6) * 100))}
-      >
-        <Dial now={now} />
-      </Suite>
-      <Suite room="study" meta={w.topics.length + ' 个课题'}>
-        <StudyDesk
-          topic={w.topics[0]}
-          hours={duration(minutesFor(w, w.topics[0].id, true, now))}
-        />
-      </Suite>
-      <Suite room="plan" meta="3 个目标" pct={45}>
-        <Board w={w} />
-      </Suite>
-      <Suite room="life">
-        <LoungeFurniture night={mode === 'night'} />
-        <g transform="translate(18 53)">
-          <rect
-            width="105"
-            height="62"
-            rx="4"
-            fill={c.card}
-            stroke={c.cardLine}
-          />
-          <rect x="1" y="1" width="103" height="3" fill="#ef5a5a" />
-          <text x="9" y="19" fontSize="12.5" fontWeight="700" fill={c.ink}>
-            生活清单
-          </text>
-          {life.slice(0, 2).map((t, i) => (
-            <Hit
-              key={t.id}
-              label={'完成 ' + t.title}
-              action={() => toggleTask(t.id)}
-              transform={`translate(0 ${i * 17})`}
-            >
-              <rect x="4" y="23" width="95" height="17" fill="transparent" />
-              <rect
-                x="9"
-                y="27"
-                width="8"
-                height="8"
-                fill="none"
-                stroke="#ef5a5a"
-              />
-              <text x="22" y="34" fontSize="11" fill={c.ink}>
-                {t.title.slice(0, 7)}
-              </text>
-            </Hit>
+        <Suite
+          room="work"
+          meta={projects.length + ' 个项目'}
+          pct={
+            projects.length
+              ? Math.round(
+                  projects.reduce((s, p) => s + p.progress, 0) /
+                    projects.length,
+                )
+              : undefined
+          }
+        >
+          {[
+            [27, 51],
+            [323, 51],
+            [27, 193],
+          ].map(([x, y], i) => (
+            <Workstation
+              key={seats[i]?.id || i}
+              project={seats[i]}
+              x={x}
+              y={y}
+              tasks={w.tasks.filter((t) => t.source === seats[i]?.id)}
+              focused={busy && w.timer.source === seats[i]?.id}
+            />
           ))}
-          {!life.length && (
-            <text x="9" y="40" fill={c.sub} fontSize="11">
-              已全部完成
+          <TicketTerminal
+            tasks={w.tasks
+              .filter((t) => t.source === 'work' && !t.done)
+              .sort(byDeadline)}
+          />
+          {max > 0 && (
+            <foreignObject x="474" y="7" width="130" height="30">
+              <div className="pager" onClick={(e) => e.stopPropagation()}>
+                <button
+                  aria-label="上一组工位"
+                  disabled={!page}
+                  onClick={() => setGroup(page - 1)}
+                >
+                  ‹
+                </button>
+                {page + 1}/{max + 1}
+                <button
+                  aria-label="下一组工位"
+                  disabled={page === max}
+                  onClick={() => setGroup(page + 1)}
+                >
+                  ›
+                </button>
+              </div>
+            </foreignObject>
+          )}
+        </Suite>
+        <Suite
+          room="focus"
+          pct={
+            busy
+              ? Math.floor(
+                  100 * (1 - remaining(w.timer, now) / (w.timer.minutes * 60)),
+                )
+              : undefined
+          }
+        >
+          <Dial now={now} />
+        </Suite>
+        <Suite room="study" meta={w.topics.length + ' 个课题'}>
+          {!w.topics.length && (
+            <text x="18" y="81" fontSize="14" fill={c.sub}>
+              ＋ 新建学习课题
             </text>
           )}
+          {w.topics[0] && (
+            <StudyDesk
+              topic={w.topics[0]}
+              hours={duration(minutesFor(w, w.topics[0].id, true, now))}
+            />
+          )}
+        </Suite>
+        <Suite room="plan" meta={(w.goals?.length || 0) + ' 个目标'}>
+          <Board w={w} />
+        </Suite>
+        <Suite room="life">
+          <LoungeFurniture night={mode === 'night'} />
+          <g transform="translate(18 53)">
+            <rect
+              width="105"
+              height="62"
+              rx="4"
+              fill={c.card}
+              stroke={c.cardLine}
+            />
+            <rect x="1" y="1" width="103" height="3" fill="#ef5a5a" />
+            <text x="9" y="19" fontSize="12.5" fontWeight="700" fill={c.ink}>
+              生活清单
+            </text>
+            {life.slice(0, 2).map((t, i) => (
+              <Hit
+                key={t.id}
+                label={'完成 ' + t.title}
+                action={() => toggleTask(t.id)}
+                transform={`translate(0 ${i * 17})`}
+              >
+                <rect x="4" y="23" width="95" height="17" fill="transparent" />
+                <rect
+                  x="9"
+                  y="27"
+                  width="8"
+                  height="8"
+                  fill="none"
+                  stroke="#ef5a5a"
+                />
+                <text x="22" y="34" fontSize="11" fill={c.ink}>
+                  {t.title.slice(0, 7)}
+                </text>
+              </Hit>
+            ))}
+            {!life.length && (
+              <text x="9" y="40" fill={c.sub} fontSize="11">
+                已全部完成
+              </text>
+            )}
+          </g>
+        </Suite>
+        {[
+          [70, 333, 120],
+          [400, 333, 113],
+          [680, 222, 89],
+        ].map(([x, y, width]) => (
+          <g key={x} transform={`translate(${x} ${y})`}>
+            <rect y="-2" width={width} height="16" fill={c.plate} />
+            <path
+              d={`M0-2v16m${width} -16v16`}
+              stroke={c.wall}
+              strokeWidth="3"
+            />
+            <path d={`M4 6h${width - 8}`} stroke={c.cardLine} />
+          </g>
+        ))}
+        <g
+          className="character"
+          style={{ transform: `translate(${point[0]}px,${point[1]}px)` }}
+        >
+          <g transform="scale(.82)">
+            <Avatar
+              shirt={w.shirt}
+              seated={busy || mode === 'night'}
+              paused={w.timer.phase === 'paused'}
+            />
+          </g>
         </g>
-      </Suite>
-      {[
-        [70, 333, 120],
-        [400, 333, 113],
-        [680, 222, 89],
-      ].map(([x, y, width]) => (
-        <g key={x} transform={`translate(${x} ${y})`}>
-          <rect y="-2" width={width} height="16" fill={c.plate} />
-          <path d={`M0-2v16m${width} -16v16`} stroke={c.wall} strokeWidth="3" />
-          <path
-            d={`M4 6h${width - 8}`}
-            stroke="#38bdf8"
-            strokeDasharray="6 4"
-          />
+        <g
+          className="character"
+          style={{ transform: `translate(${cat[0]}px,${cat[1]}px)` }}
+        >
+          <Cat />
         </g>
-      ))}
-      <g
-        className="character"
-        style={{ transform: `translate(${point[0]}px,${point[1]}px)` }}
-      >
-        <g transform="scale(.82)">
-          <Avatar
-            shirt={w.shirt}
-            seated={busy || mode === 'night'}
-            paused={w.timer.phase === 'paused'}
-          />
-        </g>
-      </g>
-      <g
-        className="character"
-        style={{ transform: `translate(${cat[0]}px,${cat[1]}px)` }}
-      >
-        <Cat />
-      </g>
-    </svg>
+      </svg>
+    </>
   )
 }

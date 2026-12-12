@@ -45,6 +45,7 @@ export const deliveries = (w: Workspace) =>
         .map((d) => ({
           ...d,
           key: p.id + '/' + d.key,
+          milestoneId: d.key === 'delivery' ? undefined : d.key,
           id: p.id,
           name: p.name,
         })),

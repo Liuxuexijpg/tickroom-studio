@@ -1,3 +1,6 @@
+import { replaceTask } from '../domain/taskList'
+import { minutesFor } from '../domain/focus'
+import { duration } from '../domain/dates'
 import { useState, type FormEvent } from 'react'
 import { useWorkspace, ui, update, notify } from '../store/workspace'
 import { projectStages } from '../domain/workflow'
@@ -34,12 +37,14 @@ export function TaskEditor({
   id,
   source,
   title: suggestedTitle,
+  milestoneId,
   stageId,
   itemType,
 }: {
   ai?: boolean
   id?: string
   source?: string
+  milestoneId?: string
   title?: string
   stageId?: string
   itemType?: ItemType
@@ -72,6 +77,9 @@ export function TaskEditor({
     const task: Task = {
       id: t?.id || crypto.randomUUID(),
       title,
+      milestoneId: project?.milestones?.find(
+        (m) => m.id === value(f, 'milestone'),
+      )?.id,
       itemType: kind,
       description: value(f, 'description'),
       source: src,
@@ -83,17 +91,40 @@ export function TaskEditor({
       priority: value(f, 'priority') as Priority,
       due: value(f, 'due'),
     }
-    update((w) => ({
-      ...w,
-      tasks: id
-        ? w.tasks.map((x) => (x.id === id ? task : x))
-        : [...w.tasks, task],
-    }))
+    const ending =
+      w.timer.taskId === id &&
+      id &&
+      (task.done || t?.source !== src) &&
+      ['running', 'paused'].includes(w.timer.phase)
+    update((w) =>
+      id
+        ? replaceTask(w, task, Date.now())
+        : { ...w, tasks: [...w.tasks, task] },
+    )
     ui({ dialog: null })
-    notify('任务已保存')
+    notify(ending ? '任务已保存，本轮专注已结束' : '任务已保存')
   }
   return (
     <form onSubmit={submit}>
+      {t && (
+        <p className="help">
+          本周任务专注{' '}
+          {duration(minutesFor(w, t.source, true, Date.now(), t.id))}
+        </p>
+      )}
+      {t && (
+        <div className="linkedItems">
+          {Object.entries(w.noteLinks || {})
+            .filter(
+              ([, link]) => link.taskId === t.id && link.projectId === t.source,
+            )
+            .map(([name]) => (
+              <button type="button" key={name} onClick={() => openNote(name)}>
+                {name}
+              </button>
+            ))}
+        </div>
+      )}
       {!id && (
         <Prompt
           key={selectedSource}
@@ -184,6 +215,23 @@ export function TaskEditor({
             {stages.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {!!project?.milestones?.length && (
+        <label>
+          关联验收节点
+          <select
+            key={project.id}
+            name="milestone"
+            defaultValue={(id ? t?.milestoneId : milestoneId) || ''}
+          >
+            <option value="">不关联</option>
+            {project.milestones.map((m) => (
+              <option value={m.id} key={m.id}>
+                {m.title}
               </option>
             ))}
           </select>

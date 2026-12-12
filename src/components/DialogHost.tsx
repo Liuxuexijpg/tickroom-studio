@@ -1,9 +1,11 @@
+import { StageSchedule } from '../features/work/StageSchedule'
 import { useRef, useEffect, useState, useMemo } from 'react'
 import { useWorkspace, useUI, ui } from '../store/workspace'
 import { ReportDraft } from '../features/ai/ReportDraft'
 import { WorkAction } from '../features/ai/WorkAction'
 import { active } from '../domain/selectors'
 import { Icon } from './Icon'
+import { QuickSearch } from './QuickSearch'
 import { ProjectEditor } from '../features/work/ProjectEditor'
 import {
   CreateMenu,
@@ -75,6 +77,8 @@ export function DialogHost() {
     const el = ref.current
     if (!modal || !el) return
     el.showModal()
+    if (modal.kind === 'search')
+      el.querySelector<HTMLInputElement>('[role=combobox]')?.focus()
     return () => el.close()
   }, [modal])
   if (!modal) return null
@@ -92,6 +96,8 @@ export function DialogHost() {
               ? '新建需求'
               : '新建任务'
         : {
+            search: '快速查找',
+            stagePlan: '阶段排期',
             report: 'AI 报告',
             note: '新笔记',
             focus: '专注计时',
@@ -106,7 +112,7 @@ export function DialogHost() {
   return (
     <dialog
       ref={ref}
-      className="modal"
+      className={'modal ' + (modal.kind === 'search' ? 'searchModal' : '')}
       aria-labelledby="dialogTitle"
       onCancel={(e) => {
         e.preventDefault()
@@ -131,8 +137,12 @@ export function DialogHost() {
         </button>
       </div>
       <div className="dialogBody">
-        {modal.kind === 'create' ? (
+        {modal.kind === 'search' ? (
+          <QuickSearch />
+        ) : modal.kind === 'create' ? (
           <CreateMenu />
+        ) : modal.kind === 'stagePlan' ? (
+          <StageSchedule key={modal.projectId + modal.stageId} {...modal} />
         ) : modal.kind === 'milestone' ? (
           <MilestoneEditor {...modal} />
         ) : modal.kind === 'deleteProject' ? (

@@ -167,3 +167,35 @@
 .createGrid .ic {
   color: var(--blue);
 }
+.linkedItems {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+.linkedItems:empty {
+  display: none;
+}
+.acceptanceNode {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 6px;
+}
+.acceptanceNode .milestoneRow {
+  border-bottom: 0;
+}
+.stageDateButton {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.aiContext pre {
+  max-height: 155px;
+  overflow: auto;
+}
+.taskOrigin .link.blue {
+  margin-inline-start: 7px;
+  color: var(--blue);
+}

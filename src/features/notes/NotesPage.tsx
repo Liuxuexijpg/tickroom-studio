@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { ModelSettings } from '../ai/ModelSettings'
 import {
   useWorkspace,
@@ -8,6 +8,9 @@ import {
   navigate,
 } from '../../store/workspace'
 import { Panel, Heading } from '../../components/Common'
+const BackupPanel = lazy(async () => ({
+  default: (await import('./BackupPanel')).BackupPanel,
+}))
 export function openNote(name: string) {
   if (!name.trim() || name in Object.prototype || name.length > 110) return
   update((w) =>
@@ -19,7 +22,8 @@ export function openNote(name: string) {
   ui({ note: name })
 }
 export function NotesPage() {
-  const notes = useWorkspace((s) => s.data.notes),
+  const w = useWorkspace((s) => s.data),
+    notes = w.notes,
     chosen = useUI((s) => s.note),
     name = Object.hasOwn(notes, chosen) ? chosen : Object.keys(notes)[0],
     [search, setSearch] = useState(''),
@@ -30,6 +34,19 @@ export function NotesPage() {
     back = Object.keys(notes).filter((k) =>
       notes[k].includes('[[' + name + ']]'),
     )
+  const link = w.noteLinks?.[name]
+  const project = w.projects.find((p) => p.id === link?.projectId)
+  const task = w.tasks.find(
+    (t) => t.id === link?.taskId && t.source === project?.id,
+  )
+  function bind(projectId: string, taskId?: string) {
+    update((w) => {
+      const noteLinks = { ...w.noteLinks }
+      if (projectId) noteLinks[name] = { projectId, taskId }
+      else delete noteLinks[name]
+      return { ...w, noteLinks }
+    })
+  }
   function download() {
     const url = URL.createObjectURL(
         new Blob([text], { type: 'text/markdown;charset=utf-8' }),
@@ -79,11 +96,76 @@ export function NotesPage() {
           </div>
         </Panel>
         <Panel
-          title={'工作室笔记 / ' + name + '.md'}
-          action={<button onClick={download}>导出 .md</button>}
+          title={name ? '工作室笔记 / ' + name + '.md' : '暂无笔记'}
+          action={
+            <button disabled={!name} onClick={download}>
+              导出 .md
+            </button>
+          }
         >
           <div className="pad">
+            {name && (
+              <>
+                <div className="two">
+                  <label>
+                    关联项目
+                    <select
+                      value={project?.id || ''}
+                      onChange={(e) => bind(e.target.value)}
+                    >
+                      <option value="">无</option>
+                      {w.projects.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {project && (
+                    <label>
+                      关联任务
+                      <select
+                        value={task?.id || ''}
+                        onChange={(e) =>
+                          bind(project.id, e.target.value || undefined)
+                        }
+                      >
+                        <option value="">项目资料</option>
+                        {w.tasks
+                          .filter((t) => t.source === project.id)
+                          .map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.title}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
+                <div className="actions">
+                  {project && (
+                    <button
+                      onClick={() =>
+                        ui({ drawer: { kind: 'project', id: project.id } })
+                      }
+                    >
+                      打开项目
+                    </button>
+                  )}
+                  {task && (
+                    <button
+                      onClick={() =>
+                        ui({ dialog: { kind: 'task', id: task.id } })
+                      }
+                    >
+                      打开任务
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
             <textarea
+              disabled={!name}
               className="editor"
               aria-label="Markdown 正文"
               value={text}
@@ -125,6 +207,9 @@ export function Settings() {
     <>
       <Heading title="系统设置" sub="工作室外观与本地工作台" />
       <ModelSettings />
+      <Suspense fallback={<p>正在载入备份工具…</p>}>
+        <BackupPanel />
+      </Suspense>
       <Panel title="工作室外观">
         <div className="pad settings">
           <label>

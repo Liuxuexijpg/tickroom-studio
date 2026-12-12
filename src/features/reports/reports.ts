@@ -1,5 +1,4 @@
 import {
-  goals,
   emptyReview,
   acceptanceStates,
   itemTypes,
@@ -44,9 +43,13 @@ export function reportText(
   projectId: string,
 ) {
   const from = type === 'weekly' ? dateKey(weekStart(new Date())) : dateKey(),
+    through = dateKey(),
     tasks = w.tasks.filter(
       (t) =>
-        !t.done || type === 'stage' || (t.completedOn || w.seedDay) >= from,
+        !t.done ||
+        type === 'stage' ||
+        ((t.completedOn || w.seedDay) >= from &&
+          (t.completedOn || w.seedDay) <= through),
     )
   const ps =
       type === 'stage'
@@ -64,7 +67,10 @@ export function reportText(
   for (const p of ps) {
     lines.push(
       '### ' + p.name + ' · ' + p.stages[p.stage] + ' · ' + p.progress + '%',
-      '专注投入 ' + duration(minutesFor(w, p.id, type === 'weekly')),
+      '专注投入 ' +
+        duration(
+          minutesFor(w, p.id, type === 'stage' ? 'all' : type === 'weekly'),
+        ),
     )
     for (const node of p.milestones || []) {
       lines.push(
@@ -79,25 +85,42 @@ export function reportText(
       )
       if (type === 'stage' && node.criteria)
         lines.push('  通过条件：' + node.criteria)
+      if (type === 'stage')
+        for (const t of tasks.filter(
+          (t) => t.source === p.id && t.milestoneId === node.id,
+        ))
+          lines.push(
+            '  关联事项：' + t.title + ' · ' + (t.done ? '已完成' : '待处理'),
+          )
       if (type === 'stage' && node.record)
         lines.push('  验收记录：' + node.record)
     }
     if (p.block) lines.push('阻塞：' + p.block)
-    lines.push(
-      ...tasks
-        .filter((t) => t.source === p.id)
-        .map(
-          (t) =>
-            '- [' +
-            (t.done ? 'x' : ' ') +
-            '] ' +
-            (t.itemType && t.itemType !== 'task'
-              ? '【' + itemTypes[t.itemType] + '】'
-              : '') +
-            t.title,
-        ),
-      '',
-    )
+    const items = tasks.filter((t) => t.source === p.id)
+    for (const [key, title] of [
+      ['done', '已完成'],
+      ['waiting', '等待跟进'],
+      ['open', '待推进'],
+    ]) {
+      const group = items.filter(
+        (t) =>
+          (t.done ? 'done' : t.status === 'waiting' ? 'waiting' : 'open') ===
+          key,
+      )
+      if (group.length)
+        lines.push(
+          '#### ' + title,
+          ...group.map(
+            (t) =>
+              '- ' +
+              (t.itemType && t.itemType !== 'task'
+                ? '【' + itemTypes[t.itemType] + '】'
+                : '') +
+              t.title,
+          ),
+        )
+    }
+    lines.push('')
   }
   if (type !== 'stage')
     lines.push(
@@ -125,11 +148,11 @@ export function reportText(
           duration(minutesFor(w, t.id, type === 'weekly')),
       ),
       ...tasks
-        .filter((t) => t.area === 'life')
+        .filter((t) => t.area === 'life' || t.area === 'study')
         .map((t) => '- [' + (t.done ? 'x' : ' ') + '] ' + t.title),
       '',
       '## 年度目标',
-      ...goals.map((g) => '- ' + g.name + ' ' + g.pct + '%'),
+      ...(w.goals || []).map((g) => '- ' + g.name + ' ' + g.pct + '%'),
     )
     const rv = w.drafts[dateKey()] || emptyReview()
     if (Object.values(rv).some(Boolean))

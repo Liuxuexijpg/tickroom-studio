@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { initialWorkspace } from '../domain/seed'
+import { replaceTask } from '../domain/taskList'
 import { dateKey } from '../domain/dates'
 import { finishSegment, remaining } from '../domain/focus'
 import type {
@@ -28,12 +29,27 @@ export const useWorkspace = create<Store>()(
 export function update(change: (w: Workspace) => Workspace) {
   useWorkspace.getState().update(change)
 }
+export async function restoreWorkspace(data: Workspace) {
+  localStorage.setItem(
+    storageKey,
+    JSON.stringify({ state: { data }, version: 1 }),
+  )
+  await useWorkspace.persist.rehydrate()
+  ui({
+    drawer: null,
+    dialog: null,
+    undo: null,
+    toast: '',
+    note: Object.keys(data.notes)[0] || '',
+  })
+}
 interface UI {
   page: Page
   mode: Mode
   drawer: Drawer | null
   dialog: Dialog | null
   large: boolean
+  undo: (() => void) | null
   toast: string
   note: string
   wander: Room
@@ -45,6 +61,7 @@ export const useUI = create<UI>((set) => ({
   drawer: null,
   dialog: null,
   large: false,
+  undo: null,
   toast: '',
   note: '插件机制',
   wander: 'work',
@@ -53,21 +70,56 @@ export const useUI = create<UI>((set) => ({
 export const ui = (p: Partial<Omit<UI, 'set'>>) => useUI.getState().set(p)
 export const navigate = (page: Page) =>
   ui({ page, drawer: null, dialog: null, large: false })
+export function openDelivery({
+  id,
+  milestoneId,
+}: {
+  id: string
+  milestoneId?: string
+}) {
+  if (milestoneId)
+    ui({ dialog: { kind: 'milestone', project: id, id: milestoneId } })
+  else ui({ drawer: { kind: 'project', id } })
+}
 let toastTimer: ReturnType<typeof setTimeout>
-export function notify(toast: string) {
-  ui({ toast })
+export function notify(toast: string, undo: (() => void) | null = null) {
+  ui({ toast, undo })
   clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => ui({ toast: '' }), 2400)
+  toastTimer = setTimeout(
+    () => ui({ toast: '', undo: null }),
+    undo ? 5500 : 2400,
+  )
 }
 export function toggleTask(id: string) {
-  update((w) => ({
-    ...w,
-    tasks: w.tasks.map((t) =>
-      t.id === id
-        ? { ...t, done: !t.done, completedOn: t.done ? undefined : dateKey() }
-        : t,
-    ),
-  }))
+  const w = useWorkspace.getState().data
+  const t = w.tasks.find((t) => t.id === id)
+  if (!t || w.projects.some((p) => p.id === t.source && p.archived)) return
+  const next = {
+    ...t,
+    done: !t.done,
+    completedOn: t.done ? undefined : dateKey(),
+  }
+  const ended =
+    w.timer.taskId === id &&
+    next.done &&
+    ['running', 'paused'].includes(w.timer.phase)
+  update((data) => replaceTask(data, next, Date.now()))
+  notify(
+    (next.done ? '已完成' : '已重新打开') +
+      (ended ? '，本轮专注已结束' : '') +
+      ' · ' +
+      next.title,
+    () => {
+      const latest = useWorkspace.getState().data
+      if (
+        !latest.tasks.includes(next) ||
+        latest.projects.some((p) => p.id === next.source && p.archived)
+      )
+        return notify('任务已变更，无法撤销')
+      update((data) => replaceTask(data, t, Date.now()))
+      notify('已撤销任务状态变更')
+    },
+  )
 }
 export function setFocus(source: string, minutes: number) {
   update((w) =>
@@ -85,12 +137,12 @@ export function setFocus(source: string, minutes: number) {
       : w,
   )
 }
-export function toggleFocus(source?: string) {
+export function toggleFocus(source?: string, taskId?: string) {
   const w = useWorkspace.getState().data,
     t = w.timer
   if (
     source &&
-    source !== t.source &&
+    (source !== t.source || (taskId && taskId !== t.taskId)) &&
     ['running', 'paused'].includes(t.phase)
   ) {
     notify('请先结束当前专注')
@@ -98,6 +150,7 @@ export function toggleFocus(source?: string) {
   }
   if (t.phase === 'running') {
     if (!source) update((w) => finishSegment(w, Date.now(), false))
+    else notify('当前专注正在进行中')
     return
   }
   update((w) => ({
@@ -105,6 +158,7 @@ export function toggleFocus(source?: string) {
     timer: {
       ...t,
       source: source || t.source,
+      taskId: t.phase === 'paused' ? t.taskId : taskId,
       phase: 'running',
       started: Date.now(),
       remaining: t.phase === 'paused' ? t.remaining : t.minutes * 60,

@@ -132,7 +132,7 @@ test('可删除已归档或正在专注的项目，只清理对应数据', () =>
   )
   assert.equal(none.projects.length, 0)
   assert.equal(minutesFor(none, p.id), 0)
-  assert.equal(rounds(none), 1)
+  assert.equal(rounds(none), 0)
   assert.equal(none.timer.source, 's1')
   assert.deepEqual(none.sessions, [w.sessions[1]])
 })

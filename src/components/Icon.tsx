@@ -1,4 +1,8 @@
 const paths: Record<string, string> = {
+  search: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6',
+  menu: 'M3 5h18M3 12h18M3 19h18',
+  alert: 'M12 3 2 21h20z M12 9v5m0 3v.3',
+  pause: 'M8 5v14M16 5v14',
   glass:
     'M5 3h14M5 21h14M7 3c0 4 1 6 5 9-4 3-5 5-5 9m10-18c0 4-1 6-5 9 4 3 5 5 5 9M8 18h8M8 6h8',
   home: 'm3 10 9-7 9 7v10H3z M9 20v-7h6v7',

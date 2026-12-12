@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Prompt } from '../ai/Prompt'
 import {
   acceptanceStates,
   type Milestone,
@@ -121,9 +122,23 @@ export function MilestoneEditor({
     [removing, setRemoving] = useState(false)
   const p = projects.find((p) => p.id === projectId),
     m = p?.milestones?.find((m) => m.id === id)
-  function persist(change: (items: Milestone[]) => Milestone[]) {
+  const [criteria, setCriteria] = useState(m?.criteria || '')
+  const [title, setTitle] = useState(m?.title || '')
+  const [deliverable, setDeliverable] = useState(m?.deliverable || '')
+  const [proposal, setProposal] = useState('')
+  function persist(
+    change: (items: Milestone[]) => Milestone[],
+    removed?: string,
+  ) {
     update((w) => ({
       ...w,
+      tasks: removed
+        ? w.tasks.map((t) =>
+            t.source === projectId && t.milestoneId === removed
+              ? { ...t, milestoneId: undefined }
+              : t,
+          )
+        : w.tasks,
       projects: w.projects.map((p) =>
         p.id === projectId && !p.archived
           ? { ...p, milestones: change(p.milestones || []) }
@@ -161,7 +176,10 @@ export function MilestoneEditor({
         <select
           value={projectId}
           disabled={!!id}
-          onChange={(e) => setProject(e.target.value)}
+          onChange={(e) => {
+            setProject(e.target.value)
+            setProposal('')
+          }}
         >
           {projects.map((p) => (
             <option key={p.id} value={p.id}>
@@ -178,7 +196,11 @@ export function MilestoneEditor({
           required
           pattern={'.*\\S.*'}
           maxLength={60}
-          defaultValue={m?.title}
+          value={title}
+          onChange={(e) => {
+            setTitle(e.target.value)
+            setProposal('')
+          }}
           placeholder="例如：一期核心功能验收"
         />
       </label>
@@ -210,7 +232,11 @@ export function MilestoneEditor({
           required
           pattern={'.*\\S.*'}
           maxLength={150}
-          defaultValue={m?.deliverable}
+          value={deliverable}
+          onChange={(e) => {
+            setDeliverable(e.target.value)
+            setProposal('')
+          }}
           placeholder="例如：测试报告、部署包和使用手册"
         />
       </label>
@@ -219,10 +245,40 @@ export function MilestoneEditor({
         <textarea
           name="criteria"
           maxLength={1500}
-          defaultValue={m?.criteria}
+          value={criteria}
+          onChange={(e) => setCriteria(e.target.value)}
           placeholder="例如：约定用例全部通过，阻断性缺陷清零，客户代表签字"
         />
       </label>
+      <Prompt
+        key={JSON.stringify([p.id, title, deliverable])}
+        label="AI 起草验收条件"
+        scope="指令、项目名称、节点名称及交付物"
+        instruction="根据用户描述和交付物提出可检验的验收条件。仅输出简短的中文条件清单，不假定工作已完成，不编造验收结论。"
+        context={{ project: p.name, node: title, deliverable }}
+        placeholder="例如：涵盖部署、回归测试和移交材料"
+        reset={() => setProposal('')}
+        accept={(text) => setProposal(text.slice(0, 1500))}
+      />
+      {proposal && (
+        <div className="aiProposal">
+          <pre>{proposal}</pre>
+          <div className="actions">
+            <button
+              type="button"
+              onClick={() => {
+                setCriteria(proposal)
+                setProposal('')
+              }}
+            >
+              采用条件
+            </button>
+            <button type="button" onClick={() => setProposal('')}>
+              放弃草稿
+            </button>
+          </div>
+        </div>
+      )}
       <label>
         验收状态
         <select name="result" defaultValue={m?.result || 'pending'}>
@@ -269,7 +325,7 @@ export function MilestoneEditor({
             type="button"
             className="danger"
             onClick={() => {
-              persist((items) => items.filter((n) => n.id !== id))
+              persist((items) => items.filter((n) => n.id !== id), id)
               notify('节点已删除')
             }}
           >
@@ -386,6 +442,7 @@ export function StagePlan({ p }: { p: Project }) {
 }
 
 export function ProjectMilestones({ p }: { p: Project }) {
+  const tasks = useWorkspace((s) => s.data.tasks)
   const stages = projectStages(p)
   const milestones = [...(p.milestones || [])].sort(
     (a, b) =>
@@ -406,26 +463,58 @@ export function ProjectMilestones({ p }: { p: Project }) {
         )}
       </div>
       {milestones.map((m) => (
-        <div className="milestoneRow" key={m.id}>
-          <button
-            disabled={p.archived}
-            onClick={() =>
-              ui({ dialog: { kind: 'milestone', project: p.id, id: m.id } })
-            }
-          >
-            <b>{m.title}</b>
-            <small>
-              {m.due} ·{' '}
-              {stages.find((s) => s.id === m.stageId)?.name || '项目级节点'}
-            </small>
-            {m.deliverable && <small>交付物 · {m.deliverable}</small>}
-            {m.criteria && <small>通过条件 · {m.criteria}</small>}
-            {m.record && <small>验收记录 · {m.record}</small>}
-          </button>
-          <span className={'nodeStatus ' + m.result}>
-            {acceptanceStates[m.result]}
-          </span>
-        </div>
+        <section className="acceptanceNode" key={m.id}>
+          <div className="milestoneRow">
+            <button
+              disabled={p.archived}
+              onClick={() =>
+                ui({ dialog: { kind: 'milestone', project: p.id, id: m.id } })
+              }
+            >
+              <b>{m.title}</b>
+              <small>
+                {m.due} ·{' '}
+                {stages.find((s) => s.id === m.stageId)?.name || '项目级节点'}
+              </small>
+              {m.deliverable && <small>交付物 · {m.deliverable}</small>}
+              {m.criteria && <small>通过条件 · {m.criteria}</small>}
+              {m.record && <small>验收记录 · {m.record}</small>}
+            </button>
+            <span className={'nodeStatus ' + m.result}>
+              {acceptanceStates[m.result]}
+            </span>
+          </div>
+          <div className="linkedItems">
+            {tasks
+              .filter((t) => t.source === p.id && t.milestoneId === m.id)
+              .map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => ui({ dialog: { kind: 'task', id: t.id } })}
+                >
+                  {t.done ? '✓' : '○'} {t.title}
+                </button>
+              ))}
+            {!p.archived && m.result !== 'accepted' && (
+              <button
+                className="link blue"
+                onClick={() =>
+                  ui({
+                    dialog: {
+                      kind: 'task',
+                      source: p.id,
+                      stageId: m.stageId,
+                      milestoneId: m.id,
+                      itemType: 'fix',
+                    },
+                  })
+                }
+              >
+                ＋ 整改任务
+              </button>
+            )}
+          </div>
+        </section>
       ))}
       {!milestones.length && <p className="help">可按合同批次分别安排验收。</p>}
     </>
