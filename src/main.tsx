@@ -12,6 +12,7 @@ import './styles/search.css'
 import './styles/study.css'
 import './styles/agenda.css'
 import './styles/storage.css'
+import './styles/planner.css'
 import { StorageGate } from './features/notes/StoragePanel'
 import App from './app/App'
 createRoot(document.getElementById('root')!).render(

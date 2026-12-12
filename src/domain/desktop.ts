@@ -1,3 +1,4 @@
+import type { Connection } from '../features/ai/client.ts'
 import type { Workspace } from './model.ts'
 
 export interface StorageInfo {
@@ -23,6 +24,14 @@ export type DesktopAction =
   | 'openReportFolder'
   | 'restorePrevious'
 export interface Desktop {
+  chat: (
+    id: string,
+    config: Connection,
+    key: string,
+    instruction: string,
+    input: string,
+  ) => Promise<Result<string>>
+  cancelChat: (id: string) => Promise<Result<boolean>>
   load: () => Result<DatabaseState>
   save: (revision: number, next: Workspace, restore: boolean) => Result<number>
   info: () => Promise<Result<StorageInfo>>

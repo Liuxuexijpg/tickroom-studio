@@ -20,6 +20,9 @@ export function GoalEditor({
   const [when, setWhen] = useState(goal?.due || due || '')
   const [month, setMonth] = useState(when.length === 7)
   const [pct, setPct] = useState(goal?.pct || 0)
+  const tasks = useWorkspace((s) => s.data.tasks)
+  const linked = tasks.filter((t) => id && t.goalId === id)
+  const [automatic, setAutomatic] = useState(goal?.autoProgress || false)
   const [remove, setRemove] = useState(false)
   return (
     <form
@@ -29,6 +32,8 @@ export function GoalEditor({
         const name = String(form.get('name')).trim()
         if (!name) return
         const next = {
+          ...goal,
+          autoProgress: linked.length ? automatic : undefined,
           id: id || crypto.randomUUID(),
           name,
           area: form.get('area') as Area,
@@ -42,8 +47,23 @@ export function GoalEditor({
             ? w.goals?.map((g) => (g.id === id ? next : g))
             : [...(w.goals || []), next],
         }))
+        if (
+          (e.nativeEvent as SubmitEvent).submitter?.getAttribute('name') ===
+          'plan'
+        ) {
+          ui({ dialog: { kind: 'planner', goalId: next.id } })
+          return
+        }
         ui({ dialog: null })
-        notify(pct === 100 ? '已达成目标，可在规划区查看' : '目标已保存')
+        notify(
+          (
+            automatic && linked.length
+              ? linked.every((t) => t.done)
+              : pct === 100
+          )
+            ? '已达成目标，可在规划区查看'
+            : '目标已保存',
+        )
       }}
     >
       <label>
@@ -101,16 +121,34 @@ export function GoalEditor({
           />
         </label>
       </div>
-      <label>
-        完成进度 · {pct}%
-        <input
-          type="range"
-          value={pct}
-          min={0}
-          max={100}
-          onChange={(e) => setPct(Number(e.target.value))}
-        />
-      </label>
+      {linked.length > 0 && (
+        <label className="plannerCheck">
+          <input
+            type="checkbox"
+            checked={automatic}
+            onChange={(e) => setAutomatic(e.target.checked)}
+          />
+          按关联任务计算进度 · 已完成 {linked.filter((t) => t.done).length} /{' '}
+          {linked.length}
+        </label>
+      )}
+      {(!automatic || !linked.length) && (
+        <label>
+          完成进度 · {pct}%
+          <input
+            type="range"
+            value={pct}
+            min={0}
+            max={100}
+            onChange={(e) => setPct(Number(e.target.value))}
+          />
+        </label>
+      )}
+      {remove && (
+        <p className="help">
+          移除目标会解除任务与目标的关联，已排入日程的任务保留。
+        </p>
+      )}
       <div className="actions">
         {goal && (
           <button
@@ -121,6 +159,9 @@ export function GoalEditor({
               update((w) => ({
                 ...w,
                 goals: w.goals?.filter((g) => g.id !== id),
+                tasks: w.tasks.map((t) =>
+                  t.goalId === id ? { ...t, goalId: undefined } : t,
+                ),
               }))
               ui({ dialog: null })
               notify('已移除目标')
@@ -130,6 +171,9 @@ export function GoalEditor({
           </button>
         )}
         <button className="primary">保存目标</button>
+        <button type="submit" name="plan">
+          保存并规划
+        </button>
       </div>
     </form>
   )

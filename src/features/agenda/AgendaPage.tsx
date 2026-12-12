@@ -1,3 +1,8 @@
+import {
+  fromMinutes,
+  scheduleConflicts,
+  movableTasks,
+} from '../../domain/planner'
 import { noteUrl } from '../../domain/obsidian'
 import { useMemo, useState } from 'react'
 import { Heading, Empty } from '../../components/Common'
@@ -88,6 +93,9 @@ export function Reminder({ now }: { now: number }) {
 
 function AgendaRow({ row, today }: { row: Entry; today: string }) {
   const { task, area, title, priority, due, kind } = row
+  const goal = useWorkspace(
+    (s) => task?.goalId && s.data.goals?.find((g) => g.id === task.goalId),
+  )
   const binding = useWorkspace(
     (s) => task && s.data.topics.find((t) => t.id === task.source)?.obsidian,
   )
@@ -109,6 +117,8 @@ function AgendaRow({ row, today }: { row: Entry; today: string }) {
     task?.status === 'waiting' ? '等待中' : '',
     task?.repeat && repeats[task.repeat],
     row.projected ? '重复预览' : '',
+    task?.estimateMinutes ? task.estimateMinutes + ' 分钟' : '',
+    goal && goal.name,
   ].filter(Boolean)
   return (
     <li className={'agendaRow a-' + area}>
@@ -128,6 +138,15 @@ function AgendaRow({ row, today }: { row: Entry; today: string }) {
           <b>{title}</b>
           <small>{details.join(' · ')}</small>
         </button>
+        {kind === 'goal' && (
+          <button
+            className="link scheduleGoal"
+            onClick={() => ui({ dialog: { kind: 'planner', goalId: row.id } })}
+          >
+            <Icon name="spark" />
+            规划
+          </button>
+        )}
         {binding && (
           <a
             href={noteUrl(binding)}
@@ -177,6 +196,14 @@ export function AgendaPage() {
     .sort(agendaOrder(order, today))
   const dates = calendarDays(at, month)
   const grid = onCalendar(rows, dates)
+  const conflicts = useMemo(
+    () => scheduleConflicts(w, dates[0], dates.length),
+    [w, dates[0], dates.length],
+  )
+  const overdueGoals = (w.goals || []).filter(
+    (g) =>
+      g.pct < 100 && movableTasks(w, g.id).some((t) => t.due && t.due < today),
+  )
   const last = dates[dates.length - 1]
   const monthly = rows.filter(
     (r) =>
@@ -227,6 +254,13 @@ export function AgendaPage() {
         action={
           <div className="actions">
             <button
+              className="planTrigger"
+              onClick={() => ui({ dialog: { kind: 'planner' } })}
+            >
+              <Icon name="spark" />
+              智能规划
+            </button>
+            <button
               onClick={() =>
                 ui({
                   dialog: {
@@ -268,6 +302,58 @@ export function AgendaPage() {
           setFilter('')
         }}
       />
+      {(!!overdueGoals.length || !!conflicts.length) && (
+        <details className="surface conflictBox">
+          <summary>
+            <Icon name="alert" />
+            {[
+              conflicts.length
+                ? '当前日历有 ' +
+                  conflicts.length +
+                  (conflicts.length === 100 ? '+' : '') +
+                  ' 处时间重叠'
+                : '',
+              overdueGoals.length
+                ? overdueGoals.length + ' 个目标有逾期步骤'
+                : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+            <small>查看与调整</small>
+          </summary>
+          {overdueGoals.map((g) => (
+            <div key={g.id}>
+              <span>{g.name}</span>
+              <button
+                onClick={() =>
+                  ui({ dialog: { kind: 'planner', goalId: g.id } })
+                }
+              >
+                重排待办
+              </button>
+            </div>
+          ))}
+          {conflicts.map(({ date, first, second }, i) => (
+            <div key={i}>
+              <span>
+                {date} · {fromMinutes(Math.max(first.from, second.from))} –{' '}
+                {fromMinutes(Math.min(first.to, second.to))}
+              </span>
+              {[first, second].map((b) => (
+                <button
+                  key={b.taskId}
+                  onClick={() => ui({ dialog: { kind: 'task', id: b.taskId } })}
+                >
+                  {b.title}
+                </button>
+              ))}
+            </div>
+          ))}
+          <small>
+            包含重复预览和其他领域的时间占用。点击标题编辑当前待办及以后的重复安排。
+          </small>
+        </details>
+      )}
       <section className="surface agendaCalendar">
         <div className="agendaTools">
           <div className="calNav">

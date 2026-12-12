@@ -1,8 +1,9 @@
+import { taskClashes } from '../domain/planner'
 import { repeats, type Repeat } from '../domain/model'
 import { replaceTask } from '../domain/taskList'
 import { minutesFor } from '../domain/focus'
 import { duration } from '../domain/dates'
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { useWorkspace, ui, update, notify } from '../store/workspace'
 import { projectStages } from '../domain/workflow'
 import { active } from '../domain/selectors'
@@ -61,9 +62,14 @@ export function TaskEditor({
   const [title, setTitle] = useState(t?.title || suggestedTitle || '')
   const [description, setDescription] = useState(t?.description || '')
   const [priority, setPriority] = useState<Priority>(t?.priority || 'medium')
+  const [estimate, setEstimate] = useState(t?.estimateMinutes?.toString() || '')
   const [reminder, setReminder] = useState(t?.time || '')
   const [frequency, setFrequency] = useState(t?.repeat || '')
   const [due, setDue] = useState(t ? t.due : initialDue || dateKey())
+  const conflicts = useMemo(
+    () => taskClashes(w, due, reminder, Number(estimate) || 30, id),
+    [w, due, reminder, estimate, id],
+  )
   const project = w.projects.find((p) => p.id === selectedSource)
   const stages = project ? projectStages(project) : []
   function submit(e: FormEvent<HTMLFormElement>) {
@@ -90,6 +96,8 @@ export function TaskEditor({
     )
       return notify('工作日重复请从周一到周五开始')
     const task: Task = {
+      goalId: value(f, 'goal') || undefined,
+      estimateMinutes: estimate ? Number(estimate) : undefined,
       repeat: repeat || undefined,
       time: time || undefined,
       anchorDay:
@@ -285,6 +293,30 @@ export function TaskEditor({
       </div>
       <div className="two">
         <label>
+          关联目标
+          <select name="goal" defaultValue={t?.goalId || ''}>
+            <option value="">不关联</option>
+            {w.goals?.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          预计用时（分钟）
+          <input
+            type="number"
+            value={estimate}
+            onChange={(e) => setEstimate(e.target.value)}
+            min={5}
+            max={720}
+            placeholder="默认按 30 分钟排期"
+          />
+        </label>
+      </div>
+      <div className="two">
+        <label>
           提醒时间
           <input
             type="time"
@@ -312,6 +344,12 @@ export function TaskEditor({
       <p className="help">
         到期当天在工作台内提醒。完成后生成下一次，跳过已错过的日期。工作日指周一至周五。
       </p>
+      {conflicts.length > 0 && (
+        <p role="status" className="plannerAlert">
+          提醒时段与「{conflicts.slice(0, 3).join('」「')}
+          」重叠，可修改时间或保留安排。
+        </p>
+      )}
       <label>
         执行状态
         <select

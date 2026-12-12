@@ -1,3 +1,5 @@
+import { createServer } from 'node:http'
+import { once } from 'node:events'
 import assert from 'node:assert/strict'
 import {
   mkdirSync,
@@ -16,11 +18,27 @@ const profile = join(root, '应用数据')
 const vault = join(root, '测试仓库')
 const folder = join(root, '本机资料')
 const errors = []
+// A loopback stub deliberately sends no CORS headers. Nothing leaves this test process.
+const requests = []
+const model = createServer(async (req, res) => {
+  let body = ''
+  req.setEncoding('utf8')
+  for await (const part of req) body += part
+  requests.push({ body, url: req.url })
+  const content = JSON.stringify({
+    steps: [
+      { title: '完成第一次练习', minutes: 25, taskId: 'ignored' },
+      { title: '检查结果', minutes: 30 },
+    ],
+  })
+  res.writeHead(200, { 'Content-Type': 'application/json' })
+  res.end(JSON.stringify({ choices: [{ message: { content } }] }))
+})
 let app, page
 async function launch() {
   app = await _electron.launch({
     executablePath,
-    args: ['.', '--disable-gpu'],
+    args: ['.', '--disable-gpu', '--disable-renderer-backgrounding'],
     env: { ...process.env, TICKROOM_TEST_PROFILE: profile },
     timeout: 30000,
   })
@@ -56,6 +74,15 @@ const read = () => page.evaluate(() => window.tickroom.load().value)
 const snap = async (name) => {
   if (!process.env.TICKROOM_SCREENSHOTS) return
   await page.evaluate(() => document.fonts.ready)
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.setBackgroundThrottling(false)
+  })
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  )
   const image = await app.evaluate(async ({ BrowserWindow }) => {
     const screen =
       await BrowserWindow.getAllWindows()[0].webContents.capturePage(
@@ -154,9 +181,39 @@ try {
   await click('恢复至上次导入前')
   await page.locator('.app.studio').waitFor()
   assert.equal((await read()).data.tasks.length, 2)
+  model.listen(0, '127.0.0.1')
+  await once(model, 'listening')
+  await nav('系统设置')
+  await page.getByLabel('模型名称').fill('offline-test')
+  await page
+    .locator('.aiSettings input[type=url]')
+    .fill('http://127.0.0.1:' + model.address().port + '/v1')
+  await click('保存并启用')
+  await nav('总日程')
+  await click('智能规划')
+  await page.getByLabel('目标名称').fill('练习计划')
+  await click('AI 拆解目标')
+  await button('确认写入日程').waitFor()
+  assert.equal(requests.length, 1)
+  assert.equal(requests[0].url, '/v1/chat/completions')
+  assert.ok(
+    !requests[0].body.includes('测试报告') &&
+      !requests[0].body.includes('整理房间') &&
+      !requests[0].body.includes(profile),
+  )
+  assert.equal((await read()).data.tasks.length, 2)
+  await snap('ai-plan')
+  await click('确认写入日程')
+  const plan = (await read()).data
+  assert.equal(plan.tasks.length, 4)
+  assert.notEqual(plan.tasks[2].id, 'ignored')
+  assert.equal(plan.tasks[2].goalId, plan.goals[0].id)
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.locator('.app.studio').waitFor()
+  assert.equal((await read()).data.tasks.at(-1).estimateMinutes, 30)
   assert.deepEqual(errors, [])
   console.log(
-    'Desktop smoke passed: isolated profile, SQLite, directory change, report archive, restart, import and recovery.',
+    'Desktop smoke passed: isolated profile, SQLite, directory change, report archive, restart, import, recovery and AI planning.',
   )
 } catch (error) {
   if (page && !page.isClosed())
@@ -171,6 +228,10 @@ try {
     )
   throw error
 } finally {
+  if (model.listening) {
+    model.closeAllConnections()
+    model.close()
+  }
   if (app) await app.close().catch(() => {})
   rmSync(root, { recursive: true, force: true, maxRetries: 6, retryDelay: 250 })
 }

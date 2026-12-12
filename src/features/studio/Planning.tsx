@@ -21,12 +21,13 @@ export function Planning() {
             {areas[g.area || 'life']} · {g.due || '未排期'}
           </small>
           <label>
-            完成进度 · {g.pct}%
+            {g.autoProgress ? '任务进度' : '完成进度'} · {g.pct}%
             <input
               type="range"
               min={0}
               max={100}
               value={g.pct}
+              disabled={g.autoProgress}
               onChange={(e) => {
                 const pct = Number(e.target.value)
                 update((w) => ({
@@ -38,12 +39,20 @@ export function Planning() {
               }}
             />
           </label>
-          <button
-            className="link"
-            onClick={() => ui({ dialog: { kind: 'goal', id: g.id } })}
-          >
-            编辑目标
-          </button>
+          <div className="actions">
+            <button
+              className="link blue"
+              onClick={() => ui({ dialog: { kind: 'planner', goalId: g.id } })}
+            >
+              智能规划
+            </button>
+            <button
+              className="link"
+              onClick={() => ui({ dialog: { kind: 'goal', id: g.id } })}
+            >
+              编辑目标
+            </button>
+          </div>
         </section>
       ))}
     </>

@@ -182,7 +182,7 @@ function parseWhen(s: string, today: string, repeat: Plan['repeat']) {
         (specified[4] ? '-' + specified[4].padStart(2, '0') : '')
     if (
       due.length === 7 &&
-      /^(之前|以前|前)/.test(s.slice((specified.index || 0) + token.length))
+      /^\s*(之前|以前|前)/.test(s.slice((specified.index || 0) + token.length))
     ) {
       const end = asDate(due + '-01')
       due = offsetDate(-1, end)
@@ -247,7 +247,13 @@ export function localPlans(w: Workspace, input: string, today = dateKey()) {
             : /每月/.test(s)
               ? 'monthly'
               : ''
-      const { due, time, title } = parseWhen(s, today, repeat)
+      const { due, time, title } = parseWhen(
+        s
+          .replace(/(\d)\s+(?=[月日号])/g, '$1')
+          .replace(/(明年|今年|\d{4}年|\d月)\s+(?=\d)/g, '$1'),
+        today,
+        repeat,
+      )
       const area =
         /学习|读书|课程|英语|考试|雅思|托福|复习|考证|刷题|单词/.test(s)
           ? 'study'
@@ -292,6 +298,10 @@ export function commandDialog(input: string): Dialog | undefined {
     .replace(/^(请|帮我|给我|麻烦|一下|\s)+/, '')
     .replace(/[。！!]+$/, '')
   if (/[，,；;。\n]/.test(s)) return
+  const plan = s.match(
+    /^(?:拆解|规划|制定计划|安排计划|智能规划|做个计划|做一份计划)(?:一下|一个)?[：:\s]*(.+)$/s,
+  )
+  if (plan) return { kind: 'planner', prompt: plan[1] }
   const report = s.match(
     /^(?:写|一份|生成|起草|今天的?|本周的?|这周的?|工作|一下|个|\s)*(日报|周报)$/,
   )

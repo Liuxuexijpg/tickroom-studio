@@ -259,6 +259,10 @@ export function Capture({
     const dialog = commandDialog(text)
     if (dialog) {
       setText('')
+      if (dialog.kind === 'planner' && dialog.prompt) {
+        const goals = w.goals?.filter((g) => g.name === dialog.prompt)
+        if (goals?.length === 1) dialog.goalId = goals[0].id
+      }
       return ui({ dialog })
     }
     if (!local && connection.ready && connection.config) {
@@ -305,7 +309,7 @@ export function Capture({
           disabled={request.busy || !!rows.length}
           placeholder={
             modal
-              ? '描述目标、任务或验收节点，也可以说「帮我写周报」「开始 25 分钟专注」'
+              ? '描述目标或任务，也可以说「帮我规划明年 5 月考完英语」「写周报」「开始 25 分钟专注」'
               : '试试「周五提交测试报告，每周六上午 9 点整理房间」'
           }
           onChange={(e) => setText(e.target.value)}
@@ -359,6 +363,11 @@ export function Capture({
       </div>
       {modal && !rows.length && (
         <div className="actions captureShortcuts">
+          <button
+            onClick={() => ui({ dialog: { kind: 'planner', prompt: text } })}
+          >
+            智能规划
+          </button>
           <button onClick={() => ui({ dialog: { kind: 'project', ai: true } })}>
             起草项目
           </button>

@@ -123,7 +123,17 @@ export function AssistantPage() {
         action={<button onClick={() => navigate('settings')}>模型设置</button>}
       />
       <Capture />
-      <Panel title="项目与执行">
+      <Panel
+        title="项目与执行"
+        action={
+          <button
+            className="primary"
+            onClick={() => ui({ dialog: { kind: 'planner' } })}
+          >
+            智能规划
+          </button>
+        }
+      >
         <div className="pad actions">
           <button onClick={() => ui({ dialog: { kind: 'project', ai: true } })}>
             起草项目

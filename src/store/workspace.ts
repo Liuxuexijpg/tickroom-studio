@@ -1,3 +1,4 @@
+import { withProgress } from '../domain/planner'
 import { create } from 'zustand'
 import { unwrap, type StorageInfo } from '../domain/desktop'
 import { initialWorkspace, blankWorkspace } from '../domain/seed'
@@ -87,8 +88,12 @@ export const useWorkspace = create<Store>()((set, get) => ({
   data: start(),
   update: (change) => {
     const current = get().data
-    const data = change(current)
-    if (data === current) return
+    const next = change(current)
+    if (next === current) return
+    const data =
+      next.tasks !== current.tasks || next.goals !== current.goals
+        ? withProgress(next)
+        : next
     trySave(data)
     set({ data })
   },

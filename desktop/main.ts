@@ -1,3 +1,4 @@
+import { chatRequest, cancelChat, cancelAll } from './chat.ts'
 import {
   app,
   BrowserWindow,
@@ -186,6 +187,10 @@ function register() {
       }
     })
   }
+  handle('model:chat', chatRequest)
+  handle('model:cancel', cancelChat)
+  main.webContents.on('did-start-navigation', () => cancelAll())
+  main.webContents.on('destroyed', () => cancelAll())
   handle('storage:info', info)
   handle('storage:action', choose)
   handle('storage:archive', (folder: string, auto: boolean) => {
@@ -248,7 +253,7 @@ async function start() {
         responseHeaders: {
           ...details.responseHeaders,
           'Content-Security-Policy': [
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' http: https:; base-uri 'none'; object-src 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'none'",
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'none'",
           ],
         },
       })

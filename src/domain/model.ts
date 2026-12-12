@@ -37,7 +37,16 @@ export interface NoteLink {
   projectId: string
   taskId?: string
 }
+export interface PlanWindow {
+  weekdays: number[]
+  startTime: string
+  endTime: string
+  avoidDeliveries: boolean
+  spread: boolean
+}
 export interface Goal {
+  planWindow?: PlanWindow
+  autoProgress?: boolean
   area?: Area
   priority?: Priority
   due?: string
@@ -78,6 +87,8 @@ export const repeats = {
 }
 export type Repeat = keyof typeof repeats
 export interface Task {
+  goalId?: string
+  estimateMinutes?: number
   repeat?: Repeat
   time?: string
   anchorDay?: number
@@ -145,6 +156,7 @@ export interface Workspace {
   shirt: string
 }
 export type Dialog =
+  | { kind: 'planner'; goalId?: string; prompt?: string }
   | { kind: 'capture' }
   | { kind: 'goal'; id?: string; due?: string; area?: Area }
   | { kind: 'topic'; id?: string }

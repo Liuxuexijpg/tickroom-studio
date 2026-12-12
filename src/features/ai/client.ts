@@ -1,3 +1,4 @@
+import { unwrap } from '../../domain/desktop.ts'
 export type Provider = 'local' | 'deepseek'
 export interface Connection {
   provider: Provider
@@ -46,6 +47,22 @@ export async function chat(
   if (config.provider === 'deepseek' && !key.trim())
     throw new Error('请先在系统设置中填写 DeepSeek API Key。')
   const url = chatUrl(config)
+  const bridge = globalThis.window?.tickroom
+  if (bridge) {
+    signal.throwIfAborted()
+    const id = crypto.randomUUID()
+    const cancel = () => {
+      void bridge.cancelChat(id)
+    }
+    signal.addEventListener('abort', cancel, { once: true })
+    try {
+      const result = await bridge.chat(id, config, key, instruction, input)
+      signal.throwIfAborted()
+      return unwrap(result)
+    } finally {
+      signal.removeEventListener('abort', cancel)
+    }
+  }
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   if (key.trim()) headers.Authorization = 'Bearer ' + key.trim()
   let response: Response
@@ -69,7 +86,9 @@ export async function chat(
   } catch (err) {
     if (signal.aborted) throw err
     throw new Error(
-      '无法连接模型。请检查服务地址、网络及模型服务的跨域（CORS）设置。',
+      typeof window === 'undefined'
+        ? '无法连接模型。请检查服务地址和网络。'
+        : '无法连接模型。请检查服务地址、网络及模型服务的跨域（CORS）设置。',
     )
   }
   if (!response.ok) {

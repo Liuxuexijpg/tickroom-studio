@@ -1,3 +1,4 @@
+import { Planner } from '../features/agenda/Planner'
 import { Capture } from '../features/agenda/Capture'
 import { GoalEditor } from '../features/agenda/GoalEditor'
 import { StageSchedule } from '../features/work/StageSchedule'
@@ -102,6 +103,7 @@ export function DialogHost() {
         : {
             goal: modal.kind === 'goal' && modal.id ? '编辑目标' : '新建目标',
             capture: 'AI 安排',
+            planner: '智能规划',
             search: '快速查找',
             topic: modal.kind === 'topic' && modal.id ? '编辑课题' : '新建课题',
             studyPlan: '学习计划',
@@ -126,9 +128,11 @@ export function DialogHost() {
         'modal ' +
         (modal.kind === 'search'
           ? 'searchModal'
-          : modal.kind === 'capture'
-            ? 'captureModal'
-            : '')
+          : modal.kind === 'planner'
+            ? 'plannerModal'
+            : modal.kind === 'capture'
+              ? 'captureModal'
+              : '')
       }
       aria-labelledby="dialogTitle"
       onCancel={(e) => {
@@ -154,7 +158,9 @@ export function DialogHost() {
         </button>
       </div>
       <div className="dialogBody">
-        {modal.kind === 'goal' ? (
+        {modal.kind === 'planner' ? (
+          <Planner {...modal} />
+        ) : modal.kind === 'goal' ? (
           <GoalEditor {...modal} />
         ) : modal.kind === 'capture' ? (
           <Capture modal />

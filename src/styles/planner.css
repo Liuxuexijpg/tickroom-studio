@@ -1,0 +1,346 @@
+.modal.plannerModal {
+  width: min(1100px, 96vw);
+  max-height: 94dvh;
+}
+.plannerModal .dialogBody {
+  max-height: calc(94dvh - 60px);
+  padding: 0;
+}
+.planner {
+  display: grid;
+  grid-template-columns: minmax(315px, 35%) minmax(0, 1fr);
+  align-items: stretch;
+}
+.plannerSettings {
+  background: var(--rail);
+  border-right: 1px solid var(--line);
+  padding: 15px 18px 20px;
+  min-width: 0;
+}
+.plannerSettings label {
+  display: grid;
+  font-size: 12px;
+  color: var(--sub);
+  margin: 0 0 8px;
+  min-width: 0;
+  gap: 3px;
+}
+.plannerSettings :is(input, textarea, select),
+.stepFields :is(input, textarea) {
+  font-size: 13px;
+  color: var(--ink);
+  width: 100%;
+  min-width: 0;
+  padding: 5px 8px;
+}
+.plannerSettings textarea,
+.stepFields textarea {
+  min-height: 58px;
+  resize: vertical;
+}
+.plannerPair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+label.plannerCheck {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  line-height: 1.5;
+}
+.plannerCheck input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  margin: 0;
+}
+.plannerWeek {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin: 12px 0 8px;
+}
+.plannerWeek button {
+  padding: 5px 3px;
+}
+.plannerWeek [aria-pressed='true'],
+.planTrigger {
+  background: var(--pick);
+  color: var(--blue);
+  border-color: color-mix(in srgb, var(--blue) 25%, var(--line));
+}
+.plannerPrivacy,
+.plannerSteps summary {
+  cursor: pointer;
+  color: var(--blue);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.plannerPrivacy pre {
+  white-space: pre-wrap;
+  overflow: auto;
+  max-height: 180px;
+  color: var(--sub);
+  padding: 8px;
+  background: var(--panel);
+}
+.plannerPreview {
+  padding: 18px 20px 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.plannerStats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow: hidden;
+}
+.plannerStats div {
+  padding: 10px 12px;
+  background: var(--rail);
+  display: grid;
+}
+.plannerStats div + div {
+  border-left: 1px solid var(--line);
+}
+.plannerStats b {
+  font: 600 19px var(--mono);
+  color: var(--blue);
+  letter-spacing: -0.4px;
+}
+.plannerNote,
+.plannerEmpty p {
+  font-size: 12px;
+  color: var(--mut);
+  line-height: 1.7;
+}
+.plannerActions,
+.plannerCount,
+.plannerFoot,
+.plannerExisting {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.plannerActions .reflow {
+  margin-left: auto;
+  color: var(--blue);
+}
+.plannerExisting {
+  background: var(--pick);
+  border-radius: 9px;
+  padding: 12px;
+}
+.plannerExisting small {
+  width: 100%;
+  color: var(--sub);
+}
+.plannerExisting button {
+  margin-left: auto;
+}
+.plannerCount,
+.plannerFoot {
+  justify-content: space-between;
+}
+.plannerFoot {
+  position: sticky;
+  bottom: 0;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  padding: 13px 0 16px;
+  z-index: 1;
+}
+.plannerAlert {
+  font-size: 13px;
+  color: var(--red);
+  background: var(--redBg);
+  padding: 9px;
+  border-radius: 7px;
+}
+.plannerEmpty {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-height: 195px;
+  flex: 1;
+  padding: 20px;
+  text-align: center;
+  border: 1px dashed var(--line);
+  border-radius: 9px;
+  margin-bottom: 16px;
+}
+.plannerEmpty .ic {
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  background: var(--pick);
+  color: var(--blue);
+  border-radius: 12px;
+  margin-bottom: 4px;
+}
+.plannerSteps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 7px;
+}
+.plannerSteps li {
+  display: grid;
+  align-items: start;
+  grid-template-columns: 21px minmax(0, 1fr) 25px;
+  gap: 7px;
+  background: var(--rail);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+}
+.plannerSteps li.invalid {
+  border-color: color-mix(in srgb, var(--red) 55%, var(--panel));
+}
+.plannerSteps li > span {
+  font: 12px var(--mono);
+  color: var(--mut);
+  line-height: 30px;
+}
+.plannerSteps li > button {
+  padding: 4px;
+  background: none;
+  border: 0;
+  color: var(--mut);
+}
+.stepFields {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.stepFields > input {
+  font-weight: 600;
+}
+.stepTime {
+  display: grid;
+  grid-template-columns: minmax(130px, 1.45fr) minmax(103px, 1fr) 76px 29px;
+  align-items: center;
+  gap: 6px;
+}
+.stepTime input {
+  height: 30px;
+  padding: 4px;
+}
+.conflictBox {
+  padding: 10px 16px;
+}
+.conflictBox summary {
+  cursor: pointer;
+  color: var(--amber);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.conflictBox summary small {
+  margin-left: auto;
+}
+.conflictBox > div {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+  margin: 8px 0;
+}
+.conflictBox button {
+  font-size: 12px;
+}
+.scheduleGoal {
+  flex-shrink: 0;
+  color: var(--blue);
+}
+@media (max-width: 875px) {
+  .planner {
+    grid-template-columns: 1fr;
+  }
+  .plannerSettings {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .plannerStats div {
+    padding: 8px;
+  }
+  .plannerStats b {
+    font-size: 16px;
+  }
+  .plannerStats small {
+    font-size: 11px;
+  }
+  .plannerPreview {
+    padding: 13px 12px 0;
+  }
+}
+@media (max-width: 500px) {
+  .plannerModal .dialogBody {
+    max-height: calc(94dvh - 56px);
+  }
+  .plannerSettings {
+    padding: 10px 13px;
+  }
+  .plannerSteps li {
+    padding: 8px 6px;
+    grid-template-columns: 15px minmax(0, 1fr) 20px;
+    gap: 4px;
+  }
+  .stepTime {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .stepTime small {
+    grid-row: 2;
+  }
+  .stepTime input[type='number'] {
+    grid-row: 2;
+  }
+  .plannerStats div {
+    padding: 7px 4px;
+  }
+  .plannerStats b {
+    font-size: 14px;
+  }
+  .plannerStats small {
+    font-size: 10px;
+  }
+  .plannerFoot {
+    padding: 8px 0;
+  }
+  .scheduleGoal .ic {
+    display: none;
+  }
+}
+@media (min-width: 876px) and (min-height: 580px) {
+  .planner {
+    max-height: calc(94dvh - 60px);
+  }
+  .plannerPreview,
+  .plannerSettings {
+    max-height: inherit;
+    overflow-y: auto;
+  }
+  .plannerSteps {
+    min-height: 120px;
+    overflow-y: auto;
+    align-content: start;
+    padding-right: 4px;
+  }
+  .plannerFoot {
+    margin-top: auto;
+  }
+  .plannerPreview .plannerStats {
+    flex: none;
+  }
+}

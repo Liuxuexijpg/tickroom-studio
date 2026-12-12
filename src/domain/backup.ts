@@ -45,7 +45,19 @@ const project = z
         (p.stageIds.length === p.stages.length &&
           new Set(p.stageIds).size === p.stageIds.length)),
   )
+const hhmm = text.regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+const planWindow = z
+  .object({
+    weekdays: z.array(z.int().min(0).max(6)).min(1).max(7),
+    startTime: hhmm,
+    endTime: hhmm,
+    avoidDeliveries: z.boolean(),
+    spread: z.boolean(),
+  })
+  .refine((w) => w.startTime < w.endTime)
 const task = z.object({
+  goalId: id.optional(),
+  estimateMinutes: z.int().min(5).max(720).optional(),
   repeat: z.enum(['daily', 'weekly', 'monthly', 'weekdays']).optional(),
   anchorDay: z.int().min(1).max(31).optional(),
   time: text.regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
@@ -122,6 +134,8 @@ export const workspaceSchema = z
         z.object({
           id,
           name: text,
+          autoProgress: z.boolean().optional(),
+          planWindow: planWindow.optional(),
           area: z.enum(['work', 'study', 'life']).optional(),
           priority: z.enum(['high', 'medium', 'low']).optional(),
           due: z

@@ -89,8 +89,11 @@ export function ModelSettings() {
           />
         </label>
         <p className="help">
-          地址和模型名保存在此浏览器。密钥仅在当前页面内存中使用，刷新后需重新填写。
-          {provider === 'local' && '本地服务需允许当前工作台地址的跨域请求。'}
+          地址和模型名保存在{window.tickroom ? '本机应用配置' : '此浏览器'}
+          。密钥仅在当前页面内存中使用，刷新后需重新填写。
+          {!window.tickroom &&
+            provider === 'local' &&
+            '本地服务需允许当前工作台地址的跨域请求。'}
         </p>
         <div className="actions">
           <button
