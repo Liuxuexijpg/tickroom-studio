@@ -13,7 +13,14 @@ import {
   nextAcceptance,
   stageSuggestion,
 } from '../../domain/workflow'
-import { useWorkspace, useUI, ui, update, notify } from '../../store/workspace'
+import {
+  useWorkspace,
+  useUI,
+  ui,
+  update,
+  notify,
+  openTimeline,
+} from '../../store/workspace'
 import { Icon } from '../../components/Icon'
 
 export function CreateMenu() {
@@ -402,6 +409,7 @@ export function StagePlan({ p }: { p: Project }) {
         {suggestion && <p className="flowHint">{suggestion}</p>}
         {!p.archived && (
           <div className="actions">
+            <button onClick={() => openTimeline(p.id)}>甘特时间轴</button>
             <button
               onClick={() =>
                 ui({

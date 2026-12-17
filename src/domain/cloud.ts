@@ -159,6 +159,34 @@ export function merge(
   const local = changes(base, mine),
     other = changes(base, remote)
   const lookup = new Map(other.map((c) => [ref(c), c]))
+  // A note linked concurrently to a deleted or reassigned task needs review.
+  for (const [links, rows] of [
+    [local, other],
+    [other, local],
+  ]) {
+    const byTask = new Map(
+      links.flatMap((c) =>
+        c.type === 'map' &&
+        c.field === 'noteLinks' &&
+        c.value &&
+        typeof c.value === 'object' &&
+        typeof c.value.taskId === 'string'
+          ? [[c.value.taskId, c.value.projectId] as const]
+          : [],
+      ),
+    )
+    if (
+      byTask.size &&
+      rows.some(
+        (c) =>
+          c.type === 'row' &&
+          c.field === 'tasks' &&
+          byTask.has(c.id) &&
+          (!c.value || c.value.source !== byTask.get(c.id)),
+      )
+    )
+      return null
+  }
   const structural = (cs: Change[]) =>
     cs.some(
       (c) =>

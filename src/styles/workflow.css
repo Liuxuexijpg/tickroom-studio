@@ -184,13 +184,6 @@
 .acceptanceNode .milestoneRow {
   border-bottom: 0;
 }
-.stageDateButton {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
 .aiContext pre {
   max-height: 155px;
   overflow: auto;

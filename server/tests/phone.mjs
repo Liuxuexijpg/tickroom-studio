@@ -157,6 +157,147 @@ try {
   await desktop.getByRole('button', { name: '任务清单', exact: true }).click()
   await desktop.getByText('听力精练 30 分钟', { exact: true }).first().waitFor()
   await snapshot(desktop, 'cloud-pc')
+  // All mutations below use only the disposable test owner.
+  const saved = async (page) => page.locator('.cloudBadge.ready').waitFor()
+  const nav = async (name) =>
+    desktop
+      .locator('.app > .sidebar')
+      .getByRole('button', { name, exact: true })
+      .click()
+  const row = desktop
+    .locator('.inboxRow')
+    .filter({ hasText: '准备项目验收清单' })
+  await row.locator('.inboxStatus select').selectOption('doing')
+  await saved(desktop)
+  assert.equal(await desktop.locator('dialog[open]').count(), 0)
+  await row.locator('.taskFocus').click()
+  await saved(desktop)
+  assert.equal(await desktop.locator('dialog[open]').count(), 0)
+  await row.locator('.inboxTitle').click({ position: { x: 435, y: 12 } })
+  const editor = desktop.locator('dialog[open] input[name=title]')
+  assert.equal(await editor.inputValue(), '准备项目验收清单')
+  await editor.fill('核对项目验收清单')
+  await desktop.locator('.dialogHead .deleteTask').click()
+  await desktop
+    .locator('.deletePrompt')
+    .getByText(/本轮专注/)
+    .waitFor()
+  await desktop.keyboard.press('Escape')
+  assert.equal(await editor.inputValue(), '核对项目验收清单')
+  await desktop.getByRole('button', { name: '保存', exact: true }).click()
+  await saved(desktop)
+  const renamed = desktop
+    .locator('.inboxRow')
+    .filter({ hasText: '核对项目验收清单' })
+  await renamed.locator('.deleteTask').click()
+  await desktop.locator('.deletePrompt .danger').click()
+  await saved(desktop)
+  assert.equal(await renamed.count(), 0)
+  assert.equal(await desktop.locator('.focuspill').count(), 0)
+  await desktop.getByRole('button', { name: '撤销', exact: true }).click()
+  await saved(desktop)
+  assert.equal(await renamed.count(), 1)
+  assert.equal(await desktop.locator('.focuspill').count(), 0)
+  await renamed.locator('.taskTags').click()
+  await desktop.locator('.dialogHead .deleteTask').click()
+  await desktop.locator('.deletePrompt .danger').click()
+  await saved(desktop)
+  await desktop.locator('.portfolioFilters').getByText('已完成').click()
+  await desktop.locator('.inboxRow.finished .deleteTask').click()
+  await desktop.locator('.deletePrompt .danger').click()
+  await saved(desktop)
+  await phone.bringToFront()
+  await phone.reload()
+  await saved(phone)
+  assert.equal(
+    await phone.locator('.agendaRow').filter({ hasText: '验收清单' }).count(),
+    0,
+  )
+  await phone
+    .locator('.agendaRow')
+    .filter({ hasText: '听力精练' })
+    .locator('.agendaDue')
+    .click()
+  await phone.locator('.dialogHead .deleteTask').click()
+  await snapshot(phone, 'cloud-delete')
+  await phone.locator('.deletePrompt .danger').click()
+  await saved(phone)
+  await desktop.bringToFront()
+  await desktop.reload()
+  await saved(desktop)
+  const snapshotData = async (page) =>
+    page.evaluate(
+      async () => (await (await fetch('/api/workspace')).json()).data,
+    )
+  assert.equal((await snapshotData(desktop)).tasks.length, 0)
+  let demoWrites = 0
+  desktop.on('request', (req) => {
+    if (req.method() === 'PATCH') demoWrites++
+  })
+  await nav('项目管理')
+  await desktop.locator('.exampleEntry').click()
+  assert.equal(await desktop.locator('.phaseGroup').count(), 13)
+  assert.equal(await desktop.locator('.gateCard').count(), 11)
+  await snapshot(desktop, 'cloud-delivery')
+  await desktop.locator('.phaseGroup.current .phaseBar').click()
+  const dateInput = desktop.getByLabel('阶段结束日')
+  const initial = await dateInput.inputValue()
+  const later = new Date(Date.parse(initial) + 86400000)
+    .toISOString()
+    .slice(0, 10)
+  await dateInput.fill(later)
+  await desktop.getByText('保存排期').click()
+  assert.ok(
+    (
+      await desktop
+        .locator('.phaseGroup.current .phaseName')
+        .getAttribute('title')
+    ).includes(later),
+  )
+  await desktop.locator('.gateMark.revision').click()
+  assert.equal(await editor.inputValue(), '联调复验')
+  await desktop.keyboard.press('Escape')
+  for (const scale of ['按周', '按月', '全周期']) {
+    await desktop.getByRole('button', { name: scale, exact: true }).click()
+    assert.ok(
+      await desktop.locator('.phaseGroup.current .phaseBar').isVisible(),
+    )
+  }
+  await desktop.locator('.phaseGroup.current .phaseCount').click()
+  await desktop
+    .locator('.phaseTasks .taskLine')
+    .first()
+    .locator('small')
+    .click()
+  await desktop.locator('.dialogHead .deleteTask').click()
+  await desktop.locator('.deletePrompt .danger').click()
+  assert.equal(await desktop.locator('.phaseTasks .taskLine').count(), 6)
+  await nav('项目管理')
+  await desktop.locator('.portfolioName').click()
+  await desktop.locator('.detailSwitcher').getByText('任务').click()
+  await desktop.locator('.drawer .taskLine button').first().click()
+  await desktop.locator('.dialogHead .deleteTask').click()
+  await desktop.locator('.deletePrompt .danger').click()
+  await desktop.getByLabel('关闭详情').click()
+  await android.bringToFront()
+  await android.reload()
+  await saved(android)
+  await task(android, '从手机同步到个人区')
+  await desktop.bringToFront()
+  // Ask the client to poll while it is still viewing the demo.
+  const poll = desktop.waitForResponse((r) =>
+    r.url().includes('/api/workspace?after='),
+  )
+  await desktop.evaluate(() => window.dispatchEvent(new Event('online')))
+  await poll
+  await desktop.locator('.demoBar button').click()
+  await nav('任务清单')
+  await desktop.getByText('从手机同步到个人区', { exact: true }).waitFor()
+  assert.equal(await desktop.locator('.inboxRow').count(), 1)
+  assert.equal(demoWrites, 0)
+  const personal = await snapshotData(desktop)
+  assert.equal(personal.projects.length, 0)
+  assert.equal(personal.tasks.length, 1)
   await android.setViewportSize({ width: 360, height: 800 })
   for (const name of ['日程', '项目', '我的']) {
     await android
@@ -164,6 +305,21 @@ try {
       .getByText(name, { exact: true })
       .click()
     await snapshot(android, 'cloud-' + name)
+    if (name === '项目') {
+      await android.locator('.exampleEntry').click()
+      await snapshot(android, 'cloud-mobile-timeline')
+      await android.getByLabel('打开导航').click()
+      await android
+        .locator('.mobileNav')
+        .getByRole('button', { name: '任务清单', exact: true })
+        .click()
+      await snapshot(android, 'cloud-mobile-list')
+      await android.locator('.inboxRow').first().locator('.inboxDate').click()
+      await android.locator('.dialogHead .deleteTask').click()
+      await android.locator('.deletePrompt .danger').click()
+      await android.locator('.demoBar button').click()
+      assert.equal((await snapshotData(android)).tasks.length, 1)
+    }
   }
   await android.getByRole('button', { name: '退出其他设备' }).evaluate((el) => {
     window.confirm = () => true

@@ -515,45 +515,6 @@ pre {
 summary {
   cursor: pointer;
 }
-.ganttArea {
-  padding: 12px 16px;
-  overflow: auto;
-}
-.ganttArea section {
-  margin: 12px 0;
-}
-.ganttRow {
-  display: grid;
-  grid-template-columns: 110px minmax(220px, 1fr);
-  gap: 10px;
-  align-items: center;
-  margin: 5px 0;
-  font-size: 12px;
-}
-.ruler {
-  display: flex;
-  justify-content: space-around;
-  color: var(--mut);
-  font: 10px var(--mono);
-}
-.lane {
-  height: 20px;
-  position: relative;
-  background: linear-gradient(to right, var(--line) 1px, transparent 1px);
-}
-.lane b {
-  height: 14px;
-  position: absolute;
-  top: 3px;
-  border-radius: 3px;
-}
-.lane i {
-  position: absolute;
-  inset-block: 0;
-  width: 1px;
-  background: var(--red);
-}
-
 @media (max-width: 1250px) {
   .app,
   .app.studio {
@@ -709,9 +670,6 @@ summary {
   .actions,
   .panelTop {
     flex-wrap: wrap;
-  }
-  .ganttRow {
-    grid-template-columns: 75px minmax(170px, 1fr);
   }
   .dialogHead {
     padding: 12px 14px;

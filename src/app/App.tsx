@@ -16,6 +16,7 @@ import {
   endFocus,
   storageKey,
   reloadBrowserWorkspace,
+  exitExample,
 } from '../store/workspace'
 import { active, sourceName, projectOrder } from '../domain/selectors'
 import { remaining } from '../domain/focus'
@@ -27,7 +28,7 @@ import { useConnection } from '../features/ai/connection'
 import { DialogHost } from '../components/DialogHost'
 import { StudioPage } from '../features/studio/StudioPage'
 import { RightPanel } from '../features/studio/RightPanel'
-import { Timeline } from '../features/work/WorkPages'
+import { Timeline } from '../features/work/Timeline'
 import { TaskPage } from '../features/work/TaskPage'
 import { ProjectPortfolio } from '../features/work/ProjectPortfolio'
 import { NotesPage, Settings } from '../features/notes/NotesPage'
@@ -141,6 +142,7 @@ function MobileMenu() {
   )
 }
 function Topbar({ now }: { now: number }) {
+  const preview = useWorkspace((s) => !!s.preview)
   const w = useWorkspace((s) => s.data),
     timer = w.timer,
     busy = ['running', 'paused'].includes(timer.phase)
@@ -157,7 +159,15 @@ function Topbar({ now }: { now: number }) {
         <span>搜索项目、任务、笔记</span>
         <kbd>Ctrl K</kbd>
       </button>
-      <CloudBadge />
+      {preview ? (
+        <div className="demoBar">
+          <b>联调示例</b>
+          <span>修改仅本次有效</span>
+          <button onClick={exitExample}>退出示例</button>
+        </div>
+      ) : (
+        <CloudBadge />
+      )}
       <div className="push" />
       {busy && (
         <div className="focuspill">
@@ -172,20 +182,24 @@ function Topbar({ now }: { now: number }) {
           <button onClick={endFocus}>结束</button>
         </div>
       )}
-      <button
-        className="reportBtn"
-        onClick={() => ui({ dialog: { kind: 'capture' } })}
-      >
-        <Icon name="spark" />
-        AI 安排
-      </button>
-      <button
-        className="primary"
-        onClick={() => ui({ dialog: { kind: 'create' } })}
-      >
-        <Icon name="plus" />
-        新建
-      </button>
+      {!preview && (
+        <>
+          <button
+            className="reportBtn"
+            onClick={() => ui({ dialog: { kind: 'capture' } })}
+          >
+            <Icon name="spark" />
+            AI 安排
+          </button>
+          <button
+            className="primary"
+            onClick={() => ui({ dialog: { kind: 'create' } })}
+          >
+            <Icon name="plus" />
+            新建
+          </button>
+        </>
+      )}
       <button
         className="iconBtn"
         aria-label="切换主题"
@@ -228,12 +242,13 @@ export default function App() {
     return () => q.removeEventListener('change', changed)
   }, [])
   const { page, large, dialog, toast, undo, mode } = useUI(),
+    preview = useWorkspace((s) => !!s.preview),
     dark = useWorkspace((s) => s.data.dark),
     running = useWorkspace((s) => s.data.timer.phase === 'running'),
     [now, setNow] = useState(Date.now)
   useLayoutEffect(() => {
     window.scrollTo(0, 0)
-  }, [page])
+  }, [page, preview])
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
   }, [dark])
@@ -286,8 +301,16 @@ export default function App() {
       <Sidebar />
       <Topbar now={now} />
       <main className="main">
-        <div className="scroll" key={page}>
-          {page === 'studio' ? (
+        <div className="scroll" key={page + String(preview)}>
+          {preview && page === 'settings' ? (
+            <section className="surface pad">
+              <h2>联调示例</h2>
+              <p>
+                当前为临时工作区，退出后清除示例改动。请回到个人工作区管理设置和备份。
+              </p>
+              <button onClick={exitExample}>退出示例并返回</button>
+            </section>
+          ) : page === 'studio' ? (
             phone ? (
               <MobileToday now={now} />
             ) : (

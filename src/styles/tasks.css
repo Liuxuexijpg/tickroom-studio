@@ -41,14 +41,78 @@
 }
 .inboxRow {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) minmax(90px, 0.23fr) 86px 95px;
+  grid-template-columns: 16px minmax(0, 1fr) minmax(96px, 0.23fr) 86px 95px 32px;
   align-items: center;
   gap: 12px;
   padding: 10px 18px;
   border-bottom: 1px solid var(--line);
 }
-.inboxRow:hover {
+.inboxRow,
+.agendaRow,
+.homeTask,
+.studyTask,
+.taskLine:not(:has(input:disabled)) {
+  cursor: pointer;
+}
+.inboxRow:hover,
+.inboxRow:focus-within,
+.studyTask:hover,
+.taskLine:not(:has(input:disabled)):hover {
   background: var(--rail);
+}
+.inboxRow:hover .portfolioLink,
+.inboxRow:has(.portfolioLink:focus-visible) .portfolioLink {
+  color: var(--blue);
+}
+.deleteTask {
+  background: transparent;
+  border: 0;
+  color: var(--red);
+  gap: 5px;
+  font-size: 13px;
+}
+.dialogHead .deleteTask {
+  margin-inline-start: auto;
+  margin-inline-end: 12px;
+}
+.deleteTask.compact {
+  width: 32px;
+  height: 32px;
+  color: var(--mut);
+  padding: 0;
+}
+.deleteTask:hover,
+.deleteTask:focus-visible {
+  color: var(--red);
+  background: var(--redBg);
+}
+.modal.deletePrompt {
+  width: min(390px, 94vw);
+}
+.deletePrompt .dialogBody {
+  padding: 22px;
+}
+.deletePrompt h2 {
+  font-size: 18px;
+  margin: 0 0 14px;
+}
+#deleteTaskDesc {
+  overflow-wrap: anywhere;
+  color: var(--sub);
+  font-size: 13px;
+}
+#deleteTaskDesc strong {
+  display: block;
+  color: var(--ink);
+  font-size: 15px;
+  margin-bottom: 2px;
+}
+#deleteTaskDesc p {
+  margin: 10px 0 0;
+}
+.deletePrompt .actions {
+  justify-content: flex-end;
+  margin: 20px 0 0;
 }
 .inboxRow:last-child {
   border: 0;
@@ -131,24 +195,55 @@
     margin: 0;
   }
   .inboxRow {
-    grid-template-columns: 16px minmax(0, 1fr) 90px;
-    gap: 4px 8px;
+    grid-template-columns: 18px minmax(0, 1fr) 84px 84px;
+    gap: 6px;
     padding: 10px;
   }
   .inboxTitle {
-    grid-column: 2;
+    grid-column: 2/-1;
+    padding-right: 36px;
     grid-row: 1;
   }
   .inboxStatus {
     grid-column: 3;
-    grid-row: 1;
+    grid-row: 2;
   }
   .taskTags {
-    grid-column: 2;
+    grid-column: 1/3;
     grid-row: 2;
+    padding-left: 24px;
   }
   .inboxDate {
-    grid-column: 3;
+    grid-column: 4;
     grid-row: 2;
+  }
+  .inboxRow .deleteTask {
+    grid-column: 4;
+    grid-row: 1;
+    justify-self: end;
+    width: 36px;
+    height: 44px;
+  }
+  .inboxStatus select {
+    min-height: 34px;
+  }
+  .dialogHead .deleteTask {
+    min-height: 36px;
+  }
+}
+@media (max-width: 380px) {
+  .taskTags {
+    padding-left: 0;
+    gap: 3px;
+  }
+  .inboxRow {
+    grid-template-columns: 18px minmax(0, 1fr) 82px 78px;
+  }
+  .taskToolbar .aiComplete {
+    font-size: 12px;
+    padding: 7px;
+  }
+  .inboxDate {
+    font-size: 11px;
   }
 }

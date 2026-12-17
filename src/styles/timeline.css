@@ -1,0 +1,618 @@
+.demoBar,
+.timelineTools,
+.rangeCaption,
+.timelineLegend,
+.chartSummary,
+.chartSummary > div,
+.chartStats,
+.chartRisk,
+.phaseTasks header,
+.chartGates header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.demoBar {
+  border-radius: 8px;
+  color: var(--blue);
+  background: var(--pick);
+  font-size: 12px;
+  padding: 3px 4px 3px 12px;
+}
+.demoBar span {
+  color: var(--sub);
+}
+.demoBar button {
+  color: var(--blue);
+  font-size: 12px;
+  padding: 4px 9px;
+  font-weight: 600;
+}
+.portfolioActions {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.portfolioActions .exampleEntry {
+  color: var(--blue);
+  border-color: color-mix(in srgb, var(--blue) 24%, var(--line));
+}
+.portfolioRow .stageTimeline {
+  font-size: 13px;
+  font-weight: 650;
+  text-align: left;
+}
+.stageTimeline .ic {
+  color: var(--blue);
+}
+.timeline .portfolioActions select {
+  max-width: min(240px, 100%);
+  min-width: 0;
+}
+.timeline .heading {
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.timelineTools {
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+}
+.timelineTools .seg {
+  background: var(--line);
+  padding: 3px;
+  border-radius: 8px;
+}
+.timelineTools .seg button {
+  padding: 6px 14px;
+}
+.timelineTools .seg .on {
+  color: var(--blue);
+}
+.rangeCaption {
+  font-size: 12px;
+  color: var(--sub);
+  gap: 7px;
+}
+.rangeCaption button {
+  padding: 2px 9px;
+  height: 28px;
+}
+.timelineLegend {
+  margin-left: auto;
+  gap: 14px;
+  color: var(--sub);
+  font-size: 12px;
+}
+.timelineLegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.timelineLegend span:before {
+  content: '';
+  width: 12px;
+  height: 7px;
+  background: var(--bar);
+  border-radius: 3px;
+}
+.timelineLegend .gate:before {
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  background: var(--amber);
+  border-radius: 1px;
+}
+.timeline .previous {
+  --bar: #3fa58b;
+}
+.timeline .current {
+  --bar: var(--blue);
+}
+.timeline .upcoming {
+  --bar: color-mix(in srgb, var(--blue) 22%, var(--line));
+}
+.projectChart {
+  overflow: hidden;
+}
+.chartSummary {
+  padding: 15px 18px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.chartSummary > div {
+  flex-wrap: wrap;
+}
+.chartSummary .portfolioName {
+  font-size: 16px;
+  gap: 8px;
+}
+.chartPhase {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--pick);
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 600;
+}
+.chartStats {
+  color: var(--mut);
+  font-size: 12px;
+}
+.chartStats b {
+  color: var(--ink);
+  font: 600 13px var(--mono);
+  margin-left: 3px;
+}
+.chartStats span + span {
+  border-left: 1px solid var(--line);
+  padding-left: 12px;
+}
+.chartStats button {
+  margin-left: 10px;
+  color: var(--blue);
+}
+.chartRisk {
+  padding: 8px 18px;
+  background: color-mix(in srgb, var(--redBg) 62%, var(--panel));
+  color: var(--red);
+  font-size: 12px;
+  gap: 7px;
+}
+.chartRisk b {
+  flex: none;
+}
+.chartRisk span {
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.chartGrid {
+  --left: 369px;
+  --date: 115px;
+  --count: 64px;
+}
+.chartLine {
+  display: grid;
+  grid-template-columns: var(--left) minmax(0, 1fr);
+  padding-right: 24px;
+  position: relative;
+  align-items: stretch;
+}
+.phaseMeta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--date) var(--count);
+  align-items: center;
+  border-right: 1px solid var(--line);
+  padding: 0 8px 0 18px;
+}
+.axisLine {
+  color: var(--sub);
+  font-size: 12px;
+  height: 47px;
+  background: var(--rail);
+  border-block: 1px solid var(--line);
+}
+.axisLine .phaseMeta > *:last-child {
+  text-align: center;
+}
+.scaleLine {
+  display: flex;
+  position: relative;
+  justify-content: space-between;
+  align-items: end;
+  padding-bottom: 5px;
+  font-size: 11px;
+}
+.scaleLine time {
+  position: absolute;
+  bottom: 4px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.scaleLine time:first-child {
+  transform: none;
+  margin-left: 4px;
+  left: 0 !important;
+}
+.scaleLine time:last-of-type {
+  right: 0;
+  left: auto !important;
+  transform: none;
+}
+.scaleLine em {
+  position: absolute;
+  top: 2px;
+  color: var(--red);
+  transform: translateX(-50%);
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+  font-style: normal;
+}
+.phaseGroup .chartLine {
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  min-height: 34px;
+}
+.phaseGroup .chartLine:hover {
+  background: var(--rail);
+}
+.phaseGroup.current .chartLine {
+  background: color-mix(in srgb, var(--pick) 70%, var(--panel));
+  box-shadow: inset 3px 0 var(--blue);
+}
+.phaseName,
+.phaseCount {
+  background: transparent;
+  border: 0;
+  min-width: 0;
+  padding: 0;
+  gap: 6px;
+  font-size: 13px;
+}
+.phaseName {
+  display: grid;
+  grid-column: 1/3;
+  grid-template-columns: auto minmax(0, 1fr) var(--date);
+  text-align: left;
+  align-self: stretch;
+}
+.phaseName span {
+  overflow-wrap: anywhere;
+}
+.phaseName i {
+  font: 11px var(--mono);
+  color: var(--mut);
+}
+.phaseName time,
+.phaseCount {
+  font: 11px var(--mono);
+  color: var(--sub);
+}
+.phaseName:hover,
+.phaseCount:hover,
+.phaseCount[aria-expanded='true'] {
+  color: var(--blue);
+  background: transparent;
+}
+.phaseName:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.phaseGroup.current .phaseName,
+.phaseGroup.current .phaseName i,
+.phaseGroup.current .phaseName time {
+  color: var(--blue);
+  font-weight: 650;
+}
+.phaseCount {
+  min-height: 30px;
+  gap: 4px;
+}
+.phaseCount .ic {
+  width: 12px;
+  height: 12px;
+}
+.phaseCount[aria-expanded='true'] .ic {
+  transform: rotate(90deg);
+}
+.phaseLane {
+  position: relative;
+  background: linear-gradient(to left, var(--line) 1px, transparent 1px);
+  background-size: var(--grid-step) 100%;
+}
+.todayLine {
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  background: var(--red);
+  opacity: 0.7;
+  pointer-events: none;
+}
+.phaseBar,
+.gateMark {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.phaseBar {
+  min-width: 2px;
+  display: flex;
+  align-items: center;
+}
+.phaseBar:before {
+  content: '';
+  height: 12px;
+  width: 100%;
+  background: var(--bar);
+  border-radius: 4px;
+}
+.current .phaseBar:before {
+  height: 15px;
+  box-shadow: 0 2px 4px #345ee030;
+}
+.phaseBar.estimated:before {
+  border: 1px dashed var(--sub);
+  background: color-mix(in srgb, var(--bar) 24%, transparent);
+}
+.phaseBar:hover,
+.gateMark:hover {
+  background: none;
+}
+.phaseBar:hover:before {
+  outline: 2px solid color-mix(in srgb, var(--blue) 25%, transparent);
+  outline-offset: 1px;
+}
+.projectChart .accepted {
+  --marker: var(--green);
+}
+.projectChart .pending {
+  --marker: var(--amber);
+}
+.projectChart .revision {
+  --marker: var(--red);
+}
+.projectChart .delivery {
+  --marker: var(--blue);
+}
+.gateMark {
+  width: 20px;
+  transform: translateX(-50%);
+  z-index: 1;
+}
+.gateMark:before,
+.gateCard:before {
+  content: '';
+  display: block;
+  transform: rotate(45deg);
+  width: 10px;
+  height: 10px;
+  background: var(--marker);
+  border-radius: 2px;
+  box-shadow: 0 0 0 2px var(--panel);
+}
+.gateMark:hover:before {
+  transform: rotate(45deg) scale(1.24);
+}
+.projectDeadline {
+  background: var(--rail);
+  font-size: 12px;
+  color: var(--sub);
+  border-bottom: 1px solid var(--line);
+}
+.projectDeadline .phaseMeta {
+  display: flex;
+  min-height: 32px;
+  gap: 10px;
+}
+.projectDeadline small {
+  font-size: 11px;
+}
+.phaseTasks {
+  padding: 11px 18px 12px 36px;
+  border-bottom: 1px solid var(--line);
+  background: var(--rail);
+  font-size: 13px;
+}
+.phaseTasks header,
+.chartGates header {
+  flex-wrap: wrap;
+}
+.phaseTasks header button,
+.chartGates header button {
+  margin-left: auto;
+}
+.phaseTasks .taskLine:last-child {
+  border-bottom: none;
+}
+.phaseTasks .taskLine button {
+  overflow-wrap: anywhere;
+}
+.chartGates {
+  padding: 14px 18px 16px;
+}
+.chartGates header {
+  margin-bottom: 10px;
+}
+.chartGates > div {
+  display: grid;
+  gap: 6px 18px;
+  grid-template-columns: repeat(auto-fit, minmax(min(262px, 100%), 1fr));
+}
+.gateCard {
+  display: grid;
+  grid-template-columns: 10px auto minmax(0, 1fr) auto;
+  padding: 6px 8px;
+  gap: 9px;
+  text-align: left;
+  font-size: 12px;
+  background: var(--rail);
+  border: 1px solid transparent;
+}
+.gateCard:hover {
+  border-color: var(--line);
+}
+.gateCard:before {
+  width: 7px;
+  height: 7px;
+  margin-inline: 1px;
+  box-shadow: none;
+}
+.gateCard b {
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.gateCard time {
+  color: var(--sub);
+  font-size: 11px;
+}
+.gateCard time.red {
+  color: var(--red);
+}
+.gateCard small {
+  color: var(--marker);
+  font-size: 11px;
+}
+.chartHelp {
+  padding: 6px 0;
+}
+@media (max-width: 1130px) {
+  .chartGrid {
+    --left: 332px;
+    --date: 101px;
+    --count: 55px;
+  }
+  .phaseMeta {
+    padding-left: 12px;
+  }
+  .phaseName {
+    font-size: 12px;
+  }
+  .timelineLegend {
+    margin-left: 0;
+  }
+  .rangeCaption {
+    flex-wrap: wrap;
+  }
+  .demoBar span {
+    display: none;
+  }
+}
+@media (max-width: 920px) {
+  .chartGrid {
+    --left: 216px;
+    --count: 55px;
+    --date: 0px;
+  }
+  .phaseName {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 6px;
+    align-content: center;
+    padding-block: 4px;
+  }
+  .phaseName time {
+    grid-column: 2;
+    display: block;
+    font-size: 10px;
+  }
+  .phaseName i {
+    grid-row: 1/3;
+  }
+  .axisLine .phaseMeta span:nth-child(2) {
+    display: none;
+  }
+  .axisLine .phaseMeta span:last-child {
+    grid-column: 3;
+  }
+  .chartStats button {
+    margin-left: 0;
+  }
+}
+@media (max-width: 760px) {
+  .timelineTools {
+    gap: 9px;
+  }
+  .timelineTools .seg button {
+    padding: 7px 10px;
+  }
+  .timelineLegend {
+    font-size: 11px;
+    gap: 12px;
+  }
+  .timeline .portfolioActions {
+    width: 100%;
+  }
+  .timeline .portfolioActions select {
+    flex: 1;
+    width: 0;
+    max-width: 100%;
+  }
+  .chartGrid {
+    --left: 167px;
+    --count: 49px;
+  }
+  .chartLine {
+    padding-right: 12px;
+  }
+  .phaseMeta {
+    padding: 0 3px 0 9px;
+  }
+  .phaseName i {
+    display: none;
+  }
+  .projectDeadline .phaseMeta {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .projectDeadline small {
+    font-size: 10px;
+  }
+  .phaseName {
+    grid-template-columns: 1fr;
+  }
+  .phaseName time {
+    grid-column: 1;
+  }
+  .phaseCount {
+    min-height: 40px;
+  }
+  .phaseTasks,
+  .chartGates,
+  .chartSummary,
+  .chartRisk {
+    padding: 10px;
+  }
+  .chartSummary .portfolioName {
+    font-size: 14px;
+  }
+  .chartSummary > div {
+    gap: 7px;
+  }
+  .chartStats {
+    font-size: 11px;
+  }
+  .chartStats b {
+    font-size: 11px;
+    margin-left: 0;
+  }
+  .chartStats span + span {
+    padding-left: 7px;
+  }
+  .demoBar {
+    gap: 6px;
+    padding: 0 0 0 6px;
+  }
+  .demoBar button {
+    padding: 4px 6px;
+  }
+  .scaleLine time:not(:first-child):not(:last-of-type) {
+    visibility: hidden;
+  }
+  .scaleLine {
+    font-size: 10px;
+  }
+  .phaseBar:before {
+    height: 9px;
+  }
+  .current .phaseBar:before {
+    height: 12px;
+  }
+  .gateMark:before {
+    width: 8px;
+    height: 8px;
+  }
+  .gateCard {
+    min-height: 38px;
+  }
+  .portfolioActions button {
+    white-space: nowrap;
+  }
+  .chartRisk {
+    align-items: flex-start;
+  }
+  .chartSummary {
+    gap: 8px;
+  }
+}

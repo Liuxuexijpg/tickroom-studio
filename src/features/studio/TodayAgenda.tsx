@@ -1,3 +1,4 @@
+import { openRow } from '../../components/TaskActions'
 import { TaskFocus } from '../../components/TaskFocus'
 import { useState, memo } from 'react'
 import { Action } from '../../components/Common'
@@ -59,7 +60,13 @@ export const TodayAgenda = memo(function TodayAgenda({ day }: { day: string }) {
         const gap = dayGap(t.due)
         const current = busy && t.id === w.timer.taskId
         return (
-          <div className={'homeTask' + (current ? ' current' : '')} key={t.id}>
+          <div
+            className={'homeTask' + (current ? ' current' : '')}
+            key={t.id}
+            onClick={(e) =>
+              openRow(e, () => ui({ dialog: { kind: 'task', id: t.id } }))
+            }
+          >
             <input
               type="checkbox"
               checked={false}

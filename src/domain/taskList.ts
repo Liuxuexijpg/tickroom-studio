@@ -123,3 +123,47 @@ export function replaceTask(w: Workspace, task: Task, now: number) {
     tasks,
   }
 }
+
+// Delete only the task. Preserve project evidence and time already spent, including
+// an unfinished focus segment. Undo restores the links, never a running clock.
+export function removeTask(w: Workspace, id: string, now: number) {
+  const task = w.tasks.find((t) => t.id === id)
+  if (!task || w.projects.some((p) => p.id === task.source && p.archived))
+    return
+  const focused = w.timer.taskId === id
+  const settled = focused ? finishSegment(w, now, true) : w
+  const data: Workspace = {
+    ...settled,
+    tasks: w.tasks.filter((t) => t.id !== id),
+    timer: focused ? { ...settled.timer, taskId: undefined } : w.timer,
+    noteLinks:
+      w.noteLinks &&
+      Object.fromEntries(
+        Object.entries(w.noteLinks).map(([key, link]) => [
+          key,
+          link.taskId === id ? { projectId: link.projectId } : link,
+        ]),
+      ),
+    sessions: settled.sessions.map((s) =>
+      s.taskId === id ? { ...s, taskId: undefined } : s,
+    ),
+  }
+  function undo(current: Workspace): Workspace {
+    // A cloud refresh, import or related edit invalidates this short-lived action.
+    if (
+      current.tasks !== data.tasks ||
+      current.projects !== data.projects ||
+      current.topics !== data.topics ||
+      current.noteLinks !== data.noteLinks ||
+      current.sessions !== data.sessions
+    )
+      return current
+    return {
+      ...current,
+      tasks: w.tasks,
+      noteLinks: w.noteLinks,
+      sessions: settled.sessions,
+    }
+  }
+  return { data, undo }
+}

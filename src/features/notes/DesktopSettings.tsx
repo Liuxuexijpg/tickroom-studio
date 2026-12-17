@@ -24,6 +24,7 @@ const useRuntime = create<{ state?: RuntimeState; error?: string }>(() => ({}))
 
 function showIntent(intent: RuntimeIntent) {
   const current = useUI.getState()
+  if (useWorkspace.getState().preview) return notify('退出示例后查看个人提醒')
   if (current.dialog || document.querySelector('dialog[open]')) return
   if (intent.kind === 'task') {
     const w = useWorkspace.getState().data

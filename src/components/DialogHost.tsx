@@ -18,6 +18,7 @@ import {
   MilestoneEditor,
 } from '../features/work/ProjectActions'
 import { TaskEditor, NoteEditor } from './Editors'
+import { DeleteTaskButton } from './TaskActions'
 import { FocusControls } from '../features/studio/FloorPlan'
 import { reportText } from '../features/reports/reports'
 import type { Dialog } from '../domain/model'
@@ -153,6 +154,9 @@ export function DialogHost() {
     >
       <div className="dialogHead">
         <h2 id="dialogTitle">{title}</h2>
+        {modal.kind === 'task' && modal.id && (
+          <DeleteTaskButton id={modal.id} />
+        )}
         <button aria-label="关闭弹窗" onClick={() => ui({ dialog: null })}>
           <Icon name="close" />
         </button>
@@ -181,7 +185,7 @@ export function DialogHost() {
         ) : modal.kind === 'deleteProject' ? (
           <DeleteProjectDialog id={modal.id} />
         ) : modal.kind === 'task' ? (
-          <TaskEditor {...modal} />
+          <TaskEditor key={modal.id || 'create'} {...modal} />
         ) : modal.kind === 'project' ? (
           <ProjectEditor {...modal} />
         ) : modal.kind === 'note' ? (

@@ -1,4 +1,11 @@
-import { cloud, connectCloud, queueCloud, restoreCloud } from './cloud'
+import {
+  cloud,
+  connectCloud,
+  queueCloud,
+  restoreCloud,
+  useCloud,
+} from './cloud'
+import { deliveryExample } from '../domain/deliveryExample'
 import { withProgress } from '../domain/planner'
 import { create } from 'zustand'
 import { unwrap, type StorageInfo } from '../domain/desktop'
@@ -17,6 +24,14 @@ import type {
 } from '../domain/model'
 interface Store {
   data: Workspace
+  // Only the personal workspace participates in persistence and network I/O.
+  preview?: {
+    personal: Workspace
+    returnTo: Page
+    note: string
+    library: UI['library']
+    mode: Mode
+  }
   update: (change: (data: Workspace) => Workspace) => void
 }
 export const storageKey = 'tickroom.workspace.v1'
@@ -100,14 +115,23 @@ export const useWorkspace = create<Store>()((set, get) => ({
       next.tasks !== current.tasks || next.goals !== current.goals
         ? withProgress(next)
         : next
-    trySave(data)
+    if (!get().preview) trySave(data)
     set({ data })
   },
 }))
+export function personalWorkspace() {
+  const current = useWorkspace.getState()
+  return current.preview?.personal ?? current.data
+}
+function receivePersonal(data: Workspace) {
+  useWorkspace.setState((s) =>
+    s.preview ? { preview: { ...s.preview, personal: data } } : { data },
+  )
+}
 export function reloadBrowserWorkspace() {
   if (desktop || cloud || useStorage.getState().unsaved) return
   try {
-    useWorkspace.setState({ data: browserData() })
+    receivePersonal(browserData())
   } catch {
     useStorage.setState({
       fatal: '另一个窗口的工作区格式无法识别，请重新打开。',
@@ -115,12 +139,13 @@ export function reloadBrowserWorkspace() {
   }
 }
 export function retrySave() {
-  trySave(useWorkspace.getState().data)
+  trySave(personalWorkspace())
 }
 export function update(change: (w: Workspace) => Workspace) {
   useWorkspace.getState().update(change)
 }
 export async function restoreWorkspace(data: Workspace, expected = -1) {
+  if (useWorkspace.getState().preview) throw Error('请先退出示例再恢复备份。')
   if (cloud) await restoreCloud(data, expected)
   else {
     persist(data, true)
@@ -137,6 +162,7 @@ export async function restoreWorkspace(data: Workspace, expected = -1) {
   })
 }
 interface UI {
+  timelineProject?: string
   library: 'internal' | 'obsidian'
   page: Page
   mode: Mode
@@ -164,7 +190,59 @@ export const useUI = create<UI>((set) => ({
 }))
 export const ui = (p: Partial<Omit<UI, 'set'>>) => useUI.getState().set(p)
 export const navigate = (page: Page) =>
-  ui({ page, drawer: null, dialog: null, large: false })
+  ui({
+    page,
+    drawer: null,
+    dialog: null,
+    large: false,
+    timelineProject: undefined,
+  })
+export function openTimeline(id?: string) {
+  ui({
+    page: 'timeline',
+    timelineProject: id,
+    drawer: null,
+    dialog: null,
+    large: false,
+  })
+}
+export function enterExample() {
+  const { data, preview } = useWorkspace.getState()
+  if (preview) return
+  if (
+    useStorage.getState().unsaved ||
+    (cloud && useCloud.getState().phase !== 'ready')
+  )
+    return notify('请先保存或同步工作区，再查看示例。')
+  const { page, note, library, mode } = useUI.getState()
+  const sample = deliveryExample()
+  useWorkspace.setState({
+    data: { ...sample, dark: data.dark },
+    preview: { personal: data, returnTo: page, note, library, mode },
+  })
+  ui({
+    note: Object.keys(sample.notes)[0],
+    library: 'internal',
+    mode: 'today',
+    undo: null,
+    toast: '',
+  })
+  openTimeline(sample.projects[0].id)
+}
+export function exitExample() {
+  const { preview } = useWorkspace.getState()
+  if (!preview) return
+  useWorkspace.setState({ data: preview.personal, preview: undefined })
+  ui({
+    note: preview.note,
+    library: preview.library,
+    mode: preview.mode,
+    undo: null,
+    toast: '',
+  })
+  navigate(preview.returnTo)
+  settleFocus(Date.now())
+}
 export function openDelivery({
   id,
   milestoneId,
@@ -299,8 +377,8 @@ export function settleFocus(now: number) {
 }
 if (cloud)
   connectCloud({
-    read: () => useWorkspace.getState().data,
-    write: (data) => useWorkspace.setState({ data }),
+    read: personalWorkspace,
+    write: receivePersonal,
     editing: () =>
       !!useUI.getState().dialog ||
       !!document.querySelector(

@@ -1,3 +1,4 @@
+import { cloud } from '../../store/cloud'
 import { useState } from 'react'
 import {
   navigate,
@@ -7,6 +8,7 @@ import {
   update,
   desktop,
   useStorage,
+  useWorkspace,
 } from '../../store/workspace'
 import { unwrap } from '../../domain/desktop'
 import { useConnection } from './connection'
@@ -26,7 +28,8 @@ export function downloadReport(title: string, text: string) {
 export function ReportDraft({ title, body }: { title: string; body: string }) {
   const [draft, setDraft] = useState<string | null>(null)
   const [copyError, setCopyError] = useState('')
-  const storage = useStorage((s) => s.info)
+  const preview = useWorkspace((s) => !!s.preview)
+  const storage = useStorage((s) => (preview ? undefined : s.info))
   const [saving, setSaving] = useState(false)
   const text = draft ?? body
   const connection = useConnection()
@@ -135,7 +138,14 @@ export function ReportDraft({ title, body }: { title: string; body: string }) {
       <p className="help">
         草稿关闭后不保留。存入档案后可在「复盘与档案 →
         报告档案」查看，数据保存在
-        {desktop ? '本机 SQLite 数据库' : '当前浏览器'}。
+        {preview
+          ? '临时示例，退出后丢弃'
+          : cloud
+            ? '个人云工作区'
+            : desktop
+              ? '本机 SQLite 数据库'
+              : '当前浏览器'}
+        。
         {storage?.autoArchive && (
           <span className="archiveTarget">
             同时另存到 {storage.vaultRoot} / {storage.reportFolder}

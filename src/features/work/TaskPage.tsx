@@ -1,5 +1,6 @@
 import { repeats } from '../../domain/model'
 import { TaskFocus } from '../../components/TaskFocus'
+import { DeleteTaskButton, openRow } from '../../components/TaskActions'
 import { useState } from 'react'
 import { Heading } from '../../components/Common'
 import { Icon } from '../../components/Icon'
@@ -164,6 +165,11 @@ export function TaskPage() {
                   <li
                     key={task.id}
                     className={'inboxRow' + (task.done ? ' finished' : '')}
+                    onClick={(e) =>
+                      openRow(e, () =>
+                        ui({ dialog: { kind: 'task', id: task.id } }),
+                      )
+                    }
                   >
                     <input
                       type="checkbox"
@@ -245,6 +251,7 @@ export function TaskPage() {
                         </small>
                       )}
                     </div>
+                    <DeleteTaskButton id={task.id} title={task.title} />
                   </li>
                 )
               })}

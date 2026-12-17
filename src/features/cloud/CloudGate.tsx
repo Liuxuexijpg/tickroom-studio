@@ -10,7 +10,7 @@ import {
   openCloud,
   useCloud,
 } from '../../store/cloud'
-import { useWorkspace, navigate } from '../../store/workspace'
+import { personalWorkspace, navigate } from '../../store/workspace'
 import { exportBackup } from '../../domain/backup'
 
 let invitation = ''
@@ -185,7 +185,7 @@ export function CloudGate({ children }: { children: ReactNode }) {
           {pending && (
             <button
               onClick={() => {
-                const backup = exportBackup(useWorkspace.getState().data)
+                const backup = exportBackup(personalWorkspace())
                 const u = URL.createObjectURL(
                   new Blob([JSON.stringify(backup)], {
                     type: 'application/json',

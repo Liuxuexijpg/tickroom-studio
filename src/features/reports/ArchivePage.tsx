@@ -1,3 +1,4 @@
+import { cloud } from '../../store/cloud'
 import { vaultName, noteUrl } from '../../domain/obsidian'
 import { downloadReport } from '../ai/ReportDraft'
 import { Capture } from '../agenda/Capture'
@@ -13,7 +14,8 @@ import { unwrap } from '../../domain/desktop'
 import { Heading, Panel, Empty } from '../../components/Common'
 export function ArchivePage() {
   const w = useWorkspace((s) => s.data)
-  const storage = useStorage((s) => s.info)
+  const preview = useWorkspace((s) => !!s.preview)
+  const storage = useStorage((s) => (preview ? undefined : s.info))
   async function copy(name: string, open = false) {
     if (!desktop) return
     try {
@@ -89,8 +91,13 @@ export function ArchivePage() {
         }
       >
         <p className="pad help">
-          {desktop ? '保存在本机 SQLite 数据库。' : '保存在当前浏览器。'}
-          工作区备份包含已归档报告。
+          {preview
+            ? '示例报告仅在本次体验有效。'
+            : (cloud
+                ? '保存在个人云工作区。'
+                : desktop
+                  ? '保存在本机 SQLite 数据库。'
+                  : '保存在当前浏览器。') + '工作区备份包含已归档报告。'}
           {storage && (
             <span className="archiveTarget">
               {storage.vaultRoot

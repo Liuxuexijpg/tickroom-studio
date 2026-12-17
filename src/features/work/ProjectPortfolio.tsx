@@ -1,4 +1,5 @@
 import { TaskFocus } from '../../components/TaskFocus'
+import { ExampleEntry } from './ExampleEntry'
 import { useState } from 'react'
 import { Heading, Status } from '../../components/Common'
 import { Icon } from '../../components/Icon'
@@ -21,7 +22,13 @@ import {
   stageName,
   projectStages,
 } from '../../domain/workflow'
-import { navigate, openDelivery, ui, useWorkspace } from '../../store/workspace'
+import {
+  navigate,
+  openTimeline,
+  openDelivery,
+  ui,
+  useWorkspace,
+} from '../../store/workspace'
 
 import { ProjectCheckpoint } from './ProjectActions'
 
@@ -130,6 +137,7 @@ export function ProjectPortfolio() {
         title="项目管理"
         action={
           <div className="portfolioActions">
+            <ExampleEntry />
             <button
               onClick={() => ui({ dialog: { kind: 'project', ai: true } })}
             >
@@ -207,7 +215,18 @@ export function ProjectPortfolio() {
               </div>
               <div>
                 <span className="mobileField">当前阶段</span>
-                <b>{p.stages[p.stage]}</b>
+                {p.archived ? (
+                  <b>{p.stages[p.stage]}</b>
+                ) : (
+                  <button
+                    className="link stageTimeline"
+                    aria-label={p.name + ' 时间轴'}
+                    onClick={() => openTimeline(p.id)}
+                  >
+                    {p.stages[p.stage]}
+                    <Icon name="gantt" />
+                  </button>
+                )}
                 <small>
                   第 {p.stage + 1} / {p.stages.length} 阶段
                 </small>

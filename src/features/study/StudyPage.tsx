@@ -1,3 +1,4 @@
+import { openRow } from '../../components/TaskActions'
 import { useState } from 'react'
 import { Heading, Panel } from '../../components/Common'
 import { Icon } from '../../components/Icon'
@@ -201,6 +202,9 @@ function TopicDetails({ topic }: { topic: Topic }) {
             return (
               <div
                 className={'studyTask' + (t.done ? ' finished' : '')}
+                onClick={(e) =>
+                  openRow(e, () => ui({ dialog: { kind: 'task', id: t.id } }))
+                }
                 key={t.id}
               >
                 <input

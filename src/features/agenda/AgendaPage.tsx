@@ -1,3 +1,4 @@
+import { openRow } from '../../components/TaskActions'
 import {
   fromMinutes,
   scheduleConflicts,
@@ -121,7 +122,10 @@ export function AgendaRow({ row, today }: { row: Entry; today: string }) {
     goal && goal.name,
   ].filter(Boolean)
   return (
-    <li className={'agendaRow a-' + area}>
+    <li
+      className={'agendaRow a-' + area}
+      onClick={(e) => openRow(e, () => open(row))}
+    >
       {task && !row.projected ? (
         <input
           type="checkbox"

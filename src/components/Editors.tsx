@@ -72,6 +72,8 @@ export function TaskEditor({
   )
   const project = w.projects.find((p) => p.id === selectedSource)
   const stages = project ? projectStages(project) : []
+  if (id && !t) return <p>这项任务已被删除，请关闭窗口后刷新列表。</p>
+  if (archived) return <p>项目已归档，请先在项目管理中恢复项目再修改任务。</p>
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = new FormData(e.currentTarget),
