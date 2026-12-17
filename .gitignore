@@ -30,3 +30,9 @@ server/*.tgz
 *.tsbuildinfo.local
 *.secrets
 *.dump
+*.env
+feedback.json
+feedback.json.*
+*.pgdump
+*.sql.gz
+*.backup

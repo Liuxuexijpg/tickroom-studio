@@ -1,0 +1,45 @@
+services:
+  db:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      TICKROOM_DB_PASSWORD: ${TICKROOM_DB_PASSWORD:?Set TICKROOM_DB_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: tickroom
+    volumes:
+      - tickroom-data:/var/lib/postgresql/data
+      - ./server/compose-init.sql:/docker-entrypoint-initdb.d/10-tickroom.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U tickroom -d tickroom"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    networks: [private]
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${TICKROOM_PORT:-17840}:17840"
+    environment:
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN to your HTTPS origin}
+      ACTIVATION_HASH: ${ACTIVATION_HASH:-}
+      ACTIVATION_UNTIL: ${ACTIVATION_UNTIL:-0}
+      TICKROOM_TIME_ZONE: ${TICKROOM_TIME_ZONE:-Asia/Shanghai}
+      PGHOST: db
+      PGDATABASE: tickroom
+      PGUSER: tickroom
+      PGPASSWORD: ${TICKROOM_DB_PASSWORD:?Set TICKROOM_DB_PASSWORD}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [private, frontend]
+volumes:
+  tickroom-data:
+networks:
+  private:
+    internal: true
+  frontend:
