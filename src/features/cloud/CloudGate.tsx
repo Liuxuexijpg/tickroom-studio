@@ -238,7 +238,7 @@ export function CloudGate({ children }: { children: ReactNode }) {
 }
 export function CloudBadge() {
   const { phase } = useCloud()
-  if (!cloud) return null
+  if (!cloud) return <button className="localBadge" onClick={()=>navigate('settings')} title="查看数据位置">{window.tickroom?'本机 SQLite':'本地浏览器'}</button>
   return (
     <button
       type="button"
@@ -247,6 +247,7 @@ export function CloudBadge() {
       aria-label="云端工作区设置"
     >
       <i />
+      <span className="cloudWhere">个人云 · </span>
       {phase === 'ready' ? '已同步' : phase === 'saving' ? '同步中' : '待同步'}
     </button>
   )
@@ -285,7 +286,7 @@ export function CloudSettings() {
         </h3>
         <p>{location.origin}</p>
         <p>
-          项目、任务、内置笔记、归档报告和已绑定的笔记相对路径保存在这台服务器。模型密钥、本机目录授权和外部笔记正文不会随工作区同步。
+          本工作区保存在当前服务器。项目、个人复盘、任务、随手记、内置笔记、归档报告和笔记相对路径随账号同步。反馈单独保存。模型密钥、本机目录授权和外部笔记正文不会随工作区同步。
         </p>
         <p>
           手机安装可用 Safari 的「分享 → 添加到主屏幕」，或 Chrome

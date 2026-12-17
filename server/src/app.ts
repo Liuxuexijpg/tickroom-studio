@@ -14,6 +14,7 @@ import {
   matches,
   random,
 } from './auth.ts'
+import { feedbackApi } from './feedback.ts'
 import { commitSchema } from '../../src/domain/cloud.ts'
 
 interface Options {
@@ -77,6 +78,7 @@ export async function createApp({
   app.setNotFoundHandler((_req, res) =>
     res.code(404).send({ error: 'not_found' }),
   )
+  feedbackApi(app, db, (req) => data.session(sessionId(req)))
   app.get('/api/session', async (req) => {
     const current = req.cookies[cookieName]
       ? await data.session(sessionId(req))

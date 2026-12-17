@@ -108,7 +108,42 @@ test('云端首次设置、认证、跨端保存、恢复、注销和并发保�
   const two = String(
     (await request('login', 'POST', '', account)).headers['set-cookie'],
   ).split(';')[0]
+  assert.equal((await request('feedback', 'GET')).statusCode, 401)
+  const issue = {
+    kind: 'create',
+    revision: 0,
+    area: '任务',
+    priority: 'high',
+    type: 'problem',
+    title: '跟进测试',
+    description: '仅反馈',
+  }
+  assert.equal(
+    (await request('feedback', 'PATCH', one, issue, 'https://no.invalid'))
+      .statusCode,
+    403,
+  )
+  assert.equal(
+    (await request('feedback', 'PATCH', one, { ...issue, notes: {} }))
+      .statusCode,
+    422,
+  )
+  const submissions = await Promise.all([
+    request('feedback', 'PATCH', one, issue),
+    request('feedback', 'PATCH', two, issue),
+  ])
+  assert.deepEqual(submissions.map((r) => r.statusCode).sort(), [200, 409])
+  const reply = await request('feedback', 'PATCH', two, {
+    kind: 'comment',
+    number: 1,
+    revision: 1,
+    status: 'verify',
+    text: '请复核',
+  })
+  assert.equal(reply.json().items[0].history.length, 2)
   const start = (await request('workspace', 'GET', two)).json()
+  assert.equal(start.revision, 0)
+  assert.ok(!JSON.stringify(start).includes('仅反馈'))
   assert.deepEqual(start.data.tasks, [])
   assert.equal((await request('workspace?after=0', 'GET', one)).statusCode, 204)
   const update = {
@@ -178,6 +213,10 @@ test('云端首次设置、认证、跨端保存、恢复、注销和并发保�
   assert.equal(
     (await request('workspace', 'GET', one)).json().data.tasks.length,
     initialWorkspace().tasks.length,
+  )
+  assert.equal(
+    (await request('feedback', 'GET', one)).json().items[0].history.length,
+    2,
   )
   assert.equal(
     (await request('logout-others', 'POST', one, {})).statusCode,

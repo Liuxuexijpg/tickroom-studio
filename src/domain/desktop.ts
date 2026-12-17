@@ -1,3 +1,4 @@
+import type { FeedbackChange, IssueBook } from './feedback.ts'
 import type { VaultIndex } from './obsidian.ts'
 import type { NativeBridge } from './runtime.ts'
 import type { Connection } from '../features/ai/client.ts'
@@ -35,6 +36,7 @@ export interface Desktop extends NativeBridge {
     input: string,
   ) => Promise<Result<string>>
   cancelChat: (id: string) => Promise<Result<boolean>>
+  feedback: (change?: FeedbackChange) => Promise<Result<IssueBook>>
   load: () => Result<DatabaseState>
   save: (revision: number, next: Workspace, restore: boolean) => Result<number>
   info: () => Promise<Result<StorageInfo>>

@@ -33,14 +33,14 @@ export const useCloud = create<State>(() => ({
 }))
 const set = useCloud.setState
 const get = useCloud.getState
-class HttpError extends Error {
+export class HttpError extends Error {
   status: number
   constructor(status: number) {
     super('HTTP ' + status)
     this.status = status
   }
 }
-async function api<T>(
+export async function api<T>(
   path: string,
   method = 'GET',
   body?: unknown,

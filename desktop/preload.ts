@@ -30,6 +30,7 @@ const bridge: Desktop = {
   chat: (id, config, key, instruction, input) =>
     ipcRenderer.invoke('model:chat', id, config, key, instruction, input),
   cancelChat: (id) => ipcRenderer.invoke('model:cancel', id),
+  feedback: (change) => ipcRenderer.invoke('feedback:book', change),
   load: () => ipcRenderer.sendSync('workspace:load'),
   save: (revision, data, restore) =>
     ipcRenderer.sendSync('workspace:save', revision, data, restore),

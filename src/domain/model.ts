@@ -209,6 +209,7 @@ export interface Workspace {
 export type Dialog =
   | { kind: 'insight'; id?: string; project?: string; review?: boolean }
   | { kind: 'experience'; id: string }
+  | { kind: 'feedback' }
   | { kind: 'waiting'; project?: string }
   | { kind: 'planner'; goalId?: string; prompt?: string }
   | { kind: 'capture' }

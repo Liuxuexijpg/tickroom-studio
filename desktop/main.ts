@@ -1,3 +1,4 @@
+import { localFeedback } from './feedback.ts'
 import { openCloudWindow } from './cloud.ts'
 import { chatRequest, cancelChat, cancelAll } from './chat.ts'
 import {
@@ -227,6 +228,10 @@ function register() {
   handle('model:cancel', cancelChat)
   main.webContents.on('did-start-navigation', () => cancelAll())
   main.webContents.on('destroyed', () => cancelAll())
+  const feedback = localFeedback(profile, app.getVersion())
+  handle('feedback:book', (change: unknown) =>
+    change === undefined ? feedback.read() : feedback.write(change),
+  )
   handle('storage:info', info)
   handle('storage:action', choose)
   handle('storage:archive', (folder: string, auto: boolean) => {

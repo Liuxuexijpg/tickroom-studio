@@ -259,6 +259,11 @@ export function Settings() {
     <>
       <Heading
         title="系统设置"
+        action={
+          <button onClick={() => ui({ dialog: { kind: 'feedback' } })}>
+            反馈与进度
+          </button>
+        }
         sub={cloud ? '个人云工作区与偏好' : '工作室外观与本地工作台'}
       />
       <CloudSettings />

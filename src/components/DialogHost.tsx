@@ -1,3 +1,4 @@
+import { Feedback } from '../features/feedback/Feedback'
 import { InsightEditor } from '../features/notes/Insights'
 import { ExperienceEditor } from '../features/work/Experience'
 import { WaitingList } from '../features/work/Waiting'
@@ -109,6 +110,7 @@ export function DialogHost() {
             capture: 'AI 安排',
             planner: '智能规划',
             waiting: '等待跟进',
+            feedback: '反馈与进度',
             experience: '项目复盘与简历素材',
             insight:
               modal.kind === 'insight' && modal.review
@@ -136,13 +138,15 @@ export function DialogHost() {
       ref={ref}
       className={
         'modal ' +
-        (modal.kind === 'search'
-          ? 'searchModal'
-          : modal.kind === 'planner'
-            ? 'plannerModal'
-            : modal.kind === 'capture'
-              ? 'captureModal'
-              : '')
+        (modal.kind === 'feedback'
+          ? 'feedbackModal'
+          : modal.kind === 'search'
+            ? 'searchModal'
+            : modal.kind === 'planner'
+              ? 'plannerModal'
+              : modal.kind === 'capture'
+                ? 'captureModal'
+                : '')
       }
       aria-labelledby="dialogTitle"
       onCancel={(e) => {
@@ -171,7 +175,9 @@ export function DialogHost() {
         </button>
       </div>
       <div className="dialogBody">
-        {modal.kind === 'insight' ? (
+        {modal.kind === 'feedback' ? (
+          <Feedback />
+        ) : modal.kind === 'insight' ? (
           <InsightEditor key={modal.id || 'create'} {...modal} />
         ) : modal.kind === 'experience' ? (
           <ExperienceEditor id={modal.id} />

@@ -14,6 +14,7 @@ export async function migrate(db: Database) {
   for (const statement of [
     'CREATE TABLE IF NOT EXISTS accounts (id integer PRIMARY KEY, name text UNIQUE NOT NULL, salt text NOT NULL, password_hash text NOT NULL)',
     'CREATE TABLE IF NOT EXISTS logins (digest text PRIMARY KEY, account integer NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, expires timestamptz NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS feedback_books (owner integer PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, revision integer NOT NULL CHECK(revision>0), body jsonb NOT NULL)',
     'CREATE INDEX IF NOT EXISTS expiry ON logins (expires)',
     'CREATE TABLE IF NOT EXISTS workspaces (owner integer PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, revision integer NOT NULL DEFAULT 0, body jsonb NOT NULL, before_restore jsonb, operation uuid, saved_at timestamptz NOT NULL DEFAULT now())',
   ])

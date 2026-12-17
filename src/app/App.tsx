@@ -35,6 +35,7 @@ import { NotesPage, Settings } from '../features/notes/NotesPage'
 import { ArchivePage, AssistantPage } from '../features/reports/ArchivePage'
 const Sidebar = memo(function Sidebar() {
   const connection = useConnection()
+  const sample = useWorkspace((s) => !!s.preview)
   const w = useWorkspace((s) => s.data),
     page = useUI((s) => s.page),
     ps = active(w).sort(projectOrder),
@@ -89,6 +90,15 @@ const Sidebar = memo(function Sidebar() {
           </button>
         ))}
       </section>
+      {!sample && (
+        <button
+          className="nav feedbackNav"
+          onClick={() => ui({ dialog: { kind: 'feedback' } })}
+        >
+          <Icon name="note" />
+          <span>反馈与进度</span>
+        </button>
+      )}
       <div className="local">
         <b>
           <i className={connection.ready ? 'connected' : ''} />

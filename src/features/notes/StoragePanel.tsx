@@ -1,3 +1,4 @@
+import { cloud } from '../../store/cloud'
 import { CloudLauncher } from '../cloud/CloudLauncher'
 import { setVaultIndex } from '../../store/vault'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -131,6 +132,7 @@ export function StoragePanel({ welcome = false }: { welcome?: boolean }) {
       setBusy(false)
     }
   }
+  if (cloud) return null
   if (!desktop)
     return (
       <Panel title="数据位置">

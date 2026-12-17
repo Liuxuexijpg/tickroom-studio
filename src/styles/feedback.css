@@ -1,0 +1,123 @@
+.localBadge{padding:4px 8px;font-size:12px;color:var(--sub);white-space:nowrap;border:0;background:var(--soft)}
+@media(max-width:760px){.cloudWhere,.localBadge{display:none}}
+.modal.feedbackModal {
+  width: min(640px, 96vw);
+}
+.feedbackNav {
+  flex-shrink: 0;
+}
+.issueDesk {
+  overflow-wrap: anywhere;
+}
+.issueDesk .help,
+.issueDesk .ideaFilters,
+.issueDesk h3 {
+  margin: 12px 0;
+}
+.issueTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.issueTop > :first-child {
+  margin-right: auto;
+}
+.issueList {
+  display: grid;
+  margin-bottom: 14px;
+  gap: 6px;
+}
+.issueList > button {
+  display: flex;
+  align-items: flex-start;
+  text-align: left;
+  padding: 14px 12px;
+  gap: 10px;
+  justify-content: flex-start;
+  white-space: normal;
+}
+.issueList > button span:last-child {
+  min-width: 0;
+}
+.issueList strong,
+.issueList small {
+  display: block;
+}
+.issueList small {
+  margin-top: 5px;
+}
+.statePill {
+  color: var(--blue);
+  background: var(--pick);
+  border-radius: 5px;
+  flex: none;
+  padding: 3px 7px;
+  font-size: 12px;
+}
+.statePill.open,
+.statePill.reopened {
+  color: var(--amber);
+  background: color-mix(in srgb, var(--amber) 9%, transparent);
+}
+.statePill.closed {
+  color: var(--mut);
+  background: var(--soft);
+}
+.statePill.verify {
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 9%, transparent);
+}
+.issueBody,
+.issueLog p {
+  white-space: pre-wrap;
+  color: var(--sub);
+  line-height: 1.7;
+  margin-top: 5px;
+}
+.issueBody {
+  padding: 12px;
+  background: var(--rail);
+  border-radius: 8px;
+}
+.issueLog {
+  list-style: none;
+  padding: 0 0 0 16px;
+  border-left: 1px solid var(--line);
+  margin: 10px 0 18px 6px;
+}
+.issueLog li {
+  position: relative;
+  padding: 0 0 12px;
+}
+.issueLog li:before {
+  content: '';
+  position: absolute;
+  left: -21px;
+  top: 6px;
+  width: 9px;
+  height: 9px;
+  background: var(--mut);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--panel);
+}
+.issueLog li:last-child:before {
+  background: var(--blue);
+}
+.issueLog li:last-child {
+  padding: 0;
+}
+.issueLog b {
+  margin-right: 6px;
+}
+@media (max-width: 580px) {
+  .issueDesk .two {
+    flex-wrap: wrap;
+  }
+  .issueDesk .two label {
+    flex: 1 1 110px;
+    min-width: 0;
+  }
+  .issueTop button {
+    font-size: 13px;
+  }
+}
