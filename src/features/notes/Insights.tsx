@@ -1,0 +1,679 @@
+import { useRef, useState, type FormEvent } from 'react'
+import { Icon } from '../../components/Icon'
+import type { Insight } from '../../domain/model'
+import { insightKinds } from '../../domain/model'
+import { dateKey, offsetDate } from '../../domain/dates'
+import {
+  dueInsights,
+  insightTitle,
+  insightMatch,
+  insightContext,
+  insightDraft,
+  putInsight,
+  reviewInsight,
+} from '../../domain/learning'
+import { same } from '../../domain/cloud'
+import {
+  navigate,
+  ui,
+  useWorkspace,
+  update,
+  notify,
+} from '../../store/workspace'
+import { Prompt } from '../ai/Prompt'
+import { openNote } from './NotesPage'
+
+export function openInsights() {
+  navigate('notes')
+  ui({ library: 'insights' })
+}
+export function InsightReminder({ today }: { today: string }) {
+  const w = useWorkspace((s) => s.data)
+  const due = dueInsights(w, today)
+  return (
+    <div className="recallNudge">
+      <button
+        className="link blue"
+        onClick={() => ui({ dialog: { kind: 'insight' } })}
+      >
+        <Icon name="note" />
+        随手记
+      </button>
+      {due.length ? (
+        <button
+          className="link"
+          title={insightTitle(due[0])}
+          onClick={() =>
+            ui({ dialog: { kind: 'insight', id: due[0].id, review: true } })
+          }
+        >
+          复习 {due.length} 条 · {insightTitle(due[0])}
+        </button>
+      ) : (
+        <button className="link" onClick={openInsights}>
+          灵感库 <Icon name="chev" />
+        </button>
+      )}
+    </div>
+  )
+}
+export function Insights() {
+  const w = useWorkspace((s) => s.data)
+  const [search, setSearch] = useState('')
+  const [kind, setKind] = useState('')
+  const [view, setView] = useState('all')
+  const today = dateKey()
+  const rows = (w.insights || []).filter(
+    (i) => (!kind || i.kind === kind) && insightMatch(i, w, search),
+  )
+  const due = dueInsights({ ...w, insights: rows }, today)
+  const items =
+    view === 'due'
+      ? due
+      : rows
+          .filter(
+            (i) =>
+              view === 'all' ||
+              (view === 'later'
+                ? i.reviewOn && i.reviewOn > today
+                : !i.reviewOn),
+          )
+          .reverse()
+  return (
+    <section className="ideaShelf">
+      <div className="ideaFilters">
+        <input
+          type="search"
+          placeholder="搜索原话、标签、项目或复习记录"
+          aria-label="搜索灵感"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <select
+          aria-label="灵感类型"
+          value={kind}
+          onChange={(e) => setKind(e.target.value)}
+        >
+          <option value="">全部类型</option>
+          {Object.entries(insightKinds).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="ideaTabs">
+        {Object.entries({
+          all: '全部 ' + rows.length,
+          due: '待复习 ' + due.length,
+          later: '已安排',
+          saved: '未安排',
+        }).map(([v, t]) => (
+          <button key={v} aria-pressed={v === view} onClick={() => setView(v)}>
+            {t}
+          </button>
+        ))}
+      </div>
+      {!items.length && (
+        <div className="ideaEmpty">
+          <h2>
+            {w.insights?.length
+              ? '这里暂时没有匹配的记录'
+              : '留下一句值得再想的话'}
+          </h2>
+          <p>
+            {w.insights?.length
+              ? '可以试试其他分类或搜索词。'
+              : '先记下原话或一张参考图的看点，再补上它为什么有用。'}
+          </p>
+          <button onClick={() => ui({ dialog: { kind: 'insight' } })}>
+            ＋ 随手记
+          </button>
+        </div>
+      )}
+      <div className="ideaGrid">
+        {items.map((i) => {
+          const project = w.projects.find((p) => p.id === i.projectId),
+            task = w.tasks.find((t) => t.id === i.taskId)
+          return (
+            <article key={i.id}>
+              <header>
+                <span>{insightKinds[i.kind]}</span>
+                <time>{i.created}</time>
+              </header>
+              <button
+                className="ideaTitle"
+                onClick={() => ui({ dialog: { kind: 'insight', id: i.id } })}
+              >
+                {i.picture && <img src={i.picture} alt="参考图" />}
+                <strong>{insightTitle(i)}</strong>
+                {(i.principle || i.background) && (
+                  <span>{i.principle || i.background}</span>
+                )}
+              </button>
+              {i.tags && (
+                <div className="ideaTags">
+                  {i.tags
+                    .split(/[,，、\s]+/)
+                    .filter(Boolean)
+                    .map((t, n) => (
+                      <button key={n} onClick={() => setSearch(t)}>
+                        #{t}
+                      </button>
+                    ))}
+                </div>
+              )}
+              <div className="ideaLinks">
+                {project && (
+                  <button
+                    onClick={() =>
+                      ui({ drawer: { kind: 'project', id: project.id } })
+                    }
+                  >
+                    {project.name}
+                  </button>
+                )}
+                {task && (
+                  <button
+                    onClick={() =>
+                      ui({ dialog: { kind: 'task', id: task.id } })
+                    }
+                  >
+                    {task.done ? '已完成 · ' : ''}
+                    {task.title}
+                  </button>
+                )}
+                {i.note && Object.hasOwn(w.notes, i.note) && (
+                  <button onClick={() => openNote(i.note!)}>{i.note}</button>
+                )}
+              </div>
+              <footer>
+                <small
+                  className={i.reviewOn && i.reviewOn <= today ? 'amber' : ''}
+                >
+                  {i.reviews.length
+                    ? '复习 ' + i.reviews.length + ' 次 · '
+                    : ''}
+                  {i.reviewOn
+                    ? i.reviewOn <= today
+                      ? '待复习'
+                      : i.reviewOn
+                    : '未安排'}
+                </small>
+                <button
+                  onClick={() =>
+                    ui({ dialog: { kind: 'insight', id: i.id, review: true } })
+                  }
+                >
+                  复习
+                </button>
+                {!task && !project?.archived && (
+                  <button
+                    onClick={() =>
+                      ui({
+                        dialog: {
+                          kind: 'task',
+                          insightId: i.id,
+                          title: (i.action || insightTitle(i)).slice(0, 100),
+                          source: i.projectId || 'work',
+                        },
+                      })
+                    }
+                  >
+                    转任务
+                  </button>
+                )}
+              </footer>
+            </article>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+async function previewImage(file: File) {
+  if (
+    !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) ||
+    file.size > 10 * 1024 * 1024
+  )
+    throw Error()
+  const image = await createImageBitmap(file)
+  try {
+    if (image.width * image.height > 24000000) throw Error()
+    const canvas = document.createElement('canvas')
+    for (const limit of [1280, 960, 720, 480]) {
+      const scale = Math.min(1, limit / Math.max(image.width, image.height))
+      canvas.width = Math.max(1, Math.round(image.width * scale))
+      canvas.height = Math.max(1, Math.round(image.height * scale))
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
+      const data = canvas.toDataURL('image/webp', 0.78)
+      if (data.length <= 150000 && data.startsWith('data:image/')) return data
+    }
+    throw Error()
+  } finally {
+    image.close()
+  }
+}
+type Suggestion = ReturnType<typeof insightDraft>
+export function InsightEditor({
+  id,
+  project,
+  review,
+}: {
+  id?: string
+  project?: string
+  review?: boolean
+}) {
+  const w = useWorkspace((s) => s.data)
+  const [original] = useState(() => w.insights?.find((i) => i.id === id))
+  const [i, edit] = useState<Insight>(
+    () =>
+      original || {
+        id: crypto.randomUUID(),
+        created: dateKey(),
+        kind: 'idea',
+        text: '',
+        projectId: project,
+        reviews: [],
+      },
+  )
+  const [proposal, propose] = useState<Suggestion>()
+  const [reflection, write] = useState('')
+  const [next, schedule] = useState(() => offsetDate(i.reviews.length ? 30 : 7))
+  const [deleting, remove] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const imageVersion = useRef(0)
+  function change(values: Partial<Insight>) {
+    if ('text' in values || 'background' in values || 'principle' in values)
+      propose(undefined)
+    edit((old) => ({ ...old, ...values }))
+  }
+  async function attach(file?: File) {
+    if (!file) return
+    const ticket = ++imageVersion.current
+    setLoading(true)
+    try {
+      const picture = await previewImage(file)
+      if (ticket === imageVersion.current) change({ picture })
+    } catch {
+      notify('请选一张 10 MB 内的 PNG、JPEG 或 WebP 图片。')
+    } finally {
+      if (ticket === imageVersion.current) setLoading(false)
+    }
+  }
+  if (id && !original) return <p>找不到这条随手记。</p>
+  function save(e: FormEvent) {
+    e.preventDefault()
+    if (!i.text.trim() || loading)
+      return notify('请写下一句话，等待图片处理完成')
+    const state = useWorkspace.getState().data
+    try {
+      const item = review
+        ? reviewInsight(i, reflection, next || undefined)
+        : { ...i, text: i.text.trim() }
+      if (
+        item.picture &&
+        (state.insights || []).reduce(
+          (size, row) =>
+            size + (row.id === item.id ? 0 : row.picture?.length || 0),
+          item.picture.length,
+        ) >
+          3 * 1024 * 1024
+      )
+        return notify('参考图已达 3 MB，请减少图片或只保留来源链接')
+      const result = putInsight(state, item, original)
+      if (state === result)
+        return notify('关联内容或原记录已变更，请保留输入并重新打开')
+      update(() => result)
+      ui({ dialog: null })
+      notify(
+        review
+          ? '复习已记录' + (next ? ' · 下次 ' + next : '')
+          : '已存入知识库 · 随手记',
+      )
+    } catch (err) {
+      notify((err as Error).message)
+    }
+  }
+  function confirmDelete() {
+    const state = useWorkspace.getState().data
+    if (
+      !original ||
+      !same(
+        original,
+        state.insights?.find((t) => t.id === id),
+      )
+    )
+      return notify('记录已更新，请重新打开')
+    const kept = state.insights!.filter((t) => t.id !== id)
+    update((data) => ({ ...data, insights: kept }))
+    ui({ dialog: null })
+    notify('已删除随手记，原任务和笔记保留', () => {
+      if (useWorkspace.getState().data.insights !== kept)
+        return notify('灵感库已更新，无法撤销')
+      update((data) => ({ ...data, insights: state.insights }))
+      notify('已恢复随手记')
+    })
+  }
+  function dates(value: string, shift: (s: string) => void) {
+    return (
+      <div className="waitDates">
+        {[1, 3, 7, 30, 0].map((n) => {
+          const day = n ? offsetDate(n) : ''
+          return (
+            <button
+              key={n}
+              type="button"
+              aria-pressed={value === day}
+              onClick={() => shift(day)}
+            >
+              {n ? (n === 1 ? '明天' : n + ' 天后') : '暂不提醒'}
+            </button>
+          )
+        })}
+      </div>
+    )
+  }
+  const taskOptions = w.tasks.filter((t) => t.source === i.projectId)
+  const projectOptions = w.projects.filter(
+    (p) => !p.archived || p.id === i.projectId,
+  )
+  const reviewLog = !!i.reviews.length && (
+    <details className="ideaLog">
+      <summary>复习记录 · {i.reviews.length} 次</summary>
+      {i.reviews
+        .slice()
+        .reverse()
+        .map((r, n) => (
+          <p key={n}>
+            <time>{r.day}</time>
+            {r.reflection}
+          </p>
+        ))}
+    </details>
+  )
+  if (review)
+    return (
+      <form className="recallForm" onSubmit={save}>
+        <small>
+          {insightKinds[i.kind]} · {i.created}
+        </small>
+        <h2>{i.question || '不看原文，你还记得它为什么值得记下吗？'}</h2>
+        <p className="help">{i.background || insightTitle(i)}</p>
+        <label>
+          用自己的话复述，或写一个用得到它的场景
+          <textarea
+            autoFocus
+            required
+            value={reflection}
+            maxLength={2500}
+            onChange={(e) => write(e.target.value)}
+            placeholder="下次遇到类似的事，我会……"
+          />
+        </label>
+        <details className="ideaLog">
+          <summary>对照原文和当时的想法</summary>
+          <p>{i.text}</p>
+          {i.picture && <img src={i.picture} alt="参考图" />}
+          <p>{i.principle}</p>
+          <p>{i.action}</p>
+        </details>
+        {reviewLog}
+        <label>
+          下次复习
+          <input
+            type="date"
+            max="9999-12-31"
+            min={offsetDate(1)}
+            value={next}
+            onChange={(e) => schedule(e.target.value)}
+          />
+        </label>
+        {dates(next, schedule)}
+        <button type="submit" className="primary">
+          完成本次复习
+        </button>
+      </form>
+    )
+  return (
+    <form
+      className="ideaForm"
+      onSubmit={save}
+      onPaste={(e) => {
+        const file = e.clipboardData.files[0]
+        if (file?.type.startsWith('image/')) {
+          e.preventDefault()
+          void attach(file)
+        }
+      }}
+    >
+      <div className="ideaTabs">
+        {Object.entries(insightKinds).map(([key, text]) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={i.kind === key}
+            onClick={() => change({ kind: key as Insight['kind'] })}
+          >
+            {text}
+          </button>
+        ))}
+      </div>
+      <label>
+        记下一句话
+        <textarea
+          autoFocus
+          required
+          maxLength={6000}
+          name="insightText"
+          value={i.text}
+          onChange={(e) => change({ text: e.target.value })}
+          placeholder="例如，评审前先说清为什么做、为谁做，再讲功能。"
+        />
+      </label>
+      <label>
+        当时的背景
+        <input
+          maxLength={2500}
+          value={i.background || ''}
+          onChange={(e) => change({ background: e.target.value })}
+          placeholder="在哪个场合看到的？当时在解决什么问题？"
+        />
+      </label>
+      <div className="two">
+        <label>
+          来源或链接
+          <input
+            maxLength={1000}
+            value={i.source || ''}
+            onChange={(e) => change({ source: e.target.value })}
+            placeholder="评审会、原型地址…"
+          />
+        </label>
+        <label>
+          标签
+          <input
+            maxLength={200}
+            value={i.tags || ''}
+            onChange={(e) => change({ tags: e.target.value })}
+            placeholder="评审，定位，交互"
+          />
+        </label>
+      </div>
+      {i.source && /^https?:\/\//i.test(i.source) && (
+        <a target="_blank" rel="noreferrer noopener" href={i.source}>
+          打开参考来源
+        </a>
+      )}
+      <label className="ideaAttach">
+        ＋ 附参考图或在此粘贴截图
+        <input
+          type="file"
+          accept="image/jpeg,image/webp,image/png"
+          onChange={(e) => {
+            void attach(e.target.files?.[0])
+            e.target.value = ''
+          }}
+        />
+      </label>
+      {loading && <small>正在压缩图片…</small>}
+      {i.picture && (
+        <>
+          <img alt="参考图预览" src={i.picture} />
+          <button
+            type="button"
+            className="link red"
+            onClick={() => change({ picture: undefined })}
+          >
+            移除参考图
+          </button>
+        </>
+      )}
+      <div className="two">
+        <label>
+          关联项目
+          <select
+            value={i.projectId || ''}
+            onChange={(e) =>
+              change({
+                projectId: e.target.value || undefined,
+                taskId: undefined,
+              })
+            }
+          >
+            <option value="">暂不关联</option>
+            {projectOptions.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          关联笔记
+          <select
+            value={i.note || ''}
+            onChange={(e) => change({ note: e.target.value || undefined })}
+          >
+            <option value="">暂不关联</option>
+            {Object.keys(w.notes).map((n) => (
+              <option key={n}>{n}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {i.projectId && (
+        <label>
+          关联任务
+          <select
+            value={i.taskId || ''}
+            onChange={(e) => change({ taskId: e.target.value || undefined })}
+          >
+            <option value="">仅关联项目</option>
+            {taskOptions.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <label>
+        安排复习
+        <input
+          name="reviewOn"
+          max="9999-12-31"
+          type="date"
+          value={i.reviewOn || ''}
+          onChange={(e) => change({ reviewOn: e.target.value || undefined })}
+        />
+      </label>
+      {dates(i.reviewOn || '', (day) => change({ reviewOn: day || undefined }))}
+      <small className="help">
+        到日会出现在工作室、总日程和灵感库。参考图压缩后仅随个人工作区保存。
+      </small>
+      <Prompt
+        key={JSON.stringify(insightContext(i))}
+        label="AI 提炼与出题"
+        scope="仅发送指令、原文、背景和已有理解"
+        placeholder="帮我找一个具体的应用场景"
+        context={insightContext(i)}
+        initialText="提炼一条可复用的原则，给我一道情境题和一个能尝试的动作。"
+        instruction="你是复习教练。仅从用户提供的内容中提炼观点，明确区分观点与事实。不要复述答案作为问题，不要编造经历。只返回 JSON，三个非空字符串字段 principle、question、action。"
+        accept={(s) => propose(insightDraft(s))}
+        reset={() => propose(undefined)}
+      />
+      {proposal && (
+        <section className="ideaProposal">
+          <b>建议草稿</b>
+          <p>{proposal.principle}</p>
+          <p>{proposal.question}</p>
+          <p>{proposal.action}</p>
+          <button
+            type="button"
+            onClick={() => {
+              change(proposal)
+              propose(undefined)
+            }}
+          >
+            填入下方三项
+          </button>
+          <button type="button" onClick={() => propose(undefined)}>
+            放弃
+          </button>
+        </section>
+      )}
+      <label>
+        我的理解
+        <textarea
+          maxLength={2500}
+          value={i.principle || ''}
+          onChange={(e) => change({ principle: e.target.value })}
+          placeholder="这件事里有哪些能复用的做法？"
+        />
+      </label>
+      <label>
+        复习时问自己
+        <input
+          maxLength={500}
+          value={i.question || ''}
+          onChange={(e) => change({ question: e.target.value })}
+          placeholder="换一个项目，我会如何验证它的定位？"
+        />
+      </label>
+      <label>
+        下一次试试
+        <input
+          maxLength={500}
+          value={i.action || ''}
+          onChange={(e) => change({ action: e.target.value })}
+          placeholder="保存后可以转为任务"
+        />
+      </label>
+      {reviewLog}
+      {deleting && (
+        <p role="alert">删除这条记录和复习历史？关联的任务与笔记仍保留。</p>
+      )}
+      <div className="actions ideaSave">
+        <button type="submit" className="primary" disabled={loading}>
+          保存随手记
+        </button>
+        {original && (
+          <button
+            type="button"
+            className="link red"
+            onClick={() => (deleting ? confirmDelete() : remove(true))}
+          >
+            {deleting ? '确认删除' : '删除'}
+          </button>
+        )}
+        {deleting && (
+          <button type="button" onClick={() => remove(false)}>
+            取消
+          </button>
+        )}
+      </div>
+    </form>
+  )
+}

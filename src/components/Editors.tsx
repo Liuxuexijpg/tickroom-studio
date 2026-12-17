@@ -1,3 +1,7 @@
+import { WaitingFields } from '../features/work/Waiting'
+import { waitingFor } from '../domain/waiting'
+import { same } from '../domain/cloud'
+import type { Waiting } from '../domain/model'
 import { taskClashes } from '../domain/planner'
 import { repeats, type Repeat } from '../domain/model'
 import { replaceTask } from '../domain/taskList'
@@ -36,6 +40,8 @@ function Actions() {
 }
 export function TaskEditor({
   ai,
+  enterWaiting,
+  insightId,
   id,
   source,
   due: initialDue,
@@ -45,6 +51,8 @@ export function TaskEditor({
   itemType,
 }: {
   ai?: boolean
+  enterWaiting?: boolean
+  insightId?: string
   id?: string
   source?: string
   milestoneId?: string
@@ -57,6 +65,17 @@ export function TaskEditor({
     t = w.tasks.find((t) => t.id === id),
     ps = active(w)
   const archived = w.projects.find((p) => p.id === t?.source && p.archived)
+  const [original] = useState(t)
+  const [insight] = useState(() => w.insights?.find((i) => i.id === insightId))
+  const [state, setState] = useState<Status | 'done'>(
+    enterWaiting ? 'waiting' : t?.done ? 'done' : t?.status || 'todo',
+  )
+  const [waiting, setWaiting] = useState<Waiting>({
+    contact: t?.waiting?.contact || '',
+    material: t?.waiting?.material || '',
+    followUp:
+      t && !t.done && t.status === 'waiting' ? t.waiting?.followUp : undefined,
+  })
   const [selectedSource, setSource] = useState(t?.source || source || 'work')
   const [kind, setKind] = useState<ItemType>(t?.itemType || itemType || 'task')
   const [title, setTitle] = useState(t?.title || suggestedTitle || '')
@@ -76,6 +95,14 @@ export function TaskEditor({
   if (archived) return <p>项目已归档，请先在项目管理中恢复项目再修改任务。</p>
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (
+      id &&
+      !same(
+        original,
+        useWorkspace.getState().data.tasks.find((item) => item.id === id),
+      )
+    )
+      return notify('任务已在其他窗口更改，请关闭后核对最新版')
     const f = new FormData(e.currentTarget),
       title = value(f, 'title'),
       src = value(f, 'source'),
@@ -98,6 +125,14 @@ export function TaskEditor({
     )
       return notify('工作日重复请从周一到周五开始')
     const task: Task = {
+      waiting:
+        st === 'waiting'
+          ? {
+              contact: waiting.contact.trim(),
+              material: waiting.material.trim(),
+              followUp: waiting.followUp,
+            }
+          : t?.waiting,
       goalId: value(f, 'goal') || undefined,
       estimateMinutes: estimate ? Number(estimate) : undefined,
       repeat: repeat || undefined,
@@ -123,18 +158,55 @@ export function TaskEditor({
     const ending =
       w.timer.taskId === id &&
       id &&
-      (task.done || t?.source !== src) &&
+      (task.done || st === 'waiting' || t?.source !== src) &&
       ['running', 'paused'].includes(w.timer.phase)
+    if (
+      insightId &&
+      (!insight ||
+        !same(
+          insight,
+          useWorkspace
+            .getState()
+            .data.insights?.find((i) => i.id === insightId),
+        ))
+    )
+      return notify('随手记已变化，请重新打开')
+    if (insight?.projectId && insight.projectId !== task.source)
+      return notify('请保留原项目，或先修改随手记的项目关联')
     update((w) =>
       id
         ? replaceTask(w, task, Date.now())
-        : { ...w, tasks: [...w.tasks, task] },
+        : {
+            ...w,
+            tasks: [...w.tasks, task],
+            insights: insight
+              ? w.insights?.map((i) =>
+                  i.id === insightId
+                    ? { ...i, projectId: project?.id, taskId: task.id }
+                    : i,
+                )
+              : w.insights,
+          },
     )
     ui({ dialog: null })
     notify(ending ? '任务已保存，本轮专注已结束' : '任务已保存')
   }
   return (
     <form onSubmit={submit}>
+      {insight && <p className="help">保存时会关联原随手记，保留复习安排。</p>}
+      {t &&
+        w.insights
+          ?.filter((i) => i.taskId === t.id)
+          .map((i) => (
+            <button
+              type="button"
+              className="link"
+              key={i.id}
+              onClick={() => ui({ dialog: { kind: 'insight', id: i.id } })}
+            >
+              随手记 · {i.text.slice(0, 30)}
+            </button>
+          ))}
       {t && (
         <p className="help">
           本周任务专注{' '}
@@ -161,7 +233,7 @@ export function TaskEditor({
           initialOpen={ai}
           scope="指令、日期、所选来源及事项类型"
           placeholder="例如：周五前完成登录模块的回归测试，列出检查步骤"
-          instruction="把指令整理成一个可执行任务，只返回 JSON，字段 title、description、itemType（task/bid/requirement/test/bug/fix）、priority（high/medium/low）、due（YYYY-MM-DD 或空字符串）、time（HH:mm 或空字符串）和 repeat（daily/weekly/monthly/weekdays 或空字符串）。重复任务填写首次日期。不要编造已完成的工作。"
+          instruction="把指令整理成一个可执行任务，只返回 JSON，字段 title、description、itemType（task/bid/requirement/test/bug/fix）、priority（high/medium/low）、due（YYYY-MM-DD 或空字符串）、time（HH:mm 或空字符串）和 repeat（daily/weekly/monthly/weekdays 或空字符串）。重复任务填写首次日期。明确等待他人时额外返回 waiting=true、contact（对象）、material（材料）、followUp（YYYY-MM-DD 或空字符串），跟进日期和截止日期独立，未知留空。不要编造已完成的工作。"
           context={{
             today: dateKey(),
             source:
@@ -179,6 +251,10 @@ export function TaskEditor({
             setDue(draft.due)
             setReminder(draft.time)
             setFrequency(draft.repeat)
+            if (draft.waiting) {
+              setWaiting(draft.waiting)
+              setState('waiting')
+            }
             notify('任务草稿已填入，可调整后保存')
           }}
         />
@@ -192,7 +268,7 @@ export function TaskEditor({
           maxLength={100}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          autoFocus
+          autoFocus={!enterWaiting}
         />
       </label>
       <label>
@@ -359,7 +435,9 @@ export function TaskEditor({
         执行状态
         <select
           name="status"
-          defaultValue={t?.done ? 'done' : t?.status || 'todo'}
+          value={state}
+          autoFocus={enterWaiting}
+          onChange={(e) => setState(e.target.value as Status | 'done')}
         >
           {Object.entries({ ...statusLabels, done: '已完成' }).map(([v, n]) => (
             <option key={v} value={v}>
@@ -368,6 +446,39 @@ export function TaskEditor({
           ))}
         </select>
       </label>
+      {state === 'waiting' ? (
+        <>
+          <WaitingFields value={waiting} change={setWaiting} due={due} />
+          {t?.status === 'waiting' && !t.done && (
+            <button
+              type="button"
+              className="link blue"
+              onClick={() => setState('doing')}
+            >
+              收到材料，转为进行中
+            </button>
+          )}
+          {t &&
+            w.timer.taskId === t.id &&
+            ['running', 'paused'].includes(w.timer.phase) && (
+              <p className="help">保存为等待时会结束当前专注，已用时间保留。</p>
+            )}
+        </>
+      ) : (
+        t?.waiting && (
+          <details className="pastWait">
+            <summary>上次等待记录</summary>
+            <p>
+              {waitingFor(t.waiting) || '未记录等待内容'} ·{' '}
+              {t.waiting.followUp
+                ? '原计划跟进 ' + t.waiting.followUp
+                : t.waiting.followUp === null
+                  ? '暂不提醒'
+                  : '未定日期'}
+            </p>
+          </details>
+        )
+      )}
       <label>
         事项说明
         <textarea

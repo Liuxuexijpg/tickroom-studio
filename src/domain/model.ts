@@ -54,7 +54,50 @@ export interface Goal {
   name: string
   pct: number
 }
+export const experienceLabels = {
+  alias: '对外项目简称',
+  domain: '行业与场景',
+  level: '立项级别',
+  amount: '合同金额（私密）',
+  scale: '项目规模',
+  role: '我的角色',
+  scope: '职责范围',
+  stack: '技术与方法',
+  challenge: '难点与目标',
+  action: '我的关键行动',
+  outcome: '可验证成果',
+  evidence: '证据与出处',
+  growth: '能力成长',
+}
+export type Experience = Partial<
+  Record<keyof typeof experienceLabels, string>
+> & { resume?: string }
+export const insightKinds = {
+  meeting: '会议启发',
+  product: '产品参考',
+  quote: '金句',
+  idea: '随想',
+}
+export interface Insight {
+  id: string
+  created: string
+  kind: keyof typeof insightKinds
+  text: string
+  background?: string
+  source?: string
+  picture?: string
+  tags?: string
+  projectId?: string
+  taskId?: string
+  note?: string
+  principle?: string
+  question?: string
+  action?: string
+  reviewOn?: string
+  reviews: { day: string; reflection: string; next?: string }[]
+}
 export interface Project {
+  experience?: Experience
   stagePlans?: Record<string, StagePlanDates>
   id: string
   name: string
@@ -86,7 +129,14 @@ export const repeats = {
   monthly: '每月',
 }
 export type Repeat = keyof typeof repeats
+export interface Waiting {
+  contact: string
+  material: string
+  // null explicitly disables reminders. Missing dates on older records stay unknown.
+  followUp?: string | null
+}
 export interface Task {
+  waiting?: Waiting
   goalId?: string
   estimateMinutes?: number
   repeat?: Repeat
@@ -138,6 +188,7 @@ export interface Timer {
   phase: 'idle' | 'running' | 'paused' | 'done'
 }
 export interface Workspace {
+  insights?: Insight[]
   studyTopic?: string
   obsidianVault?: string
   goals?: Goal[]
@@ -156,6 +207,9 @@ export interface Workspace {
   shirt: string
 }
 export type Dialog =
+  | { kind: 'insight'; id?: string; project?: string; review?: boolean }
+  | { kind: 'experience'; id: string }
+  | { kind: 'waiting'; project?: string }
   | { kind: 'planner'; goalId?: string; prompt?: string }
   | { kind: 'capture' }
   | { kind: 'goal'; id?: string; due?: string; area?: Area }
@@ -166,6 +220,8 @@ export type Dialog =
   | { kind: 'search' }
   | {
       kind: 'task'
+      enterWaiting?: boolean
+      insightId?: string
       due?: string
       milestoneId?: string
       ai?: boolean

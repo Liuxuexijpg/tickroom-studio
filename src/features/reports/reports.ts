@@ -1,3 +1,4 @@
+import { waitSummary, isWaiting } from '../../domain/waiting.ts'
 import {
   emptyReview,
   acceptanceStates,
@@ -7,7 +8,8 @@ import {
 import {
   active,
   deliveries,
-  nextTask,
+  projectStep,
+  progressText,
   projectOrder,
 } from '../../domain/selectors.ts'
 import { dateKey, duration, weekStart } from '../../domain/dates.ts'
@@ -32,9 +34,18 @@ export function draftReview(w: Workspace) {
     next:
       active(w)
         .sort(projectOrder)
-        .map((p) => nextTask(w, p)?.title)
+        .map((p) => projectStep(w, p).title)
         .find(Boolean) || '梳理下一步任务',
   }
+}
+function detail(t: Workspace['tasks'][number]) {
+  if (!isWaiting(t)) return ''
+  return (
+    ' · 等待中 · ' +
+    waitSummary(t) +
+    (t.waiting?.followUp ? '（' + t.waiting.followUp + '）' : '') +
+    (t.due ? ' · 截止 ' + t.due : '')
+  )
 }
 export function reportText(
   w: Workspace,
@@ -66,7 +77,8 @@ export function reportText(
     lines = ['# ' + title, '', '## 项目进展']
   for (const p of ps) {
     lines.push(
-      '### ' + p.name + ' · ' + p.stages[p.stage] + ' · ' + p.progress + '%',
+      '### ' + p.name + ' · ' + p.stages[p.stage],
+      progressText(w, p),
       '专注投入 ' +
         duration(
           minutesFor(w, p.id, type === 'stage' ? 'all' : type === 'weekly'),
@@ -90,7 +102,10 @@ export function reportText(
           (t) => t.source === p.id && t.milestoneId === node.id,
         ))
           lines.push(
-            '  关联事项：' + t.title + ' · ' + (t.done ? '已完成' : '待处理'),
+            '  关联事项：' +
+              t.title +
+              ' · ' +
+              (t.done ? '已完成' : isWaiting(t) ? '等待中' : '待处理'),
           )
       if (type === 'stage' && node.record)
         lines.push('  验收记录：' + node.record)
@@ -116,7 +131,8 @@ export function reportText(
               (t.itemType && t.itemType !== 'task'
                 ? '【' + itemTypes[t.itemType] + '】'
                 : '') +
-              t.title,
+              t.title +
+              detail(t),
           ),
         )
     }
@@ -127,7 +143,7 @@ export function reportText(
       '## 工作杂活',
       ...tasks
         .filter((t) => t.source === 'work')
-        .map((t) => '- [' + (t.done ? 'x' : ' ') + '] ' + t.title),
+        .map((t) => '- [' + (t.done ? 'x' : ' ') + '] ' + t.title + detail(t)),
       '',
     )
   lines.push(
@@ -149,7 +165,7 @@ export function reportText(
       ),
       ...tasks
         .filter((t) => t.area === 'life' || t.area === 'study')
-        .map((t) => '- [' + (t.done ? 'x' : ' ') + '] ' + t.title),
+        .map((t) => '- [' + (t.done ? 'x' : ' ') + '] ' + t.title + detail(t)),
       '',
       '## 年度目标',
       ...(w.goals || []).map((g) => '- ' + g.name + ' ' + g.pct + '%'),

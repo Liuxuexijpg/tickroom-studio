@@ -1,3 +1,4 @@
+import { waitingFor } from './waiting.ts'
 import { followUp } from './recurrence.ts'
 import { dateKey } from './dates.ts'
 import type { ItemType, Status, Task, Workspace } from './model.ts'
@@ -59,9 +60,13 @@ export function taskList(
         stageName(project, task.stageId) || (project ? '项目通用' : '')
       if (
         query &&
-        ![task.title, origin, stage].some((value) =>
-          value.toLowerCase().includes(query),
-        )
+        ![
+          task.title,
+          origin,
+          stage,
+          waitingFor(task.waiting),
+          task.waiting?.followUp || '',
+        ].some((value) => value.toLowerCase().includes(query))
       )
         return []
       return [{ task, origin, stage, projectId: project?.id }]
@@ -86,10 +91,28 @@ export function changeTaskStatus(w: Workspace, id: string, status: Status) {
     w.projects.some((p) => p.id === task.source && p.archived)
   )
     return w
-  return {
-    ...w,
-    tasks: w.tasks.map((t) => (t.id === id ? { ...t, status } : t)),
-  }
+  return replaceTask(
+    w,
+    {
+      ...task,
+      status,
+      waiting:
+        status === 'waiting' && task.waiting
+          ? { ...task.waiting, followUp: undefined }
+          : task.waiting,
+    },
+    Date.now(),
+  )
+}
+
+export function receiveMaterial(w: Workspace, expected: Task) {
+  if (
+    expected.status !== 'waiting' ||
+    expected.done ||
+    !w.tasks.includes(expected)
+  )
+    return w
+  return changeTaskStatus(w, expected.id, 'doing')
 }
 
 // A completed or reassigned task must not keep accruing time on its old source.
@@ -97,7 +120,8 @@ export function replaceTask(w: Workspace, task: Task, now: number) {
   const previous = w.tasks.find((t) => t.id === task.id)
   if (!previous) return w
   const stop =
-    w.timer.taskId === task.id && (task.done || task.source !== previous.source)
+    w.timer.taskId === task.id &&
+    (task.done || task.status === 'waiting' || task.source !== previous.source)
   const next =
     !previous.done && task.done
       ? followUp(task, dateKey(new Date(now)))
@@ -111,6 +135,10 @@ export function replaceTask(w: Workspace, task: Task, now: number) {
   return {
     ...data,
     timer: stop ? { ...data.timer, taskId: undefined } : data.timer,
+    ...(w.insights &&
+      previous.source !== task.source && {
+        insights: detachInsights(w, task.id),
+      }),
     noteLinks:
       previous.source !== task.source && w.noteLinks
         ? Object.fromEntries(
@@ -124,6 +152,12 @@ export function replaceTask(w: Workspace, task: Task, now: number) {
   }
 }
 
+function detachInsights(w: Workspace, id: string) {
+  return w.insights?.some((i) => i.taskId === id)
+    ? w.insights.map((i) => (i.taskId === id ? { ...i, taskId: undefined } : i))
+    : w.insights
+}
+
 // Delete only the task. Preserve project evidence and time already spent, including
 // an unfinished focus segment. Undo restores the links, never a running clock.
 export function removeTask(w: Workspace, id: string, now: number) {
@@ -135,6 +169,7 @@ export function removeTask(w: Workspace, id: string, now: number) {
   const data: Workspace = {
     ...settled,
     tasks: w.tasks.filter((t) => t.id !== id),
+    ...(w.insights && { insights: detachInsights(w, id) }),
     timer: focused ? { ...settled.timer, taskId: undefined } : w.timer,
     noteLinks:
       w.noteLinks &&
@@ -155,6 +190,7 @@ export function removeTask(w: Workspace, id: string, now: number) {
       current.projects !== data.projects ||
       current.topics !== data.topics ||
       current.noteLinks !== data.noteLinks ||
+      current.insights !== data.insights ||
       current.sessions !== data.sessions
     )
       return current
@@ -162,6 +198,7 @@ export function removeTask(w: Workspace, id: string, now: number) {
       ...current,
       tasks: w.tasks,
       noteLinks: w.noteLinks,
+      ...(w.insights && { insights: w.insights }),
       sessions: settled.sessions,
     }
   }

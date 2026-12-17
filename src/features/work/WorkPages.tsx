@@ -1,3 +1,4 @@
+import { waitSummary, isWaiting } from '../../domain/waiting'
 import { openRow } from '../../components/TaskActions'
 import { ui, toggleTask } from '../../store/workspace'
 import { itemTypes, statusLabels, type Task } from '../../domain/model'
@@ -31,6 +32,7 @@ export function TaskCheck({
         onClick={() => ui({ dialog: { kind: 'task', id: t.id } })}
       >
         {t.title}
+        {isWaiting(t) && <span className="waitText">{waitSummary(t)}</span>}
       </button>
       <small>
         {t.itemType && t.itemType !== 'task'

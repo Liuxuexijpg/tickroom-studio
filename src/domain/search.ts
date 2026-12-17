@@ -1,9 +1,11 @@
+import { insightMatch, insightTitle } from './learning.ts'
+import { waitSummary, waitingFor } from './waiting.ts'
 import type { Workspace } from './model.ts'
-import { active, projectOrder } from './selectors.ts'
+import { active, progressText, projectOrder } from './selectors.ts'
 import { taskList } from './taskList.ts'
 
 type Result = {
-  kind: 'project' | 'task' | 'note' | 'milestone'
+  kind: 'project' | 'task' | 'note' | 'milestone' | 'insight'
   project?: string
   id: string
   title: string
@@ -37,7 +39,7 @@ export function searchWorkspace(w: Workspace, input: string): Result[] {
         kind: 'project',
         id: p.id,
         title: p.name,
-        detail: p.stages[p.stage] + ' · ' + p.progress + '%',
+        detail: p.stages[p.stage] + ' · ' + progressText(w, p),
       },
       [p.block, p.delivery].join(' '),
     )
@@ -60,11 +62,18 @@ export function searchWorkspace(w: Workspace, input: string): Result[] {
         kind: 'task',
         id: task.id,
         title: task.title,
-        detail: [origin, stage, task.done ? '已完成' : task.due]
+        detail: [
+          origin,
+          stage,
+          task.done ? '已完成' : task.due,
+          waitSummary(task),
+        ]
           .filter(Boolean)
           .join(' · '),
       },
-      task.description,
+      [task.description, waitingFor(task.waiting), task.waiting?.followUp].join(
+        ' ',
+      ),
     )
   }
   for (const [title, content] of Object.entries(w.notes)) {
@@ -86,6 +95,20 @@ export function searchWorkspace(w: Workspace, input: string): Result[] {
       },
       content,
     )
+  }
+  for (const i of w.insights || []) {
+    if (insightMatch(i, w, query))
+      match(
+        {
+          kind: 'insight',
+          id: i.id,
+          title: insightTitle(i),
+          detail: [i.created, i.tags, i.reviewOn && '复习 ' + i.reviewOn]
+            .filter(Boolean)
+            .join(' · '),
+        },
+        query,
+      )
   }
   return groups.flat()
 }

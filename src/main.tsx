@@ -17,6 +17,8 @@ import './styles/desktop.css'
 import { StorageGate } from './features/notes/StoragePanel'
 import './styles/cloud.css'
 import './styles/timeline.css'
+import './styles/handoffs.css'
+import './styles/learning.css'
 import { CloudGate } from './features/cloud/CloudGate'
 import App from './app/App'
 createRoot(document.getElementById('root')!).render(

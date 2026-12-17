@@ -1,3 +1,4 @@
+import { waitSummary, pendingFollowUps } from '../../domain/waiting'
 import { openRow } from '../../components/TaskActions'
 import {
   fromMinutes,
@@ -17,6 +18,8 @@ import {
 } from '../../domain/model'
 import {
   agendaEntries,
+  followOnly,
+  rangeEntries,
   agendaOrder,
   calendarDays,
   onCalendar,
@@ -37,6 +40,7 @@ import {
 import { Capture } from './Capture'
 
 const kindNames = {
+  insight: '复习',
   task: '任务',
   goal: '目标',
   delivery: '交付',
@@ -46,6 +50,8 @@ const md = (s: string) =>
   Number(s.slice(5, 7)) + '月' + Number(s.slice(8)) + '日'
 const days = '日一二三四五六'
 function open(row: Entry) {
+  if (row.kind === 'insight')
+    return ui({ dialog: { kind: 'insight', id: row.id, review: true } })
   if (row.kind === 'task') {
     ui({ dialog: { kind: 'task', id: row.id } })
     if (row.projected) notify('这是重复预览，编辑的是当前待办及后续安排')
@@ -115,7 +121,10 @@ export function AgendaRow({ row, today }: { row: Entry; today: string }) {
   const details = [
     task?.itemType ? itemTypes[task.itemType] : kindNames[kind],
     row.detail === areas[area] ? '' : row.detail,
-    task?.status === 'waiting' ? '等待中' : '',
+    task?.status === 'waiting' && !row.projected
+      ? waitSummary(task, today)
+      : '',
+    followOnly(row) && task?.due ? '原截止 ' + task.due : '',
     task?.repeat && repeats[task.repeat],
     row.projected ? '重复预览' : '',
     task?.estimateMinutes ? task.estimateMinutes + ' 分钟' : '',
@@ -126,7 +135,7 @@ export function AgendaRow({ row, today }: { row: Entry; today: string }) {
       className={'agendaRow a-' + area}
       onClick={(e) => openRow(e, () => open(row))}
     >
-      {task && !row.projected ? (
+      {task && !row.projected && !followOnly(row) ? (
         <input
           type="checkbox"
           checked={false}
@@ -134,7 +143,17 @@ export function AgendaRow({ row, today }: { row: Entry; today: string }) {
           onChange={() => toggleTask(row.id)}
         />
       ) : (
-        <Icon name={kind === 'goal' ? 'target' : task ? 'clock' : 'flag'} />
+        <Icon
+          name={
+            kind === 'insight'
+              ? 'note'
+              : kind === 'goal'
+                ? 'target'
+                : task
+                  ? 'clock'
+                  : 'flag'
+          }
+        />
       )}
       <span className="areaTag">{areas[area]}</span>
       <div className="agendaSubject">
@@ -171,11 +190,19 @@ export function AgendaRow({ row, today }: { row: Entry; today: string }) {
         }
       >
         <time>
-          {when} {task?.time}
+          {followOnly(row)
+            ? '跟进 '
+            : row.followUp && row.followUp === due
+              ? '跟进与截止 '
+              : row.followUp
+                ? '截止 '
+                : ''}
+          {when} {!followOnly(row) && task?.time}
         </time>
         {late && (
           <small className="red">
-            逾期 {Math.abs(dayGap(effectiveDate(due), today))} 天
+            {followOnly(row) ? '跟进已过期' : '逾期'}{' '}
+            {Math.abs(dayGap(effectiveDate(due), today))} 天
           </small>
         )}
       </div>
@@ -217,12 +244,12 @@ export function AgendaPage() {
   const visible = selected
     ? (grid.get(selected) || []).slice().sort(agendaOrder(order, today))
     : inRange
-      ? [
+      ? rangeEntries([
           ...monthly,
           ...dates
             .filter((d) => !month || d.startsWith(ym))
             .flatMap((d) => grid.get(d) || []),
-        ].sort(agendaOrder(order, today))
+        ]).sort(agendaOrder(order, today))
       : rows
   function go(date: string) {
     setInRange(!!date)
@@ -238,7 +265,12 @@ export function AgendaPage() {
   const late = rows.filter(
     (row) => row.due && effectiveDate(row.due) < today,
   ).length
-  const todayCount = rows.filter((row) => row.due === today).length
+  const todayCount = rows.filter(
+    (row) => row.due === today || row.followUp === today,
+  ).length
+  const followCount = pendingFollowUps(w, today).filter(
+    (t) => !filter || t.area === filter,
+  ).length
   const title = month
     ? ym.slice(0, 4) + ' 年 ' + Number(ym.slice(5)) + ' 月'
     : at.slice(0, 4) + ' 年 ' + md(at) + ' – ' + md(last)
@@ -249,10 +281,12 @@ export function AgendaPage() {
         sub={
           '今天 ' +
           todayCount +
-          ' 项  ·  逾期 ' +
+          ' 项' +
+          (followCount ? ' · 需跟进 ' + followCount + ' 项' : '') +
+          '  ·  逾期 ' +
           late +
           ' 项  ·  未排期 ' +
-          rows.filter((r) => !r.due).length +
+          rows.filter((r) => !r.due && !r.followUp).length +
           ' 项'
         }
         action={
@@ -464,10 +498,23 @@ export function AgendaPage() {
                     >
                       <i />
                       {x.kind !== 'task' && (
-                        <Icon name={x.kind === 'goal' ? 'target' : 'flag'} />
+                        <Icon
+                          name={
+                            x.kind === 'insight'
+                              ? 'note'
+                              : x.kind === 'goal'
+                                ? 'target'
+                                : 'flag'
+                          }
+                        />
                       )}
                       <span>
-                        {x.task?.time && x.task.time + ' '}
+                        {followOnly(x)
+                          ? '跟进 · '
+                          : x.followUp === date
+                            ? '跟进与截止 · '
+                            : ''}
+                        {!followOnly(x) && x.task?.time && x.task.time + ' '}
                         {x.title}
                       </span>
                     </span>

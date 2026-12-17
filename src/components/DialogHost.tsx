@@ -1,3 +1,6 @@
+import { InsightEditor } from '../features/notes/Insights'
+import { ExperienceEditor } from '../features/work/Experience'
+import { WaitingList } from '../features/work/Waiting'
 import { Planner } from '../features/agenda/Planner'
 import { Capture } from '../features/agenda/Capture'
 import { GoalEditor } from '../features/agenda/GoalEditor'
@@ -105,6 +108,12 @@ export function DialogHost() {
             goal: modal.kind === 'goal' && modal.id ? '编辑目标' : '新建目标',
             capture: 'AI 安排',
             planner: '智能规划',
+            waiting: '等待跟进',
+            experience: '项目复盘与简历素材',
+            insight:
+              modal.kind === 'insight' && modal.review
+                ? '回想与复习'
+                : '随手记',
             search: '快速查找',
             topic: modal.kind === 'topic' && modal.id ? '编辑课题' : '新建课题',
             studyPlan: '学习计划',
@@ -162,7 +171,13 @@ export function DialogHost() {
         </button>
       </div>
       <div className="dialogBody">
-        {modal.kind === 'planner' ? (
+        {modal.kind === 'insight' ? (
+          <InsightEditor key={modal.id || 'create'} {...modal} />
+        ) : modal.kind === 'experience' ? (
+          <ExperienceEditor id={modal.id} />
+        ) : modal.kind === 'waiting' ? (
+          <WaitingList project={modal.project} />
+        ) : modal.kind === 'planner' ? (
           <Planner {...modal} />
         ) : modal.kind === 'goal' ? (
           <GoalEditor {...modal} />

@@ -32,7 +32,7 @@ const node: Milestone = {
   record: '',
 }
 
-test('下一步优先当前阶段，完成后回到项目通用事项，等待中的任务跳过', () => {
+test('当前阶段等待未解除时不跳到通用事项或未来的任务', () => {
   const w = initialWorkspace(),
     p = w.projects[0],
     stages = projectStages(p)
@@ -45,9 +45,11 @@ test('下一步优先当前阶段，完成后回到项目通用事项，等待�
   ]
   assert.equal(nextTask(w, p)?.id, 'current')
   w.tasks[3].done = true
+  assert.equal(nextTask(w, p), undefined)
+  w.tasks[2].done = true
   assert.equal(nextTask(w, p)?.id, 'general')
   w.tasks[1].done = true
-  assert.equal(nextTask(w, p)?.id, 'future')
+  assert.equal(nextTask(w, p), undefined)
 })
 
 test('最近验收和整项交付分别取值，已通过节点不计入逾期', () => {

@@ -2,8 +2,9 @@ import { Panel, Action, Status } from '../../components/Common'
 import { Icon } from '../../components/Icon'
 import { dayGap, dueLabel } from '../../domain/dates'
 import type { Project } from '../../domain/model'
-import { nextTask } from '../../domain/selectors'
-import { nextDeliveryDate, projectStages } from '../../domain/workflow'
+import { openStep } from '../work/ProjectBrief'
+import { projectStep } from '../../domain/selectors'
+import { nextDeliveryDate } from '../../domain/workflow'
 import { navigate, ui, useWorkspace } from '../../store/workspace'
 
 export function ProjectSummary({ projects }: { projects: Project[] }) {
@@ -17,13 +18,13 @@ export function ProjectSummary({ projects }: { projects: Project[] }) {
       {!!projects.length && (
         <div className="summaryHead" aria-hidden="true">
           <span>项目 / 当前阶段</span>
-          <span>进度</span>
+          <span>手填进度</span>
           <span>下一步任务</span>
           <span>最近交付</span>
         </div>
       )}
       {projects.slice(0, 5).map((p) => {
-        const task = nextTask(w, p)
+        const step = projectStep(w, p)
         const date = nextDeliveryDate(p),
           gap = dayGap(date)
         const details = () => ui({ drawer: { kind: 'project', id: p.id } })
@@ -46,21 +47,13 @@ export function ProjectSummary({ projects }: { projects: Project[] }) {
             </div>
             <button
               className="summaryNext"
-              onClick={() =>
-                ui({
-                  dialog: task
-                    ? { kind: 'task', id: task.id }
-                    : {
-                        kind: 'task',
-                        source: p.id,
-                        stageId: projectStages(p)[p.stage].id,
-                      },
-                })
-              }
-              title={task?.title}
+              onClick={() => openStep(p, step)}
+              title={step.title}
             >
-              <Icon name={task ? 'list' : 'plus'} />
-              <span>{task?.title || '新建阶段任务'}</span>
+              <Icon
+                name={step.waiting.length && !step.task ? 'clock' : 'list'}
+              />
+              <span>{step.title}</span>
             </button>
             <button className="summaryDue" onClick={details}>
               <Status p={p} />

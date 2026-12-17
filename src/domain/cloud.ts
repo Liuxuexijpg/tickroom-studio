@@ -6,7 +6,7 @@ export interface Snapshot {
   revision: number
   data: Workspace
 }
-const lists = ['tasks', 'goals', 'projects', 'topics'] as const
+const lists = ['tasks', 'goals', 'projects', 'topics', 'insights'] as const
 const maps = ['notes', 'reports', 'reviews', 'drafts', 'noteLinks'] as const
 const other = [
   'timer',
@@ -164,6 +164,22 @@ export function merge(
     [local, other],
     [other, local],
   ]) {
+    // A new insight may be associated with a task that was concurrently moved or removed.
+    for (const c of links) {
+      if (c.type !== 'row' || c.field !== 'insights' || !c.value?.taskId)
+        continue
+      const { taskId, projectId } = c.value
+      if (
+        rows.some(
+          (row) =>
+            row.type === 'row' &&
+            row.field === 'tasks' &&
+            row.id === taskId &&
+            (!row.value || (projectId && row.value.source !== projectId)),
+        )
+      )
+        return null
+    }
     const byTask = new Map(
       links.flatMap((c) =>
         c.type === 'map' &&

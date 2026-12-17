@@ -26,7 +26,10 @@ function actionChoices(w: Workspace, focus: boolean, scope: Scope): Choice[] {
   return w.tasks
     .filter(
       (t) =>
-        !t.done && !archived.has(t.source) && (!allowed || allowed.has(t.id)),
+        !t.done &&
+        t.status !== 'waiting' &&
+        !archived.has(t.source) &&
+        (!allowed || allowed.has(t.id)),
     )
     .map((t) => ({ id: t.id, name: t.title, group: sourceName(w, t.source) }))
 }

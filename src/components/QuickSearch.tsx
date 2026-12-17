@@ -3,8 +3,15 @@ import { searchWorkspace } from '../domain/search'
 import { ui, useWorkspace, navigate } from '../store/workspace'
 import { Icon } from './Icon'
 
-const types = { project: '项目', task: '任务', note: '笔记', milestone: '验收' }
+const types = {
+  insight: '随手记',
+  project: '项目',
+  task: '任务',
+  note: '笔记',
+  milestone: '验收',
+}
 const symbols = {
+  insight: 'note',
   project: 'folder',
   task: 'list',
   note: 'note',
@@ -22,12 +29,14 @@ export function QuickSearch() {
     if (!item) return
     if (item.kind === 'project')
       ui({ dialog: null, drawer: { kind: 'project', id: item.id } })
+    else if (item.kind === 'insight')
+      ui({ dialog: { kind: 'insight', id: item.id } })
     else if (item.kind === 'task') ui({ dialog: { kind: 'task', id: item.id } })
     else if (item.kind === 'milestone')
       ui({ dialog: { kind: 'milestone', project: item.project, id: item.id } })
     else {
       navigate('notes')
-      ui({ note: item.title })
+      ui({ note: item.title, library: 'internal' })
     }
   }
   return (

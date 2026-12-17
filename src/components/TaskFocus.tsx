@@ -11,7 +11,12 @@ export function TaskFocus({
 }) {
   const timer = useWorkspace((s) => s.data.timer)
   const busy = timer.phase === 'running' || timer.phase === 'paused'
-  if (task.done || (busy && timer.taskId !== task.id)) return null
+  if (
+    task.done ||
+    task.status === 'waiting' ||
+    (busy && timer.taskId !== task.id)
+  )
+    return null
   const pause = timer.phase === 'running'
   const label = pause ? '暂停' : busy ? '继续' : '专注'
   return (

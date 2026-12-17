@@ -49,6 +49,7 @@ export function followUp(task: Task, today: string): Task | undefined {
         : undefined,
     done: false,
     status: 'todo',
+    waiting: undefined,
     completedOn: undefined,
   }
 }

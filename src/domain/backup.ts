@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { Workspace } from './model.ts'
+import { experienceLabels, type Workspace } from './model.ts'
 import { finishSegment } from './focus.ts'
 import { validVault, validNoteFile } from './obsidian.ts'
 
@@ -19,11 +19,45 @@ const milestone = z.object({
   result: z.enum(['pending', 'revision', 'accepted']),
   record: text,
 })
+const experience = z.object({
+  ...Object.fromEntries(
+    Object.keys(experienceLabels).map((k) => [k, text.max(2500).optional()]),
+  ),
+  resume: text.max(12000).optional(),
+})
+const insight = z.object({
+  id,
+  created: day,
+  kind: z.enum(['meeting', 'product', 'quote', 'idea']),
+  text: text.trim().min(1).max(6000),
+  background: text.max(2500).optional(),
+  source: text.max(1000).optional(),
+  picture: text
+    .max(150000)
+    .regex(/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/)
+    .optional(),
+  tags: text.max(200).optional(),
+  projectId: id.optional(),
+  taskId: id.optional(),
+  note: id.optional(),
+  principle: text.max(2500).optional(),
+  question: text.max(500).optional(),
+  action: text.max(500).optional(),
+  reviewOn: day.optional(),
+  reviews: z.array(
+    z.object({
+      day,
+      reflection: text.trim().min(1).max(2500),
+      next: day.optional(),
+    }),
+  ),
+})
 const project = z
   .object({
     id,
     name: text,
     color: text,
+    experience: experience.optional(),
     stages: z.array(text).min(1),
     stageIds: z.array(id).optional(),
     stage: z.int().min(0),
@@ -56,6 +90,13 @@ const planWindow = z
   })
   .refine((w) => w.startTime < w.endTime)
 const task = z.object({
+  waiting: z
+    .object({
+      contact: text.max(120),
+      material: text.max(800),
+      followUp: day.nullable().optional(),
+    })
+    .optional(),
   goalId: id.optional(),
   estimateMinutes: z.int().min(5).max(720).optional(),
   repeat: z.enum(['daily', 'weekly', 'monthly', 'weekdays']).optional(),
@@ -103,6 +144,7 @@ const timer = z
 export const workspaceSchema = z
   .object({
     projects: z.array(project),
+    insights: z.array(insight).optional(),
     studyTopic: id.optional(),
     obsidianVault: text.refine(validVault).optional(),
     tasks: z.array(task),
@@ -152,6 +194,7 @@ export const workspaceSchema = z
   .refine((w) =>
     [
       w.tasks,
+      w.insights || [],
       [...w.projects, ...w.topics],
       w.goals || [],
       ...w.projects.map((p) => p.milestones || []),

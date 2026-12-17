@@ -1,3 +1,4 @@
+import { Insights } from './Insights'
 import { CloudLauncher } from '../cloud/CloudLauncher'
 import { CloudSettings } from '../cloud/CloudGate'
 import { cloud } from '../../store/cloud'
@@ -69,10 +70,19 @@ export function NotesPage() {
         sub={
           library === 'internal'
             ? '内置双链笔记 · ' + Object.keys(notes).length + ' 篇'
-            : '通过 Obsidian 打开本地笔记'
+            : library === 'insights'
+              ? '灵感库 · 把值得回想的内容用起来'
+              : '通过 Obsidian 打开本地笔记'
         }
         action={
-          library === 'obsidian' ? (
+          library === 'insights' ? (
+            <button
+              className="primary"
+              onClick={() => ui({ dialog: { kind: 'insight' } })}
+            >
+              ＋ 随手记
+            </button>
+          ) : library === 'obsidian' ? (
             <button onClick={() => navigate('study')}>学习中心</button>
           ) : (
             <button
@@ -93,6 +103,13 @@ export function NotesPage() {
           内置笔记
         </button>
         <button
+          aria-pressed={library === 'insights'}
+          className={library === 'insights' ? 'selected' : ''}
+          onClick={() => ui({ library: 'insights' })}
+        >
+          随手记
+        </button>
+        <button
           aria-pressed={library === 'obsidian'}
           className={library === 'obsidian' ? 'selected' : ''}
           onClick={() => ui({ library: 'obsidian' })}
@@ -100,7 +117,9 @@ export function NotesPage() {
           Obsidian
         </button>
       </div>
-      {library === 'obsidian' ? (
+      {library === 'insights' ? (
+        <Insights />
+      ) : library === 'obsidian' ? (
         <VaultSettings browse />
       ) : (
         <div className="noteLayout">

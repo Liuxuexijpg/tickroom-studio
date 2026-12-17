@@ -54,6 +54,14 @@ export function taskDraft(text: string) {
   const data = readObject(text)
   const title = stringField(data.title, 100)
   if (!title) throw invalid()
+  const waiting =
+    data.waiting === true
+      ? {
+          contact: stringField(data.contact, 120),
+          material: stringField(data.material, 800),
+          followUp: dateField(data.followUp) || undefined,
+        }
+      : undefined
   const time = data.time ?? ''
   const repeat = data.repeat ?? ''
   if (
@@ -65,6 +73,7 @@ export function taskDraft(text: string) {
     throw invalid()
   return {
     title,
+    ...(waiting && { waiting }),
     time,
     repeat: repeat as Repeat | '',
     description: stringField(data.description, 2500),

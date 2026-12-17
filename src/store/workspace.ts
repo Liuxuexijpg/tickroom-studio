@@ -163,7 +163,7 @@ export async function restoreWorkspace(data: Workspace, expected = -1) {
 }
 interface UI {
   timelineProject?: string
-  library: 'internal' | 'obsidian'
+  library: 'internal' | 'obsidian' | 'insights'
   page: Page
   mode: Mode
   drawer: Drawer | null
@@ -336,6 +336,16 @@ export function setFocus(source: string, minutes: number) {
 export function toggleFocus(source?: string, taskId?: string) {
   const w = useWorkspace.getState().data,
     t = w.timer
+  const target = taskId || (t.phase === 'paused' ? t.taskId : undefined)
+  if (
+    target &&
+    !w.tasks.some(
+      (task) => task.id === target && !task.done && task.status !== 'waiting',
+    )
+  ) {
+    notify('请先确认任务可执行，再开始专注')
+    return
+  }
   if (
     source &&
     (source !== t.source || (taskId && taskId !== t.taskId)) &&

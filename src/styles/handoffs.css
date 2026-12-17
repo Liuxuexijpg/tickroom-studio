@@ -1,0 +1,220 @@
+.projectBrief,
+.followNotice {
+  margin: 14px 0;
+  padding: 13px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--sh);
+  overflow-wrap: anywhere;
+}
+.briefHeader,
+.briefWait,
+.detailWait,
+.waitQueue article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.projectBrief .link,
+.waitOpen,
+.waitQueue button,
+.projectBrief button {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.briefHeader .link {
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 15px;
+}
+.briefHeader small,
+.briefWait small {
+  color: var(--mut);
+  flex-shrink: 0;
+}
+.briefNode {
+  margin-top: 6px;
+  font-size: 12px;
+}
+.projectBrief p {
+  font-size: 13px;
+  margin-top: 6px;
+  color: var(--sub);
+}
+.projectBrief p b {
+  color: var(--red);
+  margin-right: 3px;
+}
+.briefNext {
+  margin-top: 10px;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 37px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.briefNext svg,
+.briefHeader svg {
+  flex-shrink: 0;
+}
+.briefWait,
+.detailWait {
+  margin-top: 10px;
+  font-size: 12px;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+.briefWait .link:first-child,
+.detailWait .link:first-child {
+  color: var(--amber);
+  flex-shrink: 0;
+}
+.briefWait .link:last-child,
+.detailWait .link:last-child {
+  display: block;
+  color: var(--sub);
+  text-align: left;
+  white-space: normal;
+}
+.briefWait small,
+.waitOpen > * {
+  display: block;
+}
+.briefFacts summary,
+.pastWait summary {
+  cursor: pointer;
+  color: var(--mut);
+  font-size: 12px;
+  margin-top: 10px;
+}
+.factStrip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--soft);
+  border-radius: 9px;
+  padding: 7px 0;
+  margin: 12px 0;
+  gap: 1px;
+}
+.factStrip button {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  display: grid;
+  gap: 3px;
+  text-align: center;
+  justify-items: center;
+  min-width: 0;
+  padding: 3px;
+  color: var(--ink);
+  white-space: normal;
+}
+.factStrip button + button {
+  border-left: 1px solid var(--line);
+}
+.factStrip button:hover {
+  color: var(--blue);
+}
+.factStrip span {
+  color: var(--sub);
+  font-size: 12px;
+}
+.factStrip b {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.waitFields {
+  margin: 12px 0;
+  padding: 10px 14px 14px;
+  border-radius: 12px;
+  min-width: 0;
+  background: var(--rail);
+  border: 1px solid var(--line);
+}
+.waitFields legend,
+.waitText,
+.followNotice > .link {
+  color: var(--amber);
+  font-weight: 600;
+}
+.waitFields textarea {
+  min-height: 56px;
+}
+.waitDates {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 9px 0;
+}
+.waitDates button {
+  font-size: 12px;
+  min-height: 32px;
+  padding: 4px 9px;
+}
+.waitDates button[aria-pressed='true'] {
+  color: var(--blue);
+  border-color: var(--blue);
+  background: var(--pick);
+}
+.waitText,
+.taskLine .waitText {
+  display: block;
+  max-width: 100%;
+  font-size: 12px;
+  font-weight: 500;
+  margin-top: 3px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.received {
+  margin-left: 8px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.waitQueue article {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.waitOpen {
+  display: block;
+  background: none;
+  border: 0;
+  padding: 3px 0;
+  width: 100%;
+}
+.waitOpen span,
+.waitOpen small,
+.waitFields small {
+  color: var(--sub);
+  font-size: 12px;
+}
+.followNotice .waitOpen {
+  margin-top: 6px;
+}
+.agendaRow:has(.agendaDue) .agendaLink small {
+  max-width: 100%;
+}
+@media (max-width: 700px) {
+  .projectBrief,
+  .followNotice {
+    margin: 0 0 14px;
+  }
+  .briefNext,
+  .waitOpen,
+  .waitDates button {
+    min-height: 40px;
+  }
+  .briefWait .link,
+  .briefNode,
+  .briefFacts summary {
+    min-height: 30px;
+    line-height: 1.55;
+  }
+  .factStrip button {
+    min-height: 48px;
+  }
+}

@@ -1,3 +1,7 @@
+import { ExperienceSummary } from './Experience'
+import { insightTitle } from '../../domain/learning'
+import { ProgressSources, StepLink } from './ProjectBrief'
+import { waitSummary } from '../../domain/waiting'
 import { openNote } from '../notes/NotesPage'
 import { useState } from 'react'
 import { TaskFocus } from '../../components/TaskFocus'
@@ -5,7 +9,7 @@ import { Icon } from '../../components/Icon'
 import { Status } from '../../components/Common'
 import { duration } from '../../domain/dates'
 import { minutesFor } from '../../domain/focus'
-import { nextTask, taskOrder } from '../../domain/selectors'
+import { projectStep, taskOrder } from '../../domain/selectors'
 import { projectStages, stageName } from '../../domain/workflow'
 import { statusLabels, type Project } from '../../domain/model'
 import {
@@ -38,7 +42,8 @@ export function ProjectDetails({ p }: { p: Project }) {
     { id: '', name: '项目通用' },
     ...stages.filter((s) => s.id !== current.id),
   ]
-  const next = nextTask(w, p)
+  const step = projectStep(w, p),
+    next = step.task
   const nodes = p.milestones || []
   const edit = () => ui({ dialog: { kind: 'project', id: p.id } })
   const addTask = (ai = false) =>
@@ -57,28 +62,27 @@ export function ProjectDetails({ p }: { p: Project }) {
           概览
         </button>
         <button aria-pressed={tab === 'tasks'} onClick={() => setTab('tasks')}>
-          任务 {tasks.filter((t) => t.done).length}/{tasks.length}
+          任务{' '}
+          {tasks.length
+            ? tasks.filter((t) => t.done).length + '/' + tasks.length
+            : ''}
         </button>
         <button
           aria-pressed={tab === 'acceptance'}
           onClick={() => setTab('acceptance')}
         >
-          验收 {nodes.filter((m) => m.result === 'accepted').length}/
-          {nodes.length}
+          验收{' '}
+          {nodes.length
+            ? nodes.filter((m) => m.result === 'accepted').length +
+              '/' +
+              nodes.length
+            : ''}
         </button>
       </div>
       {tab === 'overview' && (
         <>
           <StagePlan p={p} />
-          <div className="detailProgress">
-            <small>整体进度</small>
-            <i>
-              <i
-                style={{ width: p.progress + '%', backgroundColor: p.color }}
-              />
-            </i>
-            <b>{p.progress}%</b>
-          </div>
+          <ProgressSources p={p} show={setTab} />
           <section className={'detailSection' + (p.block ? ' issue' : '')}>
             <div className="subhead">
               <h3>阻塞原因</h3>
@@ -91,7 +95,7 @@ export function ProjectDetails({ p }: { p: Project }) {
             <p>{p.block || '暂无阻塞'}</p>
           </section>
           <section className="detailSection">
-            <h3>下一步任务</h3>
+            <h3>下一步</h3>
             {next ? (
               <>
                 <button
@@ -107,12 +111,34 @@ export function ProjectDetails({ p }: { p: Project }) {
                   {statusLabels[next.status]}
                 </small>
               </>
+            ) : p.archived ? (
+              <p>已归档</p>
+            ) : step.gate || step.waiting.length ? (
+              <StepLink p={p} step={step} />
             ) : (
-              <p>
-                {tasks.some((t) => !t.done)
-                  ? '剩余任务均在等待'
-                  : '暂无待执行任务'}
-              </p>
+              <button className="link blue" onClick={() => addTask()}>
+                {step.title} · ＋ 阶段任务
+              </button>
+            )}
+            {!p.archived && !!step.waiting.length && (
+              <div className="detailWait">
+                <button
+                  className="link"
+                  onClick={() =>
+                    ui({ dialog: { kind: 'waiting', project: p.id } })
+                  }
+                >
+                  等待 {step.waiting.length} 项
+                </button>
+                <button
+                  className="link"
+                  onClick={() =>
+                    ui({ dialog: { kind: 'task', id: step.waiting[0].id } })
+                  }
+                >
+                  {waitSummary(step.waiting[0])}
+                </button>
+              </div>
             )}
           </section>
           <section className="detailSection">
@@ -130,6 +156,37 @@ export function ProjectDetails({ p }: { p: Project }) {
               )}
             </div>
             <ProjectCheckpoint p={p} />
+          </section>
+        </>
+      )}
+      {tab === 'overview' && (
+        <>
+          <ExperienceSummary p={p} />
+          <section className="detailSection">
+            <div className="subhead">
+              <h3>项目随手记</h3>
+              {!p.archived && (
+                <button
+                  className="link blue"
+                  onClick={() =>
+                    ui({ dialog: { kind: 'insight', project: p.id } })
+                  }
+                >
+                  ＋ 随手记
+                </button>
+              )}
+            </div>
+            {w.insights
+              ?.filter((i) => i.projectId === p.id)
+              .map((i) => (
+                <button
+                  className="portfolioLink"
+                  key={i.id}
+                  onClick={() => ui({ dialog: { kind: 'insight', id: i.id } })}
+                >
+                  {insightTitle(i)}
+                </button>
+              ))}
           </section>
         </>
       )}

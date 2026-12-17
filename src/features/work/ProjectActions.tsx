@@ -71,6 +71,11 @@ export function CreateMenu() {
           {active(w).length ? '约定交付物与通过条件' : '先创建一个在办项目'}
         </small>
       </button>
+      <button onClick={() => ui({ dialog: { kind: 'insight', project } })}>
+        <Icon name="note" />
+        <b>随手记</b>
+        <small>记录启发并安排复习</small>
+      </button>
       <button onClick={() => ui({ dialog: { kind: 'note' } })}>
         <Icon name="book" />
         <b>新建笔记</b>
@@ -94,7 +99,7 @@ export function DeleteProjectDialog({ id }: { id: string }) {
       <p className="help">
         随项目删除 {w.tasks.filter((t) => t.source === id).length} 项任务、
         {project.milestones?.length || 0}{' '}
-        个验收节点及该项目的专注记录。已存档的报告和独立笔记会保留。
+        个验收节点及该项目的专注记录。项目复盘与简历素材会一起删除，随手记、已存档的报告和独立笔记会保留。
       </p>
       {busy && <p className="red">当前专注也会结束。</p>}
       <div className="actions">

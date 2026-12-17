@@ -1,3 +1,4 @@
+import { waitSummary } from '../../domain/waiting'
 import { openRow } from '../../components/TaskActions'
 import { TaskFocus } from '../../components/TaskFocus'
 import { useState, memo } from 'react'
@@ -80,7 +81,7 @@ export const TodayAgenda = memo(function TodayAgenda({ day }: { day: string }) {
             >
               <strong>{t.title}</strong>
               <small>
-                {origin} · {statusLabels[t.status]}
+                {origin} · {waitSummary(t, day) || statusLabels[t.status]}
               </small>
             </button>
             <time

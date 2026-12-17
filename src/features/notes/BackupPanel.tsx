@@ -51,7 +51,7 @@ export function BackupPanel({ welcome = false }: { welcome?: boolean } = {}) {
         ) : (
           <>
             <p>
-              导出项目、任务、目标、内置笔记、报告、复盘、外观及专注记录。包含
+              导出项目（含私密金额和个人复盘）、任务、目标、内置笔记、随手记及参考图、报告、外观及专注记录。请妥善保管备份。包含
               Obsidian
               库名和绑定路径，不包含外部正文、目录权限或模型配置。运行中的计时在备份内以暂停或已完成状态保存。
             </p>
@@ -93,6 +93,7 @@ export function BackupPanel({ welcome = false }: { welcome?: boolean } = {}) {
             <p>
               {pending.projects.length} 个项目 · {pending.tasks.length} 项任务 ·{' '}
               {Object.keys(pending.notes).length} 篇笔记 ·{' '}
+              {pending.insights?.length || 0} 条随手记 ·{' '}
               {Object.keys(pending.reports).length} 份报告
             </p>
             <p>

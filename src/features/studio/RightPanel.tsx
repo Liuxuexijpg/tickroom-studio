@@ -1,3 +1,5 @@
+import { InsightReminder } from '../notes/Insights'
+import { ProjectBrief } from '../work/ProjectBrief'
 import { TodayAgenda } from './TodayAgenda'
 import { Icon } from '../../components/Icon'
 import {
@@ -10,12 +12,7 @@ import {
   navigate,
   openDelivery,
 } from '../../store/workspace'
-import {
-  active,
-  nextTask,
-  projectOrder,
-  deliveries,
-} from '../../domain/selectors'
+import { active, projectOrder, deliveries } from '../../domain/selectors'
 import { dateKey, dueLabel, duration, weekNo, dayGap } from '../../domain/dates'
 import { minutesFor, rounds, areaTimes } from '../../domain/focus'
 import { rooms, emptyReview, type Area } from '../../domain/model'
@@ -29,8 +26,7 @@ export function RightPanel({ now }: { now: number }) {
     d = new Date(now),
     day = dateKey(d),
     blocked = ps.sort(projectOrder).filter((p) => p.block),
-    p = blocked[0],
-    next = p && nextTask(w, p),
+    p = ps[0],
     minutes = Math.round(
       Object.values(areaTimes(w, false, now)).reduce((a, b) => a + b, 0),
     ),
@@ -239,33 +235,12 @@ export function RightPanel({ now }: { now: number }) {
         </p>
       </header>
       {stats}
-      {p && (
-        <section className="homeAlert">
-          <div>
-            <b className="red">
-              <Icon name="alert" />
-              项目阻塞
-            </b>
-            <Action
-              icon="chev"
-              click={() => ui({ drawer: { kind: 'project', id: p.id } })}
-            >
-              详情
-            </Action>
-          </div>
-          <strong>{p.name}</strong>
-          <p>{p.block}</p>
-          {next && (
-            <Action click={() => ui({ dialog: { kind: 'task', id: next.id } })}>
-              下一步 · {next.title}
-            </Action>
-          )}
-          {blocked.length > 1 && (
-            <button className="more" onClick={() => navigate('projects')}>
-              另有 {blocked.length - 1} 个项目阻塞
-            </button>
-          )}
-        </section>
+      <InsightReminder today={day} />
+      <ProjectBrief p={p} today={day} />
+      {blocked.length > 1 && (
+        <button className="more" onClick={() => navigate('projects')}>
+          另有 {blocked.length - 1} 个项目阻塞
+        </button>
       )}
       <TodayAgenda day={day} />
     </>

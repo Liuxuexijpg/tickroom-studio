@@ -1,3 +1,5 @@
+import { Received } from './Waiting'
+import { byFollowDate, isWaiting, waitSummary } from '../../domain/waiting'
 import { repeats } from '../../domain/model'
 import { TaskFocus } from '../../components/TaskFocus'
 import { DeleteTaskButton, openRow } from '../../components/TaskActions'
@@ -43,13 +45,24 @@ export function TaskPage() {
     : ''
   const rows = taskList(w, source, type, search)
   const visible = rows.filter(({ task }) => matchesView(task, view, today))
-  const groups = Object.entries(taskGroups)
-    .map(([key, label]) => ({
-      key,
-      label,
-      items: visible.filter(({ task }) => taskGroup(task, today) === key),
-    }))
-    .filter((g) => g.items.length)
+  const groups =
+    view === 'waiting'
+      ? visible.length
+        ? [
+            {
+              key: 'waiting',
+              label: '按下次跟进日',
+              items: visible.sort((a, b) => byFollowDate(a.task, b.task)),
+            },
+          ]
+        : []
+      : Object.entries(taskGroups)
+          .map(([key, label]) => ({
+            key,
+            label,
+            items: visible.filter(({ task }) => taskGroup(task, today) === key),
+          }))
+          .filter((g) => g.items.length)
   function create(ai = false) {
     ui({
       dialog: {
@@ -107,7 +120,7 @@ export function TaskPage() {
           <input
             type="search"
             aria-label="搜索任务、项目或阶段"
-            placeholder="搜索任务、项目或阶段"
+            placeholder="搜索任务、项目、阶段或等待对象"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -187,6 +200,12 @@ export function TaskPage() {
                         {task.title}
                       </button>
                       <TaskFocus task={task} />
+                      <Received task={task} />
+                      {isWaiting(task) && (
+                        <div className="waitText">
+                          {waitSummary(task, today)}
+                        </div>
+                      )}
                       <div className="taskOrigin">
                         {projectId ? (
                           <button
@@ -218,7 +237,16 @@ export function TaskPage() {
                           value={task.status}
                           onChange={(e) => {
                             const next = e.target.value as Status
-                            update((w) => changeTaskStatus(w, task.id, next))
+                            if (next === 'waiting')
+                              ui({
+                                dialog: {
+                                  kind: 'task',
+                                  id: task.id,
+                                  enterWaiting: true,
+                                },
+                              })
+                            else
+                              update((w) => changeTaskStatus(w, task.id, next))
                           }}
                         >
                           {Object.entries(statusLabels).map(([k, v]) => (

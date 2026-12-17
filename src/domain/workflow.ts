@@ -95,6 +95,13 @@ export function deleteProject(w: Workspace, id: string): Workspace {
   return {
     ...w,
     projects,
+    ...(w.insights && {
+      insights: w.insights.map((i) =>
+        i.projectId === id
+          ? { ...i, projectId: undefined, taskId: undefined }
+          : i,
+      ),
+    }),
     noteLinks:
       w.noteLinks &&
       Object.fromEntries(

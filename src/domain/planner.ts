@@ -1,6 +1,11 @@
 import { z } from 'zod'
 import { dateKey, dayGap, offsetDate } from './dates.ts'
-import { agendaEntries, effectiveDate, onCalendar } from './agenda.ts'
+import {
+  followOnly,
+  agendaEntries,
+  effectiveDate,
+  onCalendar,
+} from './agenda.ts'
 import { asDate } from './recurrence.ts'
 import { active } from './selectors.ts'
 import type { Area, Goal, PlanWindow, Priority, Workspace } from './model.ts'
@@ -225,7 +230,10 @@ function calendar(
     offsetDate(i - 1, first),
   )
   const entries = agendaEntries(w).filter(
-    (r) => r.kind !== 'goal' && (!r.task || !exclude.has(r.id)),
+    (r) =>
+      r.kind !== 'insight' &&
+      r.kind !== 'goal' &&
+      (!r.task || !exclude.has(r.id)),
   )
   const grid = onCalendar(entries, dates)
   const schedule = new Map<string, Day>()
@@ -234,6 +242,7 @@ function calendar(
   for (const [index, due] of dates.entries()) {
     const day = schedule.get(due)!
     for (const entry of grid.get(due) || []) {
+      if (followOnly(entry)) continue
       if (!entry.task) {
         day.guards.push(entry.title)
         continue

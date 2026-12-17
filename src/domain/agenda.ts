@@ -1,12 +1,14 @@
 import { dateKey, dayGap, offsetDate, weekStart } from './dates.ts'
 import type { Area, Priority, Task, Workspace } from './model.ts'
+import { insightTitle } from './learning.ts'
+import { followDate } from './waiting.ts'
 import { deliveries, sourceName } from './selectors.ts'
 import { asDate, endOfMonth, nextDate } from './recurrence.ts'
 
 export interface Entry {
   key: string
   id: string
-  kind: 'task' | 'goal' | 'delivery' | 'milestone'
+  kind: 'insight' | 'task' | 'goal' | 'delivery' | 'milestone'
   title: string
   detail: string
   due: string
@@ -15,6 +17,7 @@ export interface Entry {
   task?: Task
   milestoneId?: string
   projected?: boolean
+  followUp?: string
 }
 export function agendaEntries(w: Workspace) {
   const hidden = new Set(w.projects.filter((p) => p.archived).map((p) => p.id))
@@ -26,6 +29,7 @@ export function agendaEntries(w: Workspace) {
       kind: 'task',
       id: task.id,
       task,
+      followUp: followDate(task) || undefined,
       title: task.title,
       detail: sourceName(w, task.source),
       area: task.area,
@@ -59,6 +63,19 @@ export function agendaEntries(w: Workspace) {
       priority: g.priority || 'medium',
     })
   }
+  for (const i of w.insights || []) {
+    if (i.reviewOn)
+      rows.push({
+        key: 'insight/' + i.id,
+        id: i.id,
+        kind: 'insight',
+        title: insightTitle(i),
+        detail: '随手记复习',
+        area: 'study',
+        due: i.reviewOn,
+        priority: 'medium',
+      })
+  }
   return rows
 }
 export const effectiveDate = (s: string) => (s.length === 7 ? endOfMonth(s) : s)
@@ -82,7 +99,13 @@ export function agendaOrder(order: keyof typeof orderLabels, today: string) {
       (a.task?.time || '24:00').localeCompare(b.task?.time || '24:00')
     if (order === 'due') return date || priority
     if (order === 'priority') return priority || date
-    return group(d1) - group(d2) || priority || date
+    const first = (due: string, follow?: string) =>
+      follow && (!due || follow < due) ? follow : due
+    return (
+      group(first(d1, a.followUp)) - group(first(d2, b.followUp)) ||
+      priority ||
+      date
+    )
   }
 }
 export function calendarDays(anchor: string, month: boolean) {
@@ -97,6 +120,19 @@ export function calendarDays(anchor: string, month: boolean) {
   return Array.from({ length: count }, (_, i) => offsetDate(i, first))
 }
 
+export const followOnly = (r: Entry) =>
+  !!r.followUp && r.due === r.followUp && r.due !== r.task?.due
+
+// Collapse contact and deadline in a range while keeping each occurrence on its own day.
+export function rangeEntries(rows: Entry[]) {
+  const deadlines = new Set(
+    rows
+      .filter((r) => !r.projected && r.task && !followOnly(r))
+      .map((r) => r.id),
+  )
+  return rows.filter((r) => !followOnly(r) || !deadlines.has(r.id))
+}
+
 // Project future repetitions into the visible window without storing speculative tasks.
 export function onCalendar(entries: Entry[], days: string[]) {
   const buckets = new Map(days.map((d) => [d, [] as Entry[]]))
@@ -104,11 +140,27 @@ export function onCalendar(entries: Entry[], days: string[]) {
   for (const row of entries) {
     buckets.get(row.due)?.push(row)
     const t = row.task
+    if (row.followUp && row.followUp !== row.due)
+      buckets
+        .get(row.followUp)
+        ?.push({
+          ...row,
+          key: row.key + '/follow/' + row.followUp,
+          due: row.followUp,
+        })
     if (!t?.repeat || !t.due || t.due >= last) continue
     const anchorDay = t.anchorDay || asDate(t.due).getDate()
     let due = nextDate(t, days[0])
     while (due && due <= last) {
-      buckets.get(due)?.push({ ...row, due, projected: true })
+      buckets
+        .get(due)
+        ?.push({
+          ...row,
+          due,
+          followUp: undefined,
+          key: row.key + '/repeat/' + due,
+          projected: true,
+        })
       due = nextDate({ due, repeat: t.repeat, anchorDay }, due)
     }
   }

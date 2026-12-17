@@ -1,4 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
+import { ExperienceIntro } from './Experience'
+import type { Experience } from '../../domain/model'
+import { same } from '../../domain/cloud'
 import { active } from '../../domain/selectors'
 import { dateKey } from '../../domain/dates'
 import type { Project } from '../../domain/model'
@@ -38,6 +41,10 @@ export function ProjectEditor({
   prompt?: string
 }) {
   const project = useWorkspace((s) => s.data.projects.find((p) => p.id === id))
+  const [original] = useState(project)
+  const [experience, setExperience] = useState<Experience>(
+    project?.experience || {},
+  )
   const [color, setColor] = useState(() => project?.color || nextColor())
   const [start, setStart] = useState(project?.start || dateKey())
   const [name, setName] = useState(project?.name || '')
@@ -95,7 +102,12 @@ export function ProjectEditor({
       input?.reportValidity()
       return
     }
+    if (id && (!project || !same(original, project) || project.archived))
+      return notify('项目已更改，请先核对最新版')
     const next: Project = {
+      experience: Object.values(experience).some(Boolean)
+        ? experience
+        : undefined,
       id: id || crypto.randomUUID(),
       name: value('name'),
       stages: names,
@@ -186,6 +198,7 @@ export function ProjectEditor({
           autoFocus
         />
       </label>
+      <ExperienceIntro value={experience} change={setExperience} />
       <div className="colorChoices" role="group" aria-label="项目颜色">
         项目颜色
         {[
@@ -337,7 +350,7 @@ export function ProjectEditor({
           />
         </label>
         <label>
-          总进度（%）
+          手填总进度（%）
           <input
             name="progress"
             type="number"

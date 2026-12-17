@@ -1,3 +1,6 @@
+import { active, projectOrder } from '../../domain/selectors'
+import { InsightReminder } from '../notes/Insights'
+import { ProjectBrief } from '../work/ProjectBrief'
 import { useState } from 'react'
 import { Icon } from '../../components/Icon'
 import {
@@ -57,7 +60,9 @@ export function MobileToday({ now }: { now: number }) {
     agendaOrder('priority', selected),
   )
   const late = rows.filter((r) => r.due && effectiveDate(r.due) < today)
-  const upcoming = rows.filter((r) => !r.due || effectiveDate(r.due) > today)
+  const upcoming = rows.filter(
+    (r) => r.followUp !== today && (!r.due || effectiveDate(r.due) > today),
+  )
   const done = workspace.tasks.filter(
     (t) => t.completedOn === selected && t.done,
   ).length
@@ -145,6 +150,13 @@ export function MobileToday({ now }: { now: number }) {
         <span>说一句，安排任务或目标</span>
         <Icon name="arrow" />
       </button>
+      {selected === today && <InsightReminder today={today} />}
+      {selected === today && (
+        <ProjectBrief
+          p={active(workspace).sort(projectOrder)[0]}
+          today={today}
+        />
+      )}
       {selected === today && late.length > 0 && section('已逾期', late, 3)}
       {section(
         selected === today ? '今日待办' : '当日待办',

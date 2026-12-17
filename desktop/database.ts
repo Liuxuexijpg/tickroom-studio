@@ -5,7 +5,14 @@ import type { Workspace } from '../src/domain/model.ts'
 import type { DatabaseState } from '../src/domain/desktop.ts'
 
 // Each collection has its own row order. Object keys and entity ids survive a round-trip.
-const lists = ['projects', 'tasks', 'goals', 'topics', 'sessions'] as const
+const lists = [
+  'projects',
+  'tasks',
+  'goals',
+  'topics',
+  'sessions',
+  'insights',
+] as const
 const maps = ['notes', 'noteLinks', 'reviews', 'drafts', 'reports'] as const
 const tables = [...lists, ...maps]
 type Collection = (typeof tables)[number]
@@ -51,6 +58,11 @@ export class WorkspaceDatabase {
         throw Error('无法识别数据库或版本过新，已停止写入。')
       if (this.db.prepare('PRAGMA quick_check').get()?.quick_check !== 'ok')
         throw Error('数据库完整性检查未通过。')
+      // Additive migration for databases created before the review library.
+      if (!create)
+        this.db.exec(
+          'CREATE TABLE IF NOT EXISTS insights (id TEXT PRIMARY KEY, position INTEGER NOT NULL, body TEXT NOT NULL CHECK(json_valid(body))) STRICT',
+        )
       this.cached = this.read()
       this.db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;')
     } catch (err) {
@@ -105,6 +117,7 @@ export class WorkspaceDatabase {
           .all()
       for (const table of lists) {
         const list = all(table)
+        if (!list.length && table === 'insights' && !data.hasInsights) continue
         if (!list.length && table === 'goals' && !data.hasGoals) continue
         data[table] = list.map((row) => JSON.parse(String(row.body)))
       }
@@ -116,6 +129,7 @@ export class WorkspaceDatabase {
           records.map((row) => [row.id, JSON.parse(String(row.body))]),
         )
       }
+      delete data.hasInsights
       delete data.hasGoals
       delete data.hasNoteLinks
       return {
@@ -153,6 +167,7 @@ export class WorkspaceDatabase {
     const previous = this.cached.data
     const settings: Record<string, unknown> = {
       ...data,
+      hasInsights: data.insights !== undefined,
       hasGoals: data.goals !== undefined,
       hasNoteLinks: data.noteLinks !== undefined,
     }

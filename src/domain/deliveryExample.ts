@@ -111,6 +111,19 @@ export function deliveryExample(now = new Date()): Workspace {
   const project: Project = {
     id,
     name: '星港仓储协同平台',
+    experience: {
+      alias: '某物流企业仓储协同平台',
+      domain: '仓储与物流',
+      role: '接口开发工程师',
+      scale: '两个试点仓库',
+      scope: '库存同步、异常回执处理与联调验证',
+      stack: '接口幂等、链路追踪',
+      challenge: '网络超时后，同一出库回执可能导致重复扣减。',
+      action: '模拟超时和乱序场景，核对库存流水并复现重复扣减。',
+      outcome: '已定位问题并提交复现记录，修复后的回归结果待确认。',
+      evidence: '联调记录 · 出库回执',
+      growth: '按业务单据核验最终库存，避免只看接口响应是否成功。',
+    },
     color: '#3966dd',
     stages,
     stageIds,
@@ -316,7 +329,7 @@ export function deliveryExample(now = new Date()): Workspace {
   )
   task(
     8,
-    1,
+    2,
     '等 ERP 团队补发异常样单',
     'task',
     '补充跨日重试、部分出库、回执乱序三组数据。',
@@ -324,6 +337,11 @@ export function deliveryExample(now = new Date()): Workspace {
     'high',
     30,
   )
+  tasks[tasks.length - 1].waiting = {
+    contact: 'ERP 团队',
+    material: '异常样单（跨日重试、部分出库和回执乱序）',
+    followUp: day(1),
+  }
   task(
     8,
     2,
@@ -459,6 +477,24 @@ export function deliveryExample(now = new Date()): Workspace {
     ...blankWorkspace(),
     seedDay: dateKey(now),
     projects: [project],
+    insights: [
+      {
+        id: 'sample-idea',
+        created: day(-1),
+        kind: 'meeting',
+        text: '接口返回成功，库存就一定正确吗？',
+        background: '复查联调差异时，有一笔出库记录出现了两次。',
+        principle: '用业务数据验证重试后的最终状态。',
+        source: '联调评审会',
+        question: '怎样设计一条能暴露重复扣减的回归用例？',
+        action: '把异常重试纳入验收检查表',
+        tags: '联调，幂等',
+        projectId: id,
+        note,
+        reviewOn: day(0),
+        reviews: [],
+      },
+    ],
     tasks,
     notes: {
       [note]:

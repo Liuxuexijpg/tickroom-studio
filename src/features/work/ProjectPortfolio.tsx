@@ -1,3 +1,4 @@
+import { StepLink } from './ProjectBrief'
 import { TaskFocus } from '../../components/TaskFocus'
 import { ExampleEntry } from './ExampleEntry'
 import { useState } from 'react'
@@ -12,7 +13,8 @@ import {
 } from '../../domain/model'
 import {
   deliveries,
-  nextTask,
+  projectStep,
+  projectFacts,
   projectOrder,
   status,
 } from '../../domain/selectors'
@@ -192,7 +194,9 @@ export function ProjectPortfolio() {
           <span>最近验收 / 交付</span>
         </div>
         {list.map((p) => {
-          const task = nextTask(w, p)
+          const step = projectStep(w, p),
+            task = step.task,
+            facts = projectFacts(w, p)
           return (
             <article
               className={
@@ -239,8 +243,11 @@ export function ProjectPortfolio() {
                       }}
                     />
                   </i>
-                  {p.progress}%
+                  手填 {facts.manual}
                 </span>
+                <small>
+                  本阶段 {facts.stage} · 验收 {facts.accepted}
+                </small>
               </div>
               <div>
                 <span className="mobileField">下一步任务</span>
@@ -263,11 +270,11 @@ export function ProjectPortfolio() {
                   </>
                 ) : (
                   <>
-                    <small>
-                      {w.tasks.some((t) => t.source === p.id && !t.done)
-                        ? '剩余任务均在等待'
-                        : '暂无待执行任务'}
-                    </small>
+                    {p.archived ? (
+                      <small>已归档</small>
+                    ) : (
+                      <StepLink p={p} step={step} />
+                    )}
                     {!p.archived && (
                       <button
                         className="link blue"
