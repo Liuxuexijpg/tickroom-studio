@@ -375,7 +375,11 @@ export function InsightEditor({
       </div>
     )
   }
-  const taskOptions = w.tasks.filter((t) => t.source === i.projectId)
+  const taskOptions = w.tasks.filter((t) =>
+    i.projectId
+      ? t.source === i.projectId
+      : t.id === i.taskId || !w.projects.some((p) => p.id === t.source),
+  )
   const projectOptions = w.projects.filter(
     (p) => !p.archived || p.id === i.projectId,
   )
@@ -563,14 +567,16 @@ export function InsightEditor({
           </select>
         </label>
       </div>
-      {i.projectId && (
+      {(i.projectId || taskOptions.length > 0) && (
         <label>
           关联任务
           <select
             value={i.taskId || ''}
             onChange={(e) => change({ taskId: e.target.value || undefined })}
           >
-            <option value="">仅关联项目</option>
+            <option value="">
+              {i.projectId ? '仅关联项目' : '暂不关联任务'}
+            </option>
             {taskOptions.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.title}

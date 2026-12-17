@@ -91,7 +91,7 @@ function persist(data: Workspace, restore = false) {
 }
 function trySave(data: Workspace) {
   if (cloud) {
-    queueCloud()
+    queueCloud(data)
     return
   }
   try {

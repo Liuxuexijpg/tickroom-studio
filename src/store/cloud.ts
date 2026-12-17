@@ -1,3 +1,11 @@
+import { deviceCopy, offlineReady, replaceCopy } from './offline'
+import {
+  deviceKey,
+  sealDevice,
+  unsealDevice,
+  type LocalKey,
+} from '../domain/offline'
+import { taskConflicts, type TaskCollision } from '../domain/conflicts'
 import { create } from 'zustand'
 import { changes, merge, same, type Snapshot } from '../domain/cloud'
 import type { Workspace } from '../domain/model'
@@ -9,6 +17,7 @@ export const cloud =
 type Phase =
   | 'loading'
   | 'login'
+  | 'locked'
   | 'ready'
   | 'saving'
   | 'network'
@@ -16,6 +25,10 @@ type Phase =
   | 'failed'
   | 'expired'
 interface State {
+  identity?: string
+  device: 'none' | 'locked' | 'saving' | 'saved' | 'error'
+  deviceProblem: string
+  collisions?: TaskCollision[]
   account?: number
   phase: Phase
   name: string
@@ -26,6 +39,8 @@ interface State {
 }
 export const useCloud = create<State>(() => ({
   phase: 'loading',
+  device: 'none',
+  deviceProblem: '',
   name: '',
   setup: false,
   problem: '',
@@ -57,6 +72,7 @@ export async function api<T>(
       ...(body
         ? { 'Content-Type': 'application/json', 'X-Tickroom': '1' }
         : {}),
+      ...(get().identity ? { 'X-Tickroom-Identity': get().identity! } : {}),
       ...(get().account ? { 'X-Tickroom-Account': String(get().account) } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
@@ -95,6 +111,112 @@ let request:
       data: Workspace
     }
   | undefined
+let otherVersion: Snapshot | undefined
+let unlocked: LocalKey | undefined
+let deviceStamp: string | undefined
+let savingCopy = Promise.resolve(),
+  copyVersion = 0
+function saveCopy(data: Workspace) {
+  if (!unlocked || !base) return
+  const secret = unlocked,
+    snapshot = base
+  const { name, account, identity } = get()
+  if (!name || !account || !identity) return
+  const ticket = ++copyVersion
+  set({ device: 'saving', deviceProblem: '' })
+  savingCopy = savingCopy
+    .then(async () => {
+      if (ticket !== copyVersion || unlocked !== secret) return
+      const encrypted = await sealDevice(
+        secret,
+        { name, account, identity },
+        snapshot,
+        data,
+      )
+      if (ticket !== copyVersion || unlocked !== secret) return
+      await replaceCopy(deviceStamp, encrypted)
+      deviceStamp = encrypted.stamp
+      if (ticket === copyVersion) set({ device: 'saved' })
+    })
+    .catch((e: unknown) => {
+      if (ticket === copyVersion)
+        set({
+          device: 'error',
+          deviceProblem:
+            e instanceof Error && e.message.includes('另一窗口')
+              ? e.message
+              : '本机副本保存失败，请检查设备空间，先不要关闭页面。',
+        })
+    })
+}
+export async function enableOffline(password: string) {
+  if (
+    get().device !== 'none' ||
+    !base ||
+    get().pending ||
+    get().phase !== 'ready' ||
+    !get().identity
+  )
+    throw Error('请联网刷新并等待当前账号同步完成。')
+  await offlineReady()
+  const secret = await deviceKey(password)
+  if (
+    get().device !== 'none' ||
+    !base ||
+    get().pending ||
+    get().phase !== 'ready' ||
+    stopped
+  )
+    throw Error('工作区有变更，请同步后再试。')
+  unlocked = secret
+  saveCopy(client.read())
+  await savingCopy
+  if (get().device === 'error') throw Error(get().deviceProblem)
+}
+export async function unlockOffline(password: string) {
+  const saved = await deviceCopy()
+  if (!saved || saved.stamp !== deviceStamp)
+    throw Error('离线副本已更改，请刷新后再试。')
+  const { data, current, secret } = await unsealDevice(saved, password).catch(
+    () => {
+      throw Error('离线口令不正确，或本机副本无法读取。未修改原文件。')
+    },
+  )
+  base = data.base
+  unlocked = secret
+  request = undefined
+  client.write(current)
+  set({
+    name: data.name,
+    identity: data.identity,
+    account: data.account,
+    revision: data.base.revision,
+    phase: 'network',
+    pending: data.patch.length > 0,
+    problem: '正在连接个人云…',
+    device: 'saved',
+    deviceProblem: '',
+  })
+  void flush()
+}
+export async function removeOffline() {
+  if (get().pending || get().device === 'saving')
+    throw Error('请先同步尚未提交的内容。')
+  await savingCopy
+  if (get().pending || get().device === 'saving')
+    throw Error('工作区有变更，请稍后重试。')
+  const stamp = deviceStamp
+  const secret = unlocked
+  unlocked = undefined
+  try {
+    if (stamp) await replaceCopy(stamp)
+  } catch {
+    unlocked = secret
+    throw Error('无法移除副本，可能已在别处更新。请重新打开后核对。')
+  }
+  deviceStamp = undefined
+  set({ device: 'none', deviceProblem: '' })
+}
 function hold(error: unknown) {
   const expired = error instanceof HttpError && error.status === 401
   set({
@@ -115,21 +237,42 @@ function accept(state: Snapshot) {
   base = state
   request = undefined
   client.write(state.data)
-  set({ phase: 'ready', pending: false, revision: state.revision, problem: '' })
+  otherVersion = undefined
+  set({
+    phase: 'ready',
+    pending: false,
+    revision: state.revision,
+    problem: '',
+    collisions: undefined,
+  })
+  saveCopy(state.data)
 }
-export async function openCloud() {
+export async function openCloud(checkDevice = false) {
   set({ phase: 'loading', problem: '' })
+  if (checkDevice) {
+    try {
+      const saved = await deviceCopy()
+      if (saved) {
+        deviceStamp = saved.stamp
+        set({ phase: 'locked', device: 'locked' })
+        return
+      }
+    } catch {
+      // Private browsing and disabled IndexedDB still support the online workspace.
+    }
+  }
   try {
     const session = await api<{
       name: string | null
       account: number | null
+      identity?: string
       setup: boolean
     }>('session')
     if (!session.name || !session.account) {
       set({ phase: 'login', setup: session.setup, name: '' })
       return
     }
-    set({ account: session.account })
+    set({ account: session.account, identity: session.identity })
     const snapshot = await fetchSnapshot()
     if (!snapshot) throw Error()
     set({ name: session.name, setup: false })
@@ -145,8 +288,16 @@ export async function login(name: string, password: string, code?: string) {
       password,
       code,
     })
-    if (get().pending && base) {
-      if (info.name !== get().name) throw Error()
+    if ((get().pending || unlocked) && base) {
+      const session = await api<{ account: number; identity?: string }>(
+        'session',
+      )
+      if (
+        info.name !== get().name ||
+        session.account !== get().account ||
+        session.identity !== get().identity
+      )
+        throw new HttpError(401)
       set({ phase: 'saving', problem: '' })
       await flush()
     } else await openCloud()
@@ -158,6 +309,7 @@ export async function logout(others = false) {
   if (get().pending || (pumping && get().phase === 'saving'))
     throw Error('请先处理待同步的更改。')
   try {
+    if (!others && unlocked) await removeOffline()
     await api(others ? 'logout-others' : 'logout', 'POST', {})
     if (!others) {
       stopped = true
@@ -185,7 +337,7 @@ export function connectCloud(binding: Binding) {
   if (started || !cloud) return
   client = binding
   started = true
-  void openCloud()
+  void openCloud(true)
   const tick = () => {
     if (document.visibilityState !== 'hidden') void flush()
   }
@@ -199,16 +351,24 @@ export function connectCloud(binding: Binding) {
     else tick()
   })
   window.addEventListener('beforeunload', (e) => {
-    if (get().pending) {
+    if (
+      get().device === 'saving' ||
+      (get().pending && get().device !== 'saved')
+    ) {
       e.preventDefault()
       e.returnValue = true
     }
   })
   window.setInterval(tick, 6000)
 }
-export function queueCloud() {
+export function queueCloud(data: Workspace) {
   if (!base) throw Error('未连接')
   version++
+  saveCopy(data)
+  if (get().phase === 'conflict' && otherVersion)
+    set({
+      collisions: taskConflicts(base.data, data, otherVersion.data)?.collisions,
+    })
   if (!['expired', 'conflict'].includes(get().phase))
     set({ pending: true, phase: 'saving', problem: '' })
   else set({ pending: true })
@@ -219,7 +379,7 @@ async function sync() {
   if (
     !base ||
     stopped ||
-    ['expired', 'conflict', 'loading', 'login'].includes(get().phase)
+    ['expired', 'conflict', 'loading', 'locked', 'login'].includes(get().phase)
   )
     return
   try {
@@ -248,6 +408,7 @@ async function sync() {
         base = { revision: saved.revision, data }
         request = undefined
         const more = client.read() !== data
+        saveCopy(client.read())
         set({
           revision: saved.revision,
           phase: more ? 'saving' : 'ready',
@@ -260,8 +421,11 @@ async function sync() {
         if (!fresh) throw Error()
         const combined = merge(base.data, client.read(), fresh.data)
         if (!combined) {
+          otherVersion = fresh
           set({
             phase: 'conflict',
+            collisions: taskConflicts(base.data, client.read(), fresh.data)
+              ?.collisions,
             problem: '同一项在其他设备有改动，已暂停提交。',
           })
           return
@@ -273,6 +437,7 @@ async function sync() {
         base = fresh
         request = undefined
         client.write(combined)
+        saveCopy(combined)
         set({ revision: base.revision, phase: 'saving', pending: true })
       }
     } else {
@@ -304,6 +469,36 @@ export async function flush() {
     }
   })
   return pumping
+}
+export async function chooseConflicts(
+  mine: Set<string>,
+  expected: TaskCollision[],
+) {
+  if (pumping) await pumping
+  if (
+    !base ||
+    !otherVersion ||
+    get().phase !== 'conflict' ||
+    get().collisions !== expected
+  )
+    throw Error('内容已更改，请重新核对。')
+  const choice = taskConflicts(base.data, client.read(), otherVersion.data)
+  if (!choice || !same(choice.collisions, expected))
+    throw Error('内容已更改，请重新核对。')
+  const data = choice.resolve(mine)
+  base = otherVersion
+  otherVersion = undefined
+  request = undefined
+  client.write(data)
+  set({
+    phase: 'saving',
+    pending: true,
+    revision: base.revision,
+    problem: '',
+    collisions: undefined,
+  })
+  queueCloud(data)
+  await flush()
 }
 export async function discardAndRefresh() {
   const stamp = version

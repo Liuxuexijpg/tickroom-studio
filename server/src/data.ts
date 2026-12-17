@@ -16,6 +16,7 @@ const snapshotDay = new Intl.DateTimeFormat('sv-SE', {
 export async function migrate(db: Database) {
   for (const statement of [
     'CREATE TABLE IF NOT EXISTS accounts (id integer PRIMARY KEY, name text UNIQUE NOT NULL, salt text NOT NULL, password_hash text NOT NULL)',
+    'ALTER TABLE accounts ADD COLUMN IF NOT EXISTS sync_id uuid NOT NULL DEFAULT gen_random_uuid()',
     'CREATE TABLE IF NOT EXISTS logins (digest text PRIMARY KEY, account integer NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, expires timestamptz NOT NULL)',
     'CREATE TABLE IF NOT EXISTS workspace_snapshots (owner integer NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, day date NOT NULL, revision integer NOT NULL, saved_at timestamptz NOT NULL DEFAULT now(), body jsonb NOT NULL, PRIMARY KEY(owner,day))',
     'CREATE TABLE IF NOT EXISTS feedback_books (owner integer PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, revision integer NOT NULL CHECK(revision>0), body jsonb NOT NULL)',
@@ -74,8 +75,8 @@ export function repository(db: Database) {
       )
     },
     session: (digest: string) =>
-      first<Identity>(
-        'SELECT a.id,a.name FROM logins l JOIN accounts a ON l.account=a.id WHERE digest=$1 AND expires>now()',
+      first<Identity & { identity: string }>(
+        'SELECT a.id,a.name,a.sync_id AS identity FROM logins l JOIN accounts a ON l.account=a.id WHERE digest=$1 AND expires>now()',
         digest,
       ),
     logout: (digest: string) =>

@@ -15,6 +15,7 @@ import { once } from 'node:events'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { execFileSync } from 'node:child_process'
+import { offline } from './offline.mjs'
 import assert from 'node:assert/strict'
 import { createApp } from '../src/app.ts'
 import { digest } from '../src/auth.ts'
@@ -122,7 +123,8 @@ try {
     if (process.env.SCREEN_DIR)
       await page.screenshot({
         path: join(process.env.SCREEN_DIR, name + '.png'),
-        fullPage: true,
+        fullPage: !(await page.locator('dialog[open]').count()),
+        animations: 'disabled',
       })
     assert.ok(extra <= 1, name + ' overflow ' + extra)
   }
@@ -331,6 +333,7 @@ try {
     issues,
     devices,
   })
+  await offline({ desktop, android, snapshot })
   await android.getByRole('button', { name: '退出其他设备' }).evaluate((el) => {
     window.confirm = () => true
     el.click()

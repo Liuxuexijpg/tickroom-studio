@@ -20,9 +20,10 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          ui: ['react', 'react-dom', 'zustand'],
-          validation: ['zod'],
+        manualChunks(id) {
+          if (/\/node_modules\/(react-dom|react|scheduler|zustand)\//.test(id))
+            return 'ui'
+          if (id.includes('/node_modules/zod/')) return 'validation'
         },
       },
     },

@@ -406,3 +406,117 @@
     padding-inline: 0;
   }
 }
+.cloudWarning {
+  max-height: 66dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.offlineNotice {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--sub);
+  background: var(--panel);
+  font-size: 13px;
+  padding: 3px 12px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.offlineNotice button {
+  min-height: 34px;
+}
+.cloudSheet details,
+.deviceSettings {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 16px;
+}
+.deviceSettings {
+  width: 100%;
+  min-width: 0;
+}
+.deviceSettings summary,
+.cloudSheet summary,
+.resolveTasks summary {
+  cursor: pointer;
+  color: var(--blue);
+  font-weight: 600;
+  font-size: 14px;
+}
+.deviceSettings summary span {
+  color: var(--sub);
+  font-size: 12px;
+  margin-left: 8px;
+  font-weight: 400;
+}
+.deviceSettings form {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.deviceSettings label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  flex: 1 1 205px;
+  min-width: 0;
+}
+.deviceSettings label input {
+  width: 100%;
+  min-width: 0;
+}
+.resolveTasks {
+  flex: 1 1 100%;
+  width: min(520px, 80vw);
+  font-size: 13px;
+}
+.resolveTasks fieldset {
+  margin: 8px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+  min-width: 0;
+}
+.resolveTasks legend {
+  color: var(--sub);
+}
+.resolveTasks label {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  padding: 9px;
+  cursor: pointer;
+}
+.resolveTasks label:has(:checked) {
+  border-color: var(--blue);
+}
+.resolveTasks label > span {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  color: var(--sub);
+}
+.resolveTasks label b {
+  color: var(--ink);
+  font-size: 14px;
+}
+.resolveTasks label > input[type='radio'] {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--blue);
+}
+.cloudWarning:has(.resolveTasks[open]) {
+  width: min(540px, 94vw);
+}

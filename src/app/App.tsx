@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { cloud } from '../store/cloud'
-import { CloudBadge } from '../features/cloud/CloudGate'
+import { CloudBadge, OfflineNotice } from '../features/cloud/CloudGate'
 import { MobileToday, MobileTabs } from '../features/cloud/MobileToday'
 import { useDesktop, VersionBadge } from '../features/notes/DesktopSettings'
 import { AgendaPage, Reminder } from '../features/agenda/AgendaPage'
@@ -324,6 +324,7 @@ export default function App() {
       <Topbar now={now} />
       <main className="main">
         <div className="scroll" key={page + String(preview)}>
+          {cloud && <OfflineNotice />}
           {preview && (page === 'settings' || page === 'family') ? (
             <section className="surface pad">
               <h2>联调示例</h2>

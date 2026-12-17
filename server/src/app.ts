@@ -84,7 +84,11 @@ export async function createApp({
   const signedIn = async (req: FastifyRequest) => {
     const account = await data.session(sessionId(req))
     const expected = req.headers['x-tickroom-account']
-    if (expected !== undefined && expected !== String(account?.id))
+    const identity = req.headers['x-tickroom-identity']
+    if (
+      (identity !== undefined && identity !== account?.identity) ||
+      (expected !== undefined && expected !== String(account?.id))
+    )
       return undefined
     return account
   }
@@ -97,6 +101,7 @@ export async function createApp({
     return {
       name: current?.name ?? null,
       account: current?.id ?? null,
+      ...(current ? { identity: current.identity } : {}),
       setup: !current && !(await data.owner()),
     }
   })
@@ -142,6 +147,8 @@ export async function createApp({
     }
   })
   app.post('/api/logout', async (req, res) => {
+    if (req.headers['x-tickroom-account'] && !(await signedIn(req)))
+      return res.code(401).send({})
     await data.logout(sessionId(req))
     res.clearCookie(cookieName, cookieOptions)
     return { ok: true }
@@ -218,8 +225,8 @@ export async function createApp({
       '.png': 'image/png',
     }
     // Enumerate only shipped public assets. No request path is ever passed to fs.
+    const assets: string[] = ['/']
     for (const name of [
-      'sw.js',
       'manifest.webmanifest',
       'hourglass.svg',
       'icon-192.png',
@@ -230,12 +237,23 @@ export async function createApp({
       const type = mime[extname(name)]
       if (!type || !/^(assets\/)?[a-zA-Z0-9._-]+$/.test(name)) continue
       const file = readFileSync(join(root, name))
+      assets.push('/' + name)
       app.get('/' + name, async (_req, res) => {
         if (name.startsWith('assets/'))
           res.header('Cache-Control', 'public, max-age=31536000, immutable')
         return res.type(type).send(file)
       })
     }
+    const worker = readFileSync(join(root, 'sw.js'), 'utf8').replace(
+      /\/\*SHELL_MANIFEST\*\/\s*null/,
+      JSON.stringify({
+        assets,
+        key: digest(markup + JSON.stringify(assets)).slice(0, 24),
+      }),
+    )
+    app.get('/sw.js', async (_req, res) =>
+      res.type('application/javascript').send(worker),
+    )
   }
   return app
 }

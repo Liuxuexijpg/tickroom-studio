@@ -97,6 +97,21 @@ test('云端首次设置、认证、跨端保存、恢复、注销和并发保�
   ])
     assert.ok(raw.includes(mark))
   const one = raw.split(';')[0]
+  const { identity } = (await request('session', 'GET', one)).json()
+  assert.match(identity, /^[a-f0-9-]{36}$/)
+  for (const url of ['workspace', 'feedback', 'family', 'snapshots']) {
+    const result = await app.inject({
+      method: 'GET',
+      url: '/api/' + url,
+      headers: {
+        host: 'test.invalid',
+        cookie: one,
+        'x-tickroom-account': '1',
+        'x-tickroom-identity': randomUUID(),
+      },
+    })
+    assert.equal(result.statusCode, 401)
+  }
   assert.equal(
     (await request('login', 'POST', '', { ...account, code })).statusCode,
     401,

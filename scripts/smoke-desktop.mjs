@@ -278,8 +278,39 @@ try {
     vault: '测试仓库',
     files: ['自定义/日报与周报/' + files[0]],
   })
+  const message = await page.evaluate(
+    async () =>
+      (
+        await window.tickroom.feedback({
+          kind: 'create',
+          revision: 0,
+          title: '仅供本机测试的建议',
+          area: '系统设置',
+          type: 'improve',
+          priority: 'medium',
+          description: '保存到独立文件',
+        })
+      ).value,
+  )
+  assert.equal(message.items[0].number, 1)
+  const points = await page.evaluate(
+    async () => (await window.tickroom.snapshots()).value,
+  )
+  assert.ok(points.length >= 1)
+  assert.ok(
+    (
+      await page.evaluate(
+        async (day) => (await window.tickroom.snapshot(day)).value,
+        points[0].day,
+      )
+    ).data.tasks,
+  )
   await app.close()
   await launch()
+  assert.deepEqual(
+    await page.evaluate(async () => (await window.tickroom.feedback()).value),
+    message,
+  )
   assert.equal((await runtime()).preferences.autoCheck, false)
   assert.equal((await read()).data.tasks.length, 2)
   assert.equal(
@@ -306,6 +337,7 @@ try {
   const json = readFileSync(exported, 'utf8')
   const saved = JSON.parse(json)
   assert.equal(saved.workspace.tasks.length, 2)
+  assert.equal(JSON.stringify(saved).includes('仅供本机测试的建议'), false)
   assert.equal(saved.workspace.obsidianVault, '测试仓库')
   assert.equal(Object.values(saved.workspace.reports).length, 1)
   assert.ok(

@@ -13,6 +13,7 @@ import {
   useCloud,
 } from '../../store/cloud'
 import { personalWorkspace, navigate } from '../../store/workspace'
+import { DeviceSettings, LocalUnlock, ResolveTasks } from './Offline'
 import { exportBackup } from '../../domain/backup'
 
 let invitation = '',
@@ -51,7 +52,9 @@ function Login() {
             <small>TICKROOM STUDIO</small>
           </div>
         </header>
-        {phase === 'loading' ? (
+        {phase === 'locked' ? (
+          <LocalUnlock />
+        ) : phase === 'loading' ? (
           <p role="status">正在连接个人工作区…</p>
         ) : failed ? (
           <>
@@ -249,7 +252,8 @@ function Login() {
 }
 
 export function CloudGate({ children }: { children: ReactNode }) {
-  const { phase, problem, pending, name } = useCloud()
+  const { phase, problem, pending, name, device, deviceProblem, collisions } =
+    useCloud()
   const [alert, setAlert] = useState('')
   useEffect(() => {
     if (cloud) document.body.classList.add('cloudMode')
@@ -258,13 +262,27 @@ export function CloudGate({ children }: { children: ReactNode }) {
   if (!name || phase === 'expired' || phase === 'login' || phase === 'loading')
     return <Login />
   const conflict = phase === 'conflict'
+  const offline = phase === 'network' && device === 'saved'
   return (
     <>
       {children}
-      {(problem || alert) && (
+      {(!offline || alert) && (problem || alert || deviceProblem) && (
         <aside className="cloudWarning" role="alert">
-          <strong>{pending ? '更改尚未同步，请保留此页面' : '离线查看'}</strong>
-          <span>{alert || problem}</span>
+          <strong>
+            {conflict
+              ? '同步冲突'
+              : deviceProblem
+                ? '本机副本未更新'
+                : pending
+                  ? '更改尚未同步，请保留此页面'
+                  : '暂时离线'}
+          </strong>
+          {(!offline || alert) && (
+            <span>{alert || deviceProblem || problem}</span>
+          )}
+          {conflict && collisions?.length ? (
+            <ResolveTasks items={collisions} />
+          ) : null}
           {pending && (
             <button
               onClick={() => {
@@ -319,8 +337,20 @@ export function CloudGate({ children }: { children: ReactNode }) {
     </>
   )
 }
+export function OfflineNotice() {
+  const { phase, device, pending } = useCloud()
+  if (!cloud || phase !== 'network' || device !== 'saved') return null
+  return (
+    <div className="offlineNotice" role="status">
+      <span>{pending ? '已离线保存，联网后同步' : '正在使用离线副本'}</span>
+      <button className="link blue" onClick={() => void flush()}>
+        重新连接
+      </button>
+    </div>
+  )
+}
 export function CloudBadge() {
-  const { phase } = useCloud()
+  const { phase, device } = useCloud()
   if (!cloud)
     return (
       <button
@@ -340,20 +370,28 @@ export function CloudBadge() {
     >
       <i />
       <span className="cloudWhere">个人云 · </span>
-      {phase === 'ready' ? '已同步' : phase === 'saving' ? '同步中' : '待同步'}
+      {phase === 'ready'
+        ? '已同步'
+        : phase === 'saving'
+          ? '同步中'
+          : phase === 'network' && device === 'saved'
+            ? '离线副本'
+            : '待同步'}
     </button>
   )
 }
 
 export function CloudSettings() {
-  const { name, pending, revision, phase } = useCloud()
+  const { name, pending, revision, phase, device } = useCloud()
   const [info, setInfo] = useState('')
   async function signOut(others = false) {
     if (
       !confirm(
         others
           ? '其他已登录设备将需要重新登录。确定继续？'
-          : '退出当前设备的账号？',
+          : device === 'saved' || device === 'error' || device === 'saving'
+            ? '退出当前设备并移除已解锁的离线副本？'
+            : '退出当前设备的账号？',
       )
     )
       return
@@ -382,7 +420,7 @@ export function CloudSettings() {
         </p>
         <p>
           手机安装可用 Safari 的「分享 → 添加到主屏幕」，或 Chrome
-          的「安装应用」。离线时请不要关闭有未同步更改的页面。
+          的「安装应用」。只有显示「已同步」或「已离线保存」后才适合关闭页面。
         </p>
         <div className="actions">
           <button onClick={() => void flush()}>立即同步</button>
@@ -395,6 +433,7 @@ export function CloudSettings() {
           </button>
         </div>
         {info && <p role="status">{info}</p>}
+        <DeviceSettings />
       </div>
     </Panel>
   )
