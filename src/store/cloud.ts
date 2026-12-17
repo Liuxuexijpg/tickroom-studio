@@ -16,6 +16,7 @@ type Phase =
   | 'failed'
   | 'expired'
 interface State {
+  account?: number
   phase: Phase
   name: string
   setup: boolean
@@ -52,9 +53,12 @@ export async function api<T>(
     redirect: 'error',
     cache: 'no-store',
     signal: AbortSignal.timeout(18000),
-    headers: body
-      ? { 'Content-Type': 'application/json', 'X-Tickroom': '1' }
-      : {},
+    headers: {
+      ...(body
+        ? { 'Content-Type': 'application/json', 'X-Tickroom': '1' }
+        : {}),
+      ...(get().account ? { 'X-Tickroom-Account': String(get().account) } : {}),
+    },
     body: body ? JSON.stringify(body) : undefined,
   })
   if (!response.ok) throw new HttpError(response.status)
@@ -116,13 +120,16 @@ function accept(state: Snapshot) {
 export async function openCloud() {
   set({ phase: 'loading', problem: '' })
   try {
-    const session = await api<{ name: string | null; setup: boolean }>(
-      'session',
-    )
-    if (!session.name) {
+    const session = await api<{
+      name: string | null
+      account: number | null
+      setup: boolean
+    }>('session')
+    if (!session.name || !session.account) {
       set({ phase: 'login', setup: session.setup, name: '' })
       return
     }
+    set({ account: session.account })
     const snapshot = await fetchSnapshot()
     if (!snapshot) throw Error()
     set({ name: session.name, setup: false })

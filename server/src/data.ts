@@ -10,10 +10,14 @@ import type { z } from 'zod'
 export interface Database {
   query(sql: string, params?: unknown[]): Promise<{ rows: unknown[] }>
 }
+const snapshotDay = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: process.env.TICKROOM_TIME_ZONE || 'Asia/Shanghai',
+})
 export async function migrate(db: Database) {
   for (const statement of [
     'CREATE TABLE IF NOT EXISTS accounts (id integer PRIMARY KEY, name text UNIQUE NOT NULL, salt text NOT NULL, password_hash text NOT NULL)',
     'CREATE TABLE IF NOT EXISTS logins (digest text PRIMARY KEY, account integer NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, expires timestamptz NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS workspace_snapshots (owner integer NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, day date NOT NULL, revision integer NOT NULL, saved_at timestamptz NOT NULL DEFAULT now(), body jsonb NOT NULL, PRIMARY KEY(owner,day))',
     'CREATE TABLE IF NOT EXISTS feedback_books (owner integer PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, revision integer NOT NULL CHECK(revision>0), body jsonb NOT NULL)',
     'CREATE INDEX IF NOT EXISTS expiry ON logins (expires)',
     'CREATE TABLE IF NOT EXISTS workspaces (owner integer PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, revision integer NOT NULL DEFAULT 0, body jsonb NOT NULL, before_restore jsonb, operation uuid, saved_at timestamptz NOT NULL DEFAULT now())',
@@ -43,6 +47,11 @@ export function repository(db: Database) {
       owner,
     )
   return {
+    byName: (name: string) =>
+      first<Account>(
+        'SELECT id,name,salt,password_hash FROM accounts WHERE name=$1',
+        name,
+      ),
     owner: () =>
       first<Account>(
         'SELECT id,name,salt,password_hash FROM accounts WHERE id=1',
@@ -83,6 +92,21 @@ export function repository(db: Database) {
         revision,
       )
     },
+    async snapshots(owner: number) {
+      return (
+        await db.query(
+          'SELECT day::text AS day,revision FROM workspace_snapshots WHERE owner=$1 ORDER BY day DESC LIMIT 14',
+          [owner],
+        )
+      ).rows
+    },
+    async snapshot(owner: number, day: string) {
+      return first<{ data: Workspace; savedAt: string }>(
+        'SELECT body AS data,saved_at AS "savedAt" FROM workspace_snapshots WHERE owner=$1 AND day=$2::date',
+        owner,
+        day,
+      )
+    },
     async save(owner: number, payload: Commit) {
       const state = await current(owner)
       if (!state) throw Error('Missing workspace')
@@ -98,12 +122,28 @@ export function repository(db: Database) {
       const body = JSON.stringify(data)
       if (Buffer.byteLength(body) > maxBytes) return { status: 413 }
       const result = await first<{ revision: number }>(
-        'UPDATE workspaces SET revision=revision+1,body=$3::jsonb,operation=$4,before_restore=CASE WHEN $5 THEN body ELSE before_restore END,saved_at=now() WHERE owner=$1 AND revision=$2 RETURNING revision',
+        // All CTEs see the pre-write row. Only the successful compare-and-swap
+        // inserts the day's first recovery point, in the same transaction.
+        `WITH updated AS (
+          UPDATE workspaces SET revision=revision+1,body=$3::jsonb,operation=$4,
+            before_restore=CASE WHEN $5 THEN body ELSE before_restore END,saved_at=now()
+          WHERE owner=$1 AND revision=$2 RETURNING revision
+        ), archived AS (
+          INSERT INTO workspace_snapshots(owner,day,revision,body)
+          SELECT owner,$6::date,revision,body FROM workspaces
+          WHERE owner=$1 AND revision>0 AND EXISTS (SELECT 1 FROM updated)
+            AND NOT EXISTS(SELECT 1 FROM workspace_snapshots WHERE owner=$1 AND day=$6::date)
+          ON CONFLICT DO NOTHING
+        ), pruned AS (
+          DELETE FROM workspace_snapshots WHERE owner=$1 AND EXISTS (SELECT 1 FROM updated)
+          AND day < $6::date - 13
+        ) SELECT revision FROM updated`,
         owner,
         payload.revision,
         body,
         payload.operation,
         !!payload.restore,
+        snapshotDay.format(new Date()),
       )
       if (result) return { status: 200, revision: result.revision }
       const latest = await current(owner)

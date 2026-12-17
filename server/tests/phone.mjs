@@ -1,4 +1,5 @@
 // Starts disposable HTTPS and PostgreSQL fixtures. No connection to a real account or server.
+import { features } from './features.mjs'
 import { chromium, devices } from 'playwright-core'
 import { PGlite } from '@electric-sql/pglite'
 import { createHash, X509Certificate, randomUUID } from 'node:crypto'
@@ -321,6 +322,15 @@ try {
       assert.equal((await snapshotData(android)).tasks.length, 1)
     }
   }
+  await features({
+    desktop,
+    android,
+    origin,
+    browser,
+    snapshot,
+    issues,
+    devices,
+  })
   await android.getByRole('button', { name: '退出其他设备' }).evaluate((el) => {
     window.confirm = () => true
     el.click()

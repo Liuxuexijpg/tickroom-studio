@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { cloud } from '../store/cloud'
 import { CloudBadge } from '../features/cloud/CloudGate'
 import { MobileToday, MobileTabs } from '../features/cloud/MobileToday'
@@ -33,6 +34,9 @@ import { TaskPage } from '../features/work/TaskPage'
 import { ProjectPortfolio } from '../features/work/ProjectPortfolio'
 import { NotesPage, Settings } from '../features/notes/NotesPage'
 import { ArchivePage, AssistantPage } from '../features/reports/ArchivePage'
+const FamilyPage = lazy(() =>
+  import('../features/family/Family').then((m) => ({ default: m.FamilyPage })),
+)
 const Sidebar = memo(function Sidebar() {
   const connection = useConnection()
   const sample = useWorkspace((s) => !!s.preview)
@@ -53,30 +57,33 @@ const Sidebar = memo(function Sidebar() {
       </div>
       <nav>
         <div className="navTitle">工作空间</div>
-        {pages.map(([id, icon, name]) => (
-          <div key={id}>
-            {id === 'ai' && <div className="navTitle">工具</div>}
-            <button
-              title={name}
-              aria-label={name}
-              aria-current={page === id ? 'page' : undefined}
-              className={'nav ' + (page === id ? 'on' : '')}
-              onClick={() => navigate(id)}
-            >
-              <Icon name={icon} />
-              <span>{name}</span>
-              {id === 'settings' && <VersionBadge />}
-              {(id === 'projects' || id === 'today') && (
-                <em>
-                  {id === 'projects'
-                    ? ps.length
-                    : w.tasks.filter((t) => !t.done && !archived.has(t.source))
-                        .length}
-                </em>
-              )}
-            </button>
-          </div>
-        ))}
+        {pages
+          .filter(([id]) => id !== 'family' || (cloud && !sample))
+          .map(([id, icon, name]) => (
+            <div key={id}>
+              {id === 'ai' && <div className="navTitle">工具</div>}
+              <button
+                title={name}
+                aria-label={name}
+                aria-current={page === id ? 'page' : undefined}
+                className={'nav ' + (page === id ? 'on' : '')}
+                onClick={() => navigate(id)}
+              >
+                <Icon name={icon} />
+                <span>{name}</span>
+                {id === 'settings' && <VersionBadge />}
+                {(id === 'projects' || id === 'today') && (
+                  <em>
+                    {id === 'projects'
+                      ? ps.length
+                      : w.tasks.filter(
+                          (t) => !t.done && !archived.has(t.source),
+                        ).length}
+                  </em>
+                )}
+              </button>
+            </div>
+          ))}
       </nav>
       <section className="railProjects">
         <div className="navTitle">我的项目</div>
@@ -235,10 +242,15 @@ const WorkspaceView = memo(function WorkspaceView({
     study: StudyPage,
     notes: NotesPage,
     archive: ArchivePage,
+    family: FamilyPage,
     ai: AssistantPage,
     settings: Settings,
   }[page]
-  return <View />
+  return (
+    <Suspense fallback={<p className="help">正在打开…</p>}>
+      <View />
+    </Suspense>
+  )
 })
 export default function App() {
   useDesktop()
@@ -312,7 +324,7 @@ export default function App() {
       <Topbar now={now} />
       <main className="main">
         <div className="scroll" key={page + String(preview)}>
-          {preview && page === 'settings' ? (
+          {preview && (page === 'settings' || page === 'family') ? (
             <section className="surface pad">
               <h2>联调示例</h2>
               <p>

@@ -1,4 +1,6 @@
-import { cloud, downloadPrevious, useCloud } from '../../store/cloud'
+import { unwrap } from '../../domain/desktop'
+import { workspaceSchema } from '../../domain/backup'
+import { api, cloud, downloadPrevious, useCloud } from '../../store/cloud'
 import { useRef, useState } from 'react'
 import { Panel } from '../../components/Common'
 import { dateKey } from '../../domain/dates'
@@ -10,9 +12,45 @@ export function BackupPanel({ welcome = false }: { welcome?: boolean } = {}) {
   const [pending, setPending] = useState<Workspace | null>(null)
   const [message, setMessage] = useState('')
   const selection = useRef(0)
+  const [snapshots, list] = useState<{ day: string; revision: number }[]>()
+  const [point, choose] = useState('')
+  const [previewOf, setPreviewOf] = useState('')
+  async function findPoints() {
+    try {
+      const rows = desktop
+        ? unwrap(await desktop.snapshots())
+        : await api<{ day: string; revision: number }[]>('snapshots')
+      list(rows)
+      choose(rows[0]?.day || '')
+      setMessage('')
+    } catch {
+      setMessage('无法读取恢复点。请确认存储位置和网络后重试。')
+    }
+  }
+  async function readPoint() {
+    const token = ++selection.current
+    setPending(null)
+    setMessage('')
+    try {
+      const result = desktop
+        ? unwrap(await desktop.snapshot(point))
+        : await api<{ data: Workspace; savedAt: string }>('snapshots/' + point)
+      if (token !== selection.current) return
+      const time = Date.parse(result.savedAt)
+      if (!Number.isFinite(time)) throw Error()
+      preview(
+        exportBackup(workspaceSchema.parse(result.data), time).workspace,
+        point + ' 自动恢复点',
+      )
+    } catch {
+      if (token === selection.current)
+        setMessage('恢复点已变更或损坏，请重新读取。')
+    }
+  }
   const [previewRevision, setPreviewRevision] = useState(-1)
   const revision = useCloud((s) => s.revision)
-  function preview(data: Workspace) {
+  function preview(data: Workspace, from = '') {
+    setPreviewOf(from)
     setPending(data)
     setPreviewRevision(useCloud.getState().revision)
   }
@@ -75,6 +113,42 @@ export function BackupPanel({ welcome = false }: { welcome?: boolean } = {}) {
             )}
           </>
         )}
+        {(cloud || desktop) && !welcome && (
+          <details
+            className="careerIntro"
+            onToggle={(e) => {
+              if (e.currentTarget.open) void findPoints()
+            }}
+          >
+            <summary>自动恢复点 · 近 14 天</summary>
+            <p>
+              每天首次修改前保留一份已有的个人工作区。与数据存放在同一台机器，不含家庭空间、反馈或外部笔记。请定期另存
+              JSON。
+            </p>
+            {snapshots?.length ? (
+              <div className="actions">
+                <select
+                  aria-label="选择自动恢复点"
+                  value={point}
+                  onChange={(e) => {
+                    selection.current++
+                    setPending(null)
+                    choose(e.target.value)
+                  }}
+                >
+                  {snapshots.map((row) => (
+                    <option key={row.day} value={row.day}>
+                      {row.day} · 版本 {row.revision}
+                    </option>
+                  ))}
+                </select>
+                <button onClick={() => void readPoint()}>预览恢复点</button>
+              </div>
+            ) : (
+              <small>{snapshots ? '还没有自动恢复点。' : '正在读取…'}</small>
+            )}
+          </details>
+        )}
         <label>
           选择备份文件
           <input
@@ -89,7 +163,16 @@ export function BackupPanel({ welcome = false }: { welcome?: boolean } = {}) {
         </label>
         {pending && (
           <section className="card">
-            <h3>恢复预览</h3>
+            <h3>恢复预览 {previewOf}</h3>
+            <p>
+              将替换
+              {cloud
+                ? '个人云 · ' + useCloud.getState().name
+                : desktop
+                  ? '本机 SQLite'
+                  : '当前浏览器'}
+              ，不会合并同名内容。
+            </p>
             <p>
               {pending.projects.length} 个项目 · {pending.tasks.length} 项任务 ·{' '}
               {Object.keys(pending.notes).length} 篇笔记 ·{' '}

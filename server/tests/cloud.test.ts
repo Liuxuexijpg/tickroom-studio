@@ -72,6 +72,7 @@ test('云端首次设置、认证、跨端保存、恢复、注销和并发保�
   const account = { name: 'testUser', password: randomUUID() }
   assert.equal((await request('session', 'GET')).json().setup, true)
   assert.equal((await request('workspace', 'GET')).statusCode, 401)
+  assert.equal((await request('snapshots', 'GET')).statusCode, 401)
   assert.equal((await request('login', 'POST', '', account)).statusCode, 403)
   assert.equal(
     (
@@ -205,6 +206,17 @@ test('云端首次设置、认证、跨端保存、恢复、注销和并发保�
       })
     ).statusCode,
     200,
+  )
+  const points = (await request('snapshots', 'GET', one)).json()
+  assert.equal(points.length, 1)
+  assert.equal(points[0].revision, 1)
+  const savedPoint = (
+    await request('snapshots/' + points[0].day, 'GET', one)
+  ).json()
+  assert.equal(savedPoint.data.notes.a, 'hello')
+  assert.equal(
+    (await request('snapshots/2026-02-29', 'GET', one)).statusCode,
+    422,
   )
   assert.equal(
     (await request('recovery', 'GET', one)).json().data.notes.a,

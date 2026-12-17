@@ -1,3 +1,5 @@
+import { z } from 'zod'
+import { migrateFamily, familyApi } from './family.ts'
 import Fastify, { type FastifyRequest } from 'fastify'
 import cookie from '@fastify/cookie'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -35,6 +37,7 @@ export async function createApp({
   if (base.protocol !== 'https:' || base.origin !== origin)
     throw Error('Expected an HTTPS origin')
   await migrate(db)
+  await migrateFamily(db)
   const data = repository(db)
   const limit = loginLimiter()
   const app = Fastify({
@@ -78,13 +81,22 @@ export async function createApp({
   app.setNotFoundHandler((_req, res) =>
     res.code(404).send({ error: 'not_found' }),
   )
-  feedbackApi(app, db, (req) => data.session(sessionId(req)))
+  const signedIn = async (req: FastifyRequest) => {
+    const account = await data.session(sessionId(req))
+    const expected = req.headers['x-tickroom-account']
+    if (expected !== undefined && expected !== String(account?.id))
+      return undefined
+    return account
+  }
+  feedbackApi(app, db, signedIn)
+  familyApi(app, db, signedIn, limit)
   app.get('/api/session', async (req) => {
     const current = req.cookies[cookieName]
       ? await data.session(sessionId(req))
       : undefined
     return {
       name: current?.name ?? null,
+      account: current?.id ?? null,
       setup: !current && !(await data.owner()),
     }
   })
@@ -111,8 +123,13 @@ export async function createApp({
         const created = await data.activate(name, salt, hash)
         if (!created) return reply.code(409).send({ error: 'initialized' })
         account = { ...created, salt, password_hash: hash }
-      } else if (code || !(await authenticate(account, name, password))) {
-        return reply.code(401).send({ error: 'denied' })
+      } else {
+        const candidate =
+          account.name === name ? account : await data.byName(name)
+        const valid = await authenticate(candidate || account, name, password)
+        if (code || !candidate || !valid)
+          return reply.code(401).send({ error: 'denied' })
+        account = candidate
       }
       const raw = random()
       if (!(await data.login(digest(raw), account)))
@@ -130,7 +147,7 @@ export async function createApp({
     return { ok: true }
   })
   app.post('/api/logout-others', async (req, res) => {
-    const session = await data.session(sessionId(req))
+    const session = await signedIn(req)
     if (!session) return res.code(401).send({})
     await data.revokeOthers(session.id, sessionId(req))
     return { ok: true }
@@ -138,7 +155,7 @@ export async function createApp({
   app.get<{ Querystring: { after?: string } }>(
     '/api/workspace',
     async (req, res) => {
-      const account = await data.session(sessionId(req))
+      const account = await signedIn(req)
       if (!account) return res.code(401).send({})
       const since = Number(req.query.after)
       const row = await data.load(
@@ -150,15 +167,32 @@ export async function createApp({
     },
   )
   app.patch('/api/workspace', async (req, res) => {
-    const account = await data.session(sessionId(req))
+    const account = await signedIn(req)
     if (!account) return res.code(401).send({})
     const parsed = commitSchema.safeParse(req.body)
     if (!parsed.success) return res.code(422).send({})
     const result = await data.save(account.id, parsed.data)
     return res.code(result.status).send({ revision: result.revision })
   })
+  app.get('/api/snapshots', async (req, res) => {
+    const session = await signedIn(req)
+    if (!session) return res.code(401).send({})
+    return data.snapshots(session.id)
+  })
+  app.get<{ Params: { day: string } }>(
+    '/api/snapshots/:day',
+    async (req, res) => {
+      const session = await signedIn(req)
+      if (!session) return res.code(401).send({})
+      const day = z.iso.date().safeParse(req.params.day)
+      if (!day.success) return res.code(422).send({})
+      const snapshot = await data.snapshot(session.id, day.data)
+      if (!snapshot) return res.code(404).send({})
+      return snapshot
+    },
+  )
   app.get('/api/recovery', async (req, res) => {
-    const account = await data.session(sessionId(req))
+    const account = await signedIn(req)
     if (!account) return res.code(401).send({})
     const old = await data.recovery(account.id)
     if (!old) return res.code(404).send({})

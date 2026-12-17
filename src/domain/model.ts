@@ -11,6 +11,7 @@ export type Page =
   | 'archive'
   | 'ai'
   | 'settings'
+  | 'family'
 export type Mode = 'today' | 'week' | 'night'
 export type Priority = 'high' | 'medium' | 'low'
 export type Status = 'todo' | 'doing' | 'waiting'
@@ -260,6 +261,7 @@ export const pages: [Page, string, string][] = [
   ['timeline', 'gantt', '甘特时间轴'],
   ['study', 'study', '学习中心'],
   ['notes', 'book', '知识库'],
+  ['family', 'family', '家庭空间'],
   ['archive', 'archive', '复盘与档案'],
   ['ai', 'spark', 'AI 助手'],
   ['settings', 'settings', '系统设置'],

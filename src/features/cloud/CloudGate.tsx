@@ -3,6 +3,8 @@ import { Icon } from '../../components/Icon'
 import { Panel } from '../../components/Common'
 import {
   cloud,
+  api,
+  HttpError,
   discardAndRefresh,
   flush,
   login,
@@ -13,11 +15,13 @@ import {
 import { personalWorkspace, navigate } from '../../store/workspace'
 import { exportBackup } from '../../domain/backup'
 
-let invitation = ''
+let invitation = '',
+  joinCode = ''
 if (cloud) {
   const fragment = new URLSearchParams(location.hash.slice(1))
   invitation = fragment.get('activate') || ''
-  if (invitation) history.replaceState(null, '', '/')
+  joinCode = fragment.get('join') || ''
+  if (invitation || joinCode) history.replaceState(null, '', '/')
   if ('serviceWorker' in navigator)
     void navigator.serviceWorker.register('/sw.js').catch(() => {})
 }
@@ -26,12 +30,17 @@ function Login() {
   const { setup, phase, name } = useCloud()
   const [account, setAccount] = useState(name)
   const [code, setCode] = useState(invitation)
+  const [joining, setJoining] = useState(!!joinCode)
+  const [familyCode, setFamilyCode] = useState(joinCode)
+  const [alias, setAlias] = useState('')
   const [secret, setSecret] = useState('')
   const [repeat, setRepeat] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const failed = phase === 'network',
     expired = phase === 'expired'
+  const join = joining && !setup && !expired
+  const creating = setup || join
   return (
     <main className="cloudLogin">
       <div className="cloudSheet">
@@ -57,13 +66,23 @@ function Login() {
             onSubmit={async (e) => {
               e.preventDefault()
               if (busy) return
-              if (setup && repeat !== secret) {
+              if (creating && repeat !== secret) {
                 setError('两次输入的密码不一致。')
                 return
               }
               setBusy(true)
               setError('')
               try {
+                if (join) {
+                  await api('family/join', 'POST', {
+                    name: account.trim(),
+                    password: secret,
+                    alias: alias.trim(),
+                    code: familyCode.trim(),
+                  })
+                  joinCode = ''
+                  setJoining(false)
+                }
                 await login(
                   account.trim(),
                   secret,
@@ -71,22 +90,63 @@ function Login() {
                 )
                 invitation = ''
               } catch (err) {
-                setError((err as Error).message)
+                setError(
+                  err instanceof HttpError
+                    ? err.status === 409
+                      ? '账号或昵称已用，或家庭已变更。请核对邀请后再试。'
+                      : err.status === 429
+                        ? '操作过于频繁，请稍后再试。'
+                        : '请核对邀请码、账号格式和家庭昵称。邀请码只能使用一次。'
+                    : (err as Error).message,
+                )
               } finally {
                 setBusy(false)
               }
             }}
           >
             <h1>
-              {setup ? '启用个人工作区' : expired ? '重新登录' : '欢迎回来'}
+              {join
+                ? '受邀加入家庭'
+                : setup
+                  ? '启用个人工作区'
+                  : expired
+                    ? '重新登录'
+                    : '欢迎回来'}
             </h1>
             <p>
-              {setup
-                ? '仅限服务器所有者首次使用。启用后将关闭账号创建。'
-                : expired
-                  ? '登录已过期，请使用原账号继续。'
-                  : '登录后接续你的日程、任务和项目。'}
+              {join
+                ? '使用独立账号加入。家人能看到你的昵称和共享事项。已有账号请先登录，再从家庭空间加入。'
+                : setup
+                  ? '仅限服务器所有者首次使用。此后新成员需要邀请。'
+                  : expired
+                    ? '登录已过期，请使用原账号继续。'
+                    : '登录后接续你的日程、任务和项目。'}
             </p>
+            {join && (
+              <>
+                <label>
+                  家庭邀请码
+                  <input
+                    name="joinCode"
+                    type="password"
+                    autoComplete="off"
+                    required
+                    value={familyCode}
+                    onChange={(e) => setFamilyCode(e.target.value)}
+                  />
+                </label>
+                <label>
+                  家庭昵称
+                  <input
+                    name="alias"
+                    required
+                    maxLength={40}
+                    value={alias}
+                    onChange={(e) => setAlias(e.target.value)}
+                  />
+                </label>
+              </>
+            )}
             {setup && (
               <label>
                 一次性启用码
@@ -109,7 +169,7 @@ function Login() {
                 maxLength={40}
                 required
                 placeholder={
-                  setup ? '2–40 位中文、字母、数字或 . _ -' : '输入账号'
+                  creating ? '2–40 位中文、字母、数字或 . _ -' : '输入账号'
                 }
                 autoCapitalize="none"
                 readOnly={expired}
@@ -123,8 +183,10 @@ function Login() {
               <input
                 name="password"
                 type="password"
-                autoComplete={setup ? 'new-password' : 'current-password'}
-                placeholder={setup ? '至少 12 位，请使用独立密码' : '输入密码'}
+                autoComplete={creating ? 'new-password' : 'current-password'}
+                placeholder={
+                  creating ? '至少 12 位，请使用独立密码' : '输入密码'
+                }
                 required
                 minLength={12}
                 maxLength={160}
@@ -132,7 +194,7 @@ function Login() {
                 onChange={(e) => setSecret(e.target.value)}
               />
             </label>
-            {setup && (
+            {creating && (
               <label>
                 确认密码
                 <input
@@ -152,9 +214,30 @@ function Login() {
               </p>
             )}
             <button type="submit" className="primary" disabled={busy}>
-              {busy ? '正在连接…' : setup ? '创建账号并进入' : '登录'}{' '}
+              {busy
+                ? '正在连接…'
+                : join
+                  ? '创建账号并加入家庭'
+                  : setup
+                    ? '创建账号并进入'
+                    : '登录'}{' '}
               <Icon name="arrow" />
             </button>
+            {!setup && !expired && (
+              <button
+                className="link blue"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setJoining(!joining)
+                  setError('')
+                  setSecret('')
+                  setRepeat('')
+                }}
+              >
+                {join ? '已有账号，返回登录' : '使用家庭邀请码注册'}
+              </button>
+            )}
           </form>
         )}
         <footer>
@@ -238,7 +321,16 @@ export function CloudGate({ children }: { children: ReactNode }) {
 }
 export function CloudBadge() {
   const { phase } = useCloud()
-  if (!cloud) return <button className="localBadge" onClick={()=>navigate('settings')} title="查看数据位置">{window.tickroom?'本机 SQLite':'本地浏览器'}</button>
+  if (!cloud)
+    return (
+      <button
+        className="localBadge"
+        onClick={() => navigate('settings')}
+        title="查看数据位置"
+      >
+        {window.tickroom ? '本机 SQLite' : '本地浏览器'}
+      </button>
+    )
   return (
     <button
       type="button"
@@ -294,6 +386,7 @@ export function CloudSettings() {
         </p>
         <div className="actions">
           <button onClick={() => void flush()}>立即同步</button>
+          <button onClick={() => navigate('family')}>家庭空间</button>
           <button disabled={pending} onClick={() => void signOut(true)}>
             退出其他设备
           </button>

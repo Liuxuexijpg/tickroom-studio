@@ -1,3 +1,4 @@
+import { projectFacts } from '../../domain/selectors'
 import type { ReactNode } from 'react'
 import type { Project, Task } from '../../domain/model'
 import { nextDeliveryDate } from '../../domain/workflow'
@@ -94,6 +95,7 @@ export function Workstation({
       </Hit>
     )
   const gap = dayGap(nextDeliveryDate(p))
+  const facts = projectFacts({ tasks }, p)
   const caption = p.block
     ? '项目阻塞'
     : gap < 0
@@ -160,7 +162,7 @@ export function Workstation({
         {clip(p.stages[p.stage], 5)} {p.stage + 1}/{p.stages.length}
       </text>
       <text x="215" y="49" textAnchor="end" fontSize="12" fill="#c4cfe5">
-        任务 {tasks.filter((t) => t.done).length}/{tasks.length}
+        {facts.stage === '暂无任务' ? '暂无任务' : '本段 ' + facts.stage}
       </text>
       <rect x="51" y="57" width="164" height="6" rx="3" fill="#3c465d" />
       <rect

@@ -1,0 +1,210 @@
+.familyPage {
+  max-width: 1280px;
+  margin: 0 auto;
+}
+.familyPage .surface,
+.familyForm {
+  padding: 20px;
+  min-width: 0;
+}
+.familyPage .surface {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.familyWelcome {
+  max-width: 510px;
+  margin: 6vh auto 0;
+}
+.familyWelcome > .ic {
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border-radius: 12px;
+  color: var(--blue);
+  background: var(--pick);
+  margin-bottom: 10px;
+}
+.familyWelcome p,
+.familyMembers p,
+.familyForm p {
+  color: var(--sub);
+  margin: 8px 0 15px;
+  line-height: 1.75;
+}
+.familyPage .primary {
+  min-height: 36px;
+}
+.familyWelcome form > .primary {
+  margin-top: 16px;
+}
+.familyForm {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 12px;
+  margin: 14px 0;
+  box-shadow: var(--sh);
+}
+.familyForm .two {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.familyForm .two label {
+  min-width: 0;
+}
+.familyForm .two select,
+.familyPage form input[type='date'],
+.familyPage form input:not([type]) {
+  width: 100%;
+}
+.familyNotice {
+  color: var(--amber);
+  background: var(--panel);
+  padding: 10px 14px;
+  border-radius: 9px;
+  margin: 12px 0;
+}
+.familyMember,
+.familyRows article,
+.familyMonth,
+.inviteCode {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.familyMember,
+.familyRows article {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.familyRows article:last-child {
+  border: 0;
+}
+.familyMember {
+  flex-wrap: wrap;
+}
+.familyMember button,
+.familyRows article > .actions {
+  margin-left: auto;
+}
+.familyRows article > .actions {
+  flex-shrink: 0;
+}
+.familyRows article p {
+  white-space: pre-wrap;
+  color: var(--sub);
+}
+.familyRows article small {
+  display: block;
+  margin-top: 4px;
+}
+.familyRows .ideaEmpty {
+  border: 0;
+  box-shadow: none;
+}
+.familyRows .ideaTabs {
+  margin: 0 0 6px;
+}
+.familyBoard.calendar {
+  display: grid;
+  grid-template-columns: minmax(300px, 1fr) minmax(320px, 1.3fr);
+  gap: 16px;
+}
+.familyCalendar {
+  background: var(--panel);
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  align-self: start;
+  min-width: 0;
+}
+.familyMonth {
+  margin-bottom: 14px;
+}
+.familyMonth button:last-child {
+  margin-left: auto;
+}
+.familyDays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  text-align: center;
+}
+.familyDays button {
+  position: relative;
+  min-height: 46px;
+  flex-direction: column;
+  gap: 0;
+  padding: 3px;
+  border: 0;
+}
+.familyDays button span {
+  font-size: 11px;
+  color: var(--green);
+}
+.familyDays button.outside {
+  color: var(--mut);
+}
+.familyDays button[aria-pressed='true'] {
+  background: var(--pick);
+  color: var(--blue);
+}
+.inviteSection {
+  margin-top: 24px;
+}
+.inviteCode {
+  margin: 10px 0;
+  flex-wrap: wrap;
+}
+.inviteCode details {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.familyPage label {
+  display: grid;
+  gap: 6px;
+  color: var(--sub);
+  margin: 12px 0;
+}
+.familyPage .ideaTabs {
+  flex-wrap: wrap;
+}
+@media (max-width: 1000px) {
+  .familyBoard.calendar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .familyForm .two {
+    grid-template-columns: 1fr;
+  }
+  .familyRows article {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    gap: 6px;
+  }
+  .familyRows article > .actions {
+    grid-column: 2;
+    margin: 0;
+  }
+  .familyPage .surface,
+  .familyForm,
+  .familyCalendar {
+    padding: 12px;
+  }
+  .familyPage .ideaTabs button {
+    font-size: 13px;
+    padding: 6px;
+    min-height: 36px;
+  }
+  .familyDays button {
+    min-height: 40px;
+  }
+  .familyRows article button,
+  .familyForm button,
+  .familyMembers button {
+    min-height: 38px;
+  }
+  .familyPage .ideaTabs {
+    gap: 4px;
+  }
+}

@@ -232,6 +232,8 @@ function register() {
   handle('feedback:book', (change: unknown) =>
     change === undefined ? feedback.read() : feedback.write(change),
   )
+  handle('snapshot:list', () => storage.db.snapshots())
+  handle('snapshot:read', (day: string) => storage.db.snapshot(day))
   handle('storage:info', info)
   handle('storage:action', choose)
   handle('storage:archive', (folder: string, auto: boolean) => {

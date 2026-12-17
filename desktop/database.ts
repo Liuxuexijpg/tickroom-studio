@@ -1,3 +1,4 @@
+import { dateKey, offsetDate } from '../src/domain/dates.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { existsSync } from 'node:fs'
 import { workspaceSchema } from '../src/domain/backup.ts'
@@ -63,6 +64,9 @@ export class WorkspaceDatabase {
         this.db.exec(
           'CREATE TABLE IF NOT EXISTS insights (id TEXT PRIMARY KEY, position INTEGER NOT NULL, body TEXT NOT NULL CHECK(json_valid(body))) STRICT',
         )
+      this.db.exec(
+        'CREATE TABLE IF NOT EXISTS daily_snapshots(day TEXT PRIMARY KEY, revision INTEGER NOT NULL, saved_at TEXT NOT NULL, body TEXT NOT NULL CHECK(json_valid(body))) STRICT',
+      )
       this.cached = this.read()
       this.db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;')
     } catch (err) {
@@ -179,6 +183,24 @@ export class WorkspaceDatabase {
           ?.revision ?? 0
       if (revision !== expected)
         throw Error('数据库已由另一个窗口修改，已阻止覆盖。')
+      if (previous) {
+        const day = dateKey()
+        if (
+          !this.db.prepare('SELECT 1 FROM daily_snapshots WHERE day=?').get(day)
+        ) {
+          this.db
+            .prepare('INSERT INTO daily_snapshots VALUES(?,?,?,?)')
+            .run(
+              day,
+              expected,
+              new Date().toISOString(),
+              JSON.stringify(previous),
+            )
+          this.db
+            .prepare('DELETE FROM daily_snapshots WHERE day<?')
+            .run(offsetDate(-13))
+        }
+      }
       if (restore && previous)
         this.db
           .prepare('INSERT OR REPLACE INTO recovery VALUES(1,?,?)')
@@ -213,6 +235,26 @@ export class WorkspaceDatabase {
     } catch (err) {
       this.db.exec('ROLLBACK')
       throw err
+    }
+  }
+  snapshots() {
+    return this.db
+      .prepare(
+        'SELECT day,revision FROM daily_snapshots ORDER BY day DESC LIMIT 14',
+      )
+      .all()
+      .map((row) => ({ day: String(row.day), revision: Number(row.revision) }))
+  }
+  snapshot(day: string) {
+    if (typeof day !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(day))
+      throw Error('日期格式无效')
+    const row = this.db
+      .prepare('SELECT saved_at,body FROM daily_snapshots WHERE day=?')
+      .get(day)
+    if (!row) throw Error('恢复点不存在')
+    return {
+      data: workspaceSchema.parse(JSON.parse(String(row.body))),
+      savedAt: String(row.saved_at),
     }
   }
   get hasRecovery() {

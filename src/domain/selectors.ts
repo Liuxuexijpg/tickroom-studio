@@ -23,7 +23,7 @@ export function taskOrder(a: Task, b: Task) {
     a.id.localeCompare(b.id, undefined, { numeric: true })
   )
 }
-export function projectFacts(w: Workspace, p: Project) {
+export function projectFacts(w: Pick<Workspace, 'tasks'>, p: Project) {
   const stage = projectStages(p)[p.stage]
   const items = w.tasks.filter(
     (t) => t.source === p.id && t.stageId === stage.id,

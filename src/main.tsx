@@ -20,6 +20,7 @@ import './styles/timeline.css'
 import './styles/handoffs.css'
 import './styles/learning.css'
 import './styles/feedback.css'
+import './styles/family.css'
 import { CloudGate } from './features/cloud/CloudGate'
 import App from './app/App'
 createRoot(document.getElementById('root')!).render(

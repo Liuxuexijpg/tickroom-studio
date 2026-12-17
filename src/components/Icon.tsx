@@ -1,4 +1,6 @@
 const paths: Record<string, string> = {
+  family:
+    'M9 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8M2 21v-2c0-7 14-7 14 0v2M16 4a4 4 0 0 1 0 8m2 3q4 1 4 6',
   trash: 'M3 6h18M9 6V3h6v3M5 6l1 14q0 1 1 1h10q1 0 1-1l1-14M10 10v7m4-7v7',
   study: 'M2 9l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 9v7',
   gem: 'M7 3h10l5 7-10 11L2 10z M2 10h20M7 3l5 18 5-18',

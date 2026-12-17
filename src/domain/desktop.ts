@@ -36,6 +36,10 @@ export interface Desktop extends NativeBridge {
     input: string,
   ) => Promise<Result<string>>
   cancelChat: (id: string) => Promise<Result<boolean>>
+  snapshots: () => Promise<Result<{ day: string; revision: number }[]>>
+  snapshot: (
+    day: string,
+  ) => Promise<Result<{ savedAt: string; data: Workspace }>>
   feedback: (change?: FeedbackChange) => Promise<Result<IssueBook>>
   load: () => Result<DatabaseState>
   save: (revision: number, next: Workspace, restore: boolean) => Result<number>

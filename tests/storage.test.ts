@@ -13,6 +13,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { DatabaseSync } from 'node:sqlite'
+import { deliveryExample } from '../src/domain/deliveryExample.ts'
 import { blankWorkspace, initialWorkspace } from '../src/domain/seed.ts'
 import { WorkspaceDatabase } from '../desktop/database.ts'
 import {
@@ -74,6 +75,39 @@ test('SQLite 逐表存储、中文与特殊键往返，旧修订和损坏的备�
     assert.equal(reopened.load().data?.tasks.length, 0)
     reopened.restorePrevious()
     assert.deepEqual(JSON.parse(JSON.stringify(reopened.load().data)), expected)
+  } finally {
+    reopened.close()
+  }
+})
+test('从旧 SQLite 添加随手记和日恢复点，连续保存保留首次修改前的原貌', (t) => {
+  const file = join(folder(t), 'legacy.sqlite')
+  const legacy = new WorkspaceDatabase(file)
+  legacy.save(0, initialWorkspace())
+  legacy.close()
+  const db = new DatabaseSync(file)
+  db.exec('DROP TABLE daily_snapshots; DROP TABLE insights')
+  db.close()
+  const upgraded = new WorkspaceDatabase(file)
+  try {
+    assert.equal(upgraded.load().data?.insights, undefined)
+    const sample = deliveryExample()
+    upgraded.save(1, sample)
+    upgraded.save(2, { ...sample, dark: !sample.dark })
+    const points = upgraded.snapshots()
+    assert.equal(points.length, 1)
+    assert.equal(points[0].revision, 1)
+    assert.equal(upgraded.snapshot(points[0].day).data.projects.length, 3)
+    assert.throws(() => upgraded.snapshot('invalid'))
+  } finally {
+    upgraded.close()
+  }
+  const reopened = new WorkspaceDatabase(file)
+  try {
+    assert.equal(reopened.load().data?.insights?.length, 1)
+    assert.equal(
+      reopened.load().data?.projects[0].experience?.role,
+      '接口开发工程师',
+    )
   } finally {
     reopened.close()
   }
