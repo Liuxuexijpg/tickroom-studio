@@ -143,7 +143,9 @@ export function WaitingList({ project }: { project?: string }) {
         <article key={t.id}>
           <button
             className="waitOpen"
-            onClick={() => ui({ dialog: { kind: 'task', id: t.id } })}
+            onClick={() =>
+              ui({ dialog: { kind: 'task', id: t.id, enterWaiting: true } })
+            }
           >
             <b>{t.title}</b>
             <span>{waitSummary(t)}</span>
@@ -181,7 +183,9 @@ export function DueFollowUps({
         <button
           key={t.id}
           className="waitOpen"
-          onClick={() => ui({ dialog: { kind: 'task', id: t.id } })}
+          onClick={() =>
+            ui({ dialog: { kind: 'task', id: t.id, enterWaiting: true } })
+          }
         >
           {waitSummary(t, today)}
           <small>{t.title}</small>

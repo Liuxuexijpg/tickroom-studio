@@ -1,5 +1,5 @@
 import type { Task, Workspace } from './model.ts'
-import { merge, same, applyChanges } from './cloud.ts'
+import { changes, merge, same, applyChanges } from './cloud.ts'
 
 // Only offer per-task choices when neither side deleted, moved or rescheduled a repeating series.
 export interface TaskCollision {
@@ -58,4 +58,51 @@ export function taskConflicts(
       )
     },
   }
+}
+
+const changesLabel = {
+  tasks: '任务',
+  projects: '项目',
+  goals: '目标',
+  topics: '课题',
+  insights: '随手记',
+  notes: '笔记',
+  reports: '报告',
+  reviews: '复盘',
+  drafts: '草稿',
+  noteLinks: '笔记关联',
+  timer: '计时',
+  sessions: '专注记录',
+  dark: '主题',
+  seedDay: '日期',
+  studyTopic: '当前课题',
+  obsidianVault: '笔记库',
+  shirt: '外观',
+}
+
+export function differenceSummary(base: Workspace, next: Workspace) {
+  const patch = changes(base, next)
+  const title = new Map(base.tasks.map((t) => [t.id, t.title]))
+  const counts = new Map<string, number>()
+  const names: string[] = []
+  for (const c of patch) {
+    if (c.type === 'row' && c.field === 'tasks' && names.length < 2) {
+      const task = c.value?.title || title.get(c.id)
+      if (task)
+        names.push(
+          (c.value ? (title.has(c.id) ? '修改' : '新增') : '删除') +
+            '「' +
+            String(task).slice(0, 36) +
+            '」',
+        )
+    } else {
+      const label = changesLabel[c.field]
+      counts.set(label, (counts.get(label) || 0) + 1)
+    }
+  }
+  return (
+    [...names, ...Array.from(counts, ([k, v]) => k + ' ' + v + ' 项')].join(
+      '、',
+    ) || '无更改'
+  )
 }

@@ -10,7 +10,14 @@ type Step = ReturnType<typeof projectStep>
 export function openStep(p: Project, step: Step) {
   if (p.archived) return ui({ drawer: { kind: 'project', id: p.id } })
   const task = step.task || step.follow
-  if (task) return ui({ dialog: { kind: 'task', id: task.id } })
+  if (task)
+    return ui({
+      dialog: {
+        kind: 'task',
+        id: task.id,
+        enterWaiting: !!step.follow && !step.task,
+      },
+    })
   if (step.waiting.length)
     return ui({ dialog: { kind: 'waiting', project: p.id } })
   if (step.gate) return openDelivery({ id: p.id, milestoneId: step.gate.id })
@@ -123,7 +130,11 @@ export function ProjectBrief({
             </button>
             <button
               className="link"
-              onClick={() => ui({ dialog: { kind: 'task', id: first.id } })}
+              onClick={() =>
+                ui({
+                  dialog: { kind: 'task', id: first.id, enterWaiting: true },
+                })
+              }
             >
               {waitSummary(first, today)}
               {first.due && <small>截止 {first.due}</small>}

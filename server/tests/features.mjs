@@ -98,16 +98,14 @@ export async function features({
   await modal.getByLabel('标签', { exact: true }).fill('示例，原型')
   await modal.getByLabel('复习时问自己').fill('什么操作应容易找到？')
   await modal.locator('[name=reviewOn]').fill('2025-01-01')
-  await modal
-    .locator('input[type=file]')
-    .setInputFiles({
-      name: 'sample.png',
-      mimeType: 'image/png',
-      buffer: Buffer.from(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
-        'base64',
-      ),
-    })
+  await modal.locator('input[type=file]').setInputFiles({
+    name: 'sample.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64',
+    ),
+  })
   await modal.locator('img').waitFor()
   await submit()
   await p.reload()
@@ -129,7 +127,7 @@ export async function features({
   await p.locator('.ideaLinks button').first().waitFor()
   await nav('项目管理')
   await p.locator('.portfolioActions').getByText('新建项目').first().click()
-  await modal.locator('[name=name]').fill('合成项目')
+  await modal.locator('[name=name]').fill('门店库存协同平台')
   await modal.locator('.careerIntro summary').click()
   await modal.locator('[name=experience-role]').fill('架构工程师')
   await modal.locator('[name=experience-amount]').fill('仅限本人金额')
@@ -139,13 +137,54 @@ export async function features({
   await click(modal, '简历预览')
   const resume = await modal.locator('.resumePreview').inputValue()
   assert.match(resume, /架构工程师/)
-  assert.doesNotMatch(resume, /仅限本人金额|合成项目/)
+  assert.doesNotMatch(resume, /仅限本人金额|门店库存协同平台/)
   await submit()
   await p.getByLabel('关闭详情').click()
+  await report('waiting dates sync across desktop and mobile')
+  await nav('任务清单')
+  await p
+    .locator('.inboxRow')
+    .filter({ hasText: '领取资料' })
+    .locator('.inboxTitle')
+    .click()
+  const originalDue = await modal.locator('input[name=due]').inputValue()
+  await modal.locator('select[name=status]').selectOption('waiting')
+  await modal.locator('[name=waitContact]').fill('档案室')
+  await modal.locator('[name=waitMaterial]').fill('确认取件时间')
+  await click(modal, '明天')
+  const nextDate = await modal.locator('[name=followUp]').inputValue()
+  assert.notEqual(originalDue, nextDate)
+  await submit()
+  await mobile.bringToFront()
+  await mobile.reload()
+  await saved(mobile)
+  await mobile
+    .locator('.agendaRow')
+    .filter({ hasText: '领取资料' })
+    .first()
+    .locator('.agendaDue')
+    .click()
+  assert.equal(
+    await mobile.locator('input[name=due]').inputValue(),
+    originalDue,
+  )
+  assert.equal(
+    await mobile.locator('input[name=followUp]').inputValue(),
+    nextDate,
+  )
+  assert.equal(
+    await mobile.locator('input[name=waitContact]').inputValue(),
+    '档案室',
+  )
+  assert(!(await mobile.locator('.deleteTask:focus').count()))
+  await mobile.locator('[name=waitContact]').scrollIntoViewIfNeeded()
+  await mobile.locator('[name=followUp]').scrollIntoViewIfNeeded()
+  await snapshot(mobile, 'a1-手机跟进')
+  await mobile.getByLabel('关闭弹窗', { exact: true }).click()
   await report('feedback in two browsers')
   await click(p, '反馈与进度')
   await modal.getByText('＋ 提反馈', { exact: true }).click()
-  await modal.locator('[name=title]').fill('合成测试反馈')
+  await modal.locator('[name=title]').fill('建议标出今天要跟进的任务')
   await click(modal, '提交反馈')
   await modal.locator('.issueLog').waitFor()
   await modal.locator('select').selectOption('verify')
@@ -160,7 +199,7 @@ export async function features({
   await snapshot(mobile, 'a1-手机首页')
   await mobile.locator('.mobileDock').getByText('我的', { exact: true }).click()
   await click(mobile, '反馈与进度')
-  await mobile.getByText('#1　合成测试反馈').click()
+  await mobile.getByText('#1　建议标出今天要跟进的任务').click()
   await snapshot(mobile, 'a1-手机反馈')
   await click(mobile, '确认解决并关闭')
   await mobile.getByText('重新打开', { exact: true }).waitFor()

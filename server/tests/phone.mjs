@@ -123,7 +123,9 @@ try {
     if (process.env.SCREEN_DIR)
       await page.screenshot({
         path: join(process.env.SCREEN_DIR, name + '.png'),
-        fullPage: !(await page.locator('dialog[open]').count()),
+        fullPage:
+          page.viewportSize().width > 760 &&
+          !(await page.locator('dialog[open]').count()),
         animations: 'disabled',
       })
     assert.ok(extra <= 1, name + ' overflow ' + extra)
@@ -143,6 +145,7 @@ try {
   const android = await testPage(devices['Pixel 7'])
   await android.getByText('整理书桌', { exact: true }).waitFor()
   await task(android, '听力精练 30 分钟', 'study')
+  await android.locator('.toast').waitFor({ state: 'hidden' })
   await snapshot(android, 'cloud-android')
   await phone.bringToFront()
   await phone
@@ -285,7 +288,7 @@ try {
   await android.bringToFront()
   await android.reload()
   await saved(android)
-  await task(android, '从手机同步到个人区')
+  await task(android, '领取资料')
   await desktop.bringToFront()
   // Ask the client to poll while it is still viewing the demo.
   const poll = desktop.waitForResponse((r) =>
@@ -295,7 +298,7 @@ try {
   await poll
   await desktop.locator('.demoBar button').click()
   await nav('任务清单')
-  await desktop.getByText('从手机同步到个人区', { exact: true }).waitFor()
+  await desktop.getByText('领取资料', { exact: true }).waitFor()
   assert.equal(await desktop.locator('.inboxRow').count(), 1)
   assert.equal(demoWrites, 0)
   const personal = await snapshotData(desktop)
@@ -333,7 +336,11 @@ try {
     issues,
     devices,
   })
-  await offline({ desktop, android, snapshot })
+  await offline({ desktop, android, snapshot, secret })
+  if (process.argv.includes('--desktop')) {
+    const { desktopSync } = await import('./desktop-sync.mjs')
+    await desktopSync({ directory, origin, spki, secret, mobile: android })
+  }
   await android.getByRole('button', { name: '退出其他设备' }).evaluate((el) => {
     window.confirm = () => true
     el.click()

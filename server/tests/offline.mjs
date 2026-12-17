@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 
-export async function offline({ desktop, android: p, snapshot }) {
+export async function offline({ desktop, android: p, snapshot, secret }) {
   console.log('Testing opt-in offline storage and multi-device changes')
   const password = randomUUID()
   const click = (page, name) =>
@@ -141,6 +141,46 @@ export async function offline({ desktop, android: p, snapshot }) {
   )
   assert(titles.includes('周五核对材料'))
   assert(!titles.includes('周六核对材料'))
+
+  // A deletion on another device must never be silently undone by a stale edit.
+  await p.context().setOffline(true)
+  await edit(p, '周五核对材料', '手机补充材料')
+  await offlineSaved()
+  await desktop.bringToFront()
+  await desktop.reload()
+  await saved(desktop)
+  await desktop
+    .locator('.sidebar')
+    .getByRole('button', { name: '任务清单', exact: true })
+    .click()
+  await desktop
+    .locator('.inboxRow')
+    .filter({ hasText: '周五核对材料' })
+    .locator('.deleteTask')
+    .click()
+  await desktop.locator('.deletePrompt .danger').click()
+  await saved(desktop)
+  await p.bringToFront()
+  await p.context().clearCookies()
+  await p.context().setOffline(false)
+  await p.getByText('重新登录', { exact: true }).waitFor({ timeout: 12000 })
+  await p.getByText('导出本机副本').waitFor()
+  assert.equal(await p.locator('[name=username]').inputValue(), 'tester')
+  await p.locator('[name=password]').fill(secret)
+  await p.locator('.cloudLogin button[type=submit]').click()
+  await p.getByText(/云端删除「周五核对材料」/).waitFor({ timeout: 12000 })
+  assert.equal(await p.locator('.resolveTasks').count(), 0)
+  p.once('dialog', (d) => d.accept())
+  await click(p, '读取服务器版本')
+  await saved(p)
+  assert(
+    !(await p.evaluate(async () =>
+      (await (await fetch('/api/workspace')).json()).data.tasks.some((t) =>
+        t.title.includes('材料'),
+      ),
+    )),
+  )
+  await snapshot(p, 'a1-移除冲突后')
   await p.locator('.mobileDock').getByText('我的', { exact: true }).click()
   await p.locator('.deviceSettings summary').click()
   await p.getByText('本设备已开启', { exact: true }).waitFor()

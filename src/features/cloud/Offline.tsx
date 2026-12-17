@@ -1,5 +1,10 @@
 import { useState } from 'react'
-import { priorityLabels, statusLabels, type Task } from '../../domain/model'
+import {
+  itemTypes,
+  priorityLabels,
+  statusLabels,
+  type Task,
+} from '../../domain/model'
 import type { TaskCollision } from '../../domain/conflicts'
 import {
   chooseConflicts,
@@ -202,6 +207,7 @@ function summary(task: Task) {
     <>
       <b>{task.title}</b>
       <span>
+        {itemTypes[task.itemType || 'task']} ·{' '}
         {task.done ? '已完成' : statusLabels[task.status]} ·{' '}
         {priorityLabels[task.priority]}优先 · {task.due || '未排期'} {task.time}{' '}
         {task.estimateMinutes ? task.estimateMinutes + ' 分钟' : ''}

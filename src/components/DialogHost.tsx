@@ -87,6 +87,20 @@ export function DialogHost() {
     const el = ref.current
     if (!modal || !el) return
     el.showModal()
+    if (modal.kind === 'task') {
+      // Keep keyboard focus off the destructive button when opening existing tasks.
+      if (modal.enterWaiting)
+        el.querySelector<HTMLElement>('.waitFields')?.scrollIntoView({
+          block: 'center',
+        })
+      const isPhone = window.matchMedia('(max-width:760px)').matches
+      const field = isPhone
+        ? '#dialogTitle'
+        : modal.enterWaiting
+          ? '[name=waitContact]'
+          : '[name=title]'
+      el.querySelector<HTMLElement>(field)?.focus({ preventScroll: true })
+    }
     if (modal.kind === 'search')
       el.querySelector<HTMLInputElement>('[role=combobox]')?.focus()
     return () => el.close()
@@ -166,7 +180,9 @@ export function DialogHost() {
       }}
     >
       <div className="dialogHead">
-        <h2 id="dialogTitle">{title}</h2>
+        <h2 id="dialogTitle" tabIndex={-1}>
+          {title}
+        </h2>
         {modal.kind === 'task' && modal.id && (
           <DeleteTaskButton id={modal.id} />
         )}

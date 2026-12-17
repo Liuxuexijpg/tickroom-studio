@@ -5,7 +5,11 @@ import {
   unsealDevice,
   type LocalKey,
 } from '../domain/offline'
-import { taskConflicts, type TaskCollision } from '../domain/conflicts'
+import {
+  differenceSummary,
+  taskConflicts,
+  type TaskCollision,
+} from '../domain/conflicts'
 import { create } from 'zustand'
 import { changes, merge, same, type Snapshot } from '../domain/cloud'
 import type { Workspace } from '../domain/model'
@@ -67,7 +71,12 @@ export async function api<T>(
     mode: 'same-origin',
     redirect: 'error',
     cache: 'no-store',
-    signal: AbortSignal.timeout(18000),
+    // A compressed photo-heavy workspace can take over 20 s on a small uplink.
+    signal: AbortSignal.timeout(
+      /^(workspace|snapshots|recovery|family|feedback)/.test(path)
+        ? 75000
+        : 18000,
+    ),
     headers: {
       ...(body
         ? { 'Content-Type': 'application/json', 'X-Tickroom': '1' }
@@ -346,6 +355,10 @@ export function connectCloud(binding: Binding) {
     else tick()
   })
   window.addEventListener('online', tick)
+  window.addEventListener('offline', () => {
+    if (base && ['ready', 'saving'].includes(get().phase))
+      hold(new Error('offline'))
+  })
   window.addEventListener('pageshow', (e) => {
     if (e.persisted && !get().pending) location.reload()
     else tick()
@@ -422,11 +435,17 @@ async function sync() {
         const combined = merge(base.data, client.read(), fresh.data)
         if (!combined) {
           otherVersion = fresh
+          const choice = taskConflicts(base.data, client.read(), fresh.data)
           set({
             phase: 'conflict',
-            collisions: taskConflicts(base.data, client.read(), fresh.data)
-              ?.collisions,
-            problem: '同一项在其他设备有改动，已暂停提交。',
+            collisions: choice?.collisions,
+            problem: choice
+              ? '同一项在其他设备有改动，已暂停提交。'
+              : '已暂停提交。云端' +
+                differenceSummary(base.data, fresh.data) +
+                '，本机' +
+                differenceSummary(base.data, client.read()) +
+                '。请先保留本机副本，再核对云端内容。',
           })
           return
         }

@@ -27,8 +27,19 @@ if (cloud) {
     void navigator.serviceWorker.register('/sw.js').catch(() => {})
 }
 
+function exportPending() {
+  const backup = exportBackup(personalWorkspace())
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(backup)], { type: 'application/json' }),
+  )
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'tickroom-pending.json'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1500)
+}
 function Login() {
-  const { setup, phase, name } = useCloud()
+  const { setup, phase, name, pending } = useCloud()
   const [account, setAccount] = useState(name)
   const [code, setCode] = useState(invitation)
   const [joining, setJoining] = useState(!!joinCode)
@@ -125,6 +136,16 @@ function Login() {
                     ? '登录已过期，请使用原账号继续。'
                     : '登录后接续你的日程、任务和项目。'}
             </p>
+            {expired && pending && (
+              <>
+                <p>
+                  本页仍有未上传的内容。可以先另存个人工作区，备份内含私密资料，请妥善保管。
+                </p>
+                <button type="button" onClick={exportPending}>
+                  导出本机副本
+                </button>
+              </>
+            )}
             {join && (
               <>
                 <label>
@@ -283,25 +304,7 @@ export function CloudGate({ children }: { children: ReactNode }) {
           {conflict && collisions?.length ? (
             <ResolveTasks items={collisions} />
           ) : null}
-          {pending && (
-            <button
-              onClick={() => {
-                const backup = exportBackup(personalWorkspace())
-                const u = URL.createObjectURL(
-                  new Blob([JSON.stringify(backup)], {
-                    type: 'application/json',
-                  }),
-                )
-                const a = document.createElement('a')
-                a.href = u
-                a.download = 'tickroom-pending.json'
-                a.click()
-                setTimeout(() => URL.revokeObjectURL(u), 1500)
-              }}
-            >
-              导出本机副本
-            </button>
-          )}
+          {pending && <button onClick={exportPending}>导出本机副本</button>}
           {conflict || phase === 'failed' ? (
             <button
               onClick={async () => {
