@@ -36,3 +36,7 @@ feedback.json.*
 *.pgdump
 *.sql.gz
 *.backup
+刻间反馈-*.md
+原反馈迁入.json
+locations.json
+reminders.json

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { dailyArchives } from './archives.ts'
 import { migrateFamily, familyApi } from './family.ts'
 import Fastify, { type FastifyRequest } from 'fastify'
 import cookie from '@fastify/cookie'
@@ -23,12 +24,14 @@ interface Options {
   db: Database
   origin: string
   root?: string
+  archives?: ReturnType<typeof dailyArchives>
   activationHash?: string
   expires?: number
 }
 export async function createApp({
   db,
   origin,
+  archives,
   root,
   activationHash,
   expires,
@@ -43,7 +46,7 @@ export async function createApp({
   const app = Fastify({
     logger: false,
     bodyLimit: maxBytes + 1024 * 1024,
-    requestTimeout: 30000,
+    requestTimeout: 90000,
     connectionTimeout: 35000,
     trustProxy: '127.0.0.1',
     forceCloseConnections: true,
@@ -92,6 +95,29 @@ export async function createApp({
       return undefined
     return account
   }
+  if (archives) {
+    app.addHook('onResponse', async (req, res) => {
+      if (
+        res.statusCode >= 200 &&
+        res.statusCode < 300 &&
+        /^\/api\/(login|workspace|feedback|family|recovery|snapshots|archives)(?:[/?]|$)/.test(
+          req.url,
+        )
+      )
+        void archives.ensure()
+    })
+    app.addHook('onClose', async () => {
+      await archives.finished()
+    })
+    if (archives.status().state !== 'disabled' && (await data.owner()))
+      void archives.ensure()
+  }
+  app.get('/api/archives', async (req, res) => {
+    const user = await signedIn(req)
+    if (!user) return res.code(401).send({})
+    if (user.id !== 1) return res.code(403).send({})
+    return archives?.status() ?? { state: 'disabled' }
+  })
   feedbackApi(app, db, signedIn)
   familyApi(app, db, signedIn, limit)
   app.get('/api/session', async (req) => {

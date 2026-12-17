@@ -245,20 +245,36 @@ export function FamilyPage() {
   const [busy, setBusy] = useState(false)
   const running = useRef(false)
   const version = useRef(0)
+  const stamp = useRef('')
+  const polling = useRef(false)
   const family = view?.family
   const admin = view?.account === 1
   async function refresh(silent = false) {
-    if (running.current) return
+    if (running.current || (silent && polling.current)) return
+    polling.current = true
     const ticket = ++version.current
     try {
-      const next = await api<FamilyView>('family')
+      const next = await api<(FamilyView & { stamp: string }) | undefined>(
+        silent && stamp.current ? 'family?after=' + stamp.current : 'family',
+      )
       if (ticket !== version.current) return
+      warn((v) => (v.startsWith('无法读取家庭空间') ? '' : v))
+      if (!next) return
+      stamp.current = next.stamp
       setView(next)
       if (!next.family) edit(undefined)
       if (!silent) warn('')
-    } catch {
+    } catch (e) {
       if (ticket !== version.current) return
+      if (e instanceof HttpError && e.status === 401) {
+        setView(undefined)
+        edit(undefined)
+        show(undefined)
+        stamp.current = ''
+      }
       warn('无法读取家庭空间，请联网后刷新。个人工作区不受影响。')
+    } finally {
+      polling.current = false
     }
   }
   useEffect(() => {
@@ -279,6 +295,7 @@ export function FamilyPage() {
   async function perform(payload: object, path = 'family') {
     if (running.current) return
     running.current = true
+    stamp.current = ''
     version.current++
     setBusy(true)
     warn('')

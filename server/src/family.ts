@@ -57,11 +57,25 @@ export function familyApi(
         : []
     return { account, canCreate: account === 1 && !space, family, invitations }
   }
-  app.get('/api/family', async (req, res) => {
-    const user = await session(req)
-    if (!user) return res.code(401).send({})
-    return view(user.id, await room())
-  })
+  app.get<{ Querystring: { after?: string } }>(
+    '/api/family',
+    async (req, res) => {
+      const user = await session(req)
+      if (!user) return res.code(401).send({})
+      const data = await view(user.id, await room())
+      // Invitations may expire or be cancelled independently of the shared task revision.
+      const stamp = digest(
+        JSON.stringify([
+          data.account,
+          data.canCreate,
+          data.family?.revision,
+          data.invitations,
+        ]),
+      )
+      if (req.query.after === stamp) return res.code(204).send()
+      return { ...data, stamp }
+    },
+  )
   app.patch('/api/family', { bodyLimit: 12288 }, async (req, res) => {
     const user = await session(req)
     if (!user) return res.code(401).send({})

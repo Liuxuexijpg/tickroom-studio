@@ -1,3 +1,4 @@
+import { dailyArchives } from './archives.ts'
 import { Pool } from 'pg'
 import { resolve } from 'node:path'
 import { createApp } from './app.ts'
@@ -11,6 +12,12 @@ async function start() {
   db.on('error', () => console.error('Database connection interrupted'))
   const app = await createApp({
     db,
+    archives: dailyArchives(db, {
+      directory: process.env.TICKROOM_BACKUP_DIR,
+      bin: process.env.TICKROOM_PG_BIN,
+      libs: process.env.TICKROOM_PG_LIB,
+      timeZone: process.env.TICKROOM_TIME_ZONE,
+    }),
     origin: process.env.PUBLIC_ORIGIN || '',
     root: resolve(process.env.TICKROOM_WEB || 'web'),
     activationHash: process.env.ACTIVATION_HASH,

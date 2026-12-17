@@ -16,7 +16,9 @@
   "scripts": {
     "dev": "vite",
     "build:cloud": "npm run build && npm run check --prefix server && npm run build --prefix server",
+    "test:compose": "node scripts/smoke-compose.mjs",
     "test:cloud": "npm test --prefix server",
+    "test:sync": "npm run build:local && npm run build:cloud && npm run test:phone --prefix server -- --desktop",
     "test:phone": "npm run build:cloud && npm run test:phone --prefix server",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",

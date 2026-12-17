@@ -12,10 +12,28 @@ export function BackupPanel({ welcome = false }: { welcome?: boolean } = {}) {
   const [pending, setPending] = useState<Workspace | null>(null)
   const [message, setMessage] = useState('')
   const selection = useRef(0)
+  const owner = useCloud((s) => s.account === 1)
+  const [archives, showArchive] = useState('')
   const [snapshots, list] = useState<{ day: string; revision: number }[]>()
   const [point, choose] = useState('')
   const [previewOf, setPreviewOf] = useState('')
   async function findPoints() {
+    if (cloud && owner)
+      void api<{ state: string; day?: string }>('archives')
+        .then(({ state, day }) => {
+          showArchive(
+            state === 'disabled'
+              ? '服务器未开启整库文件备份。'
+              : state === 'running'
+                ? '服务器正在校验整库备份。'
+                : state === 'error'
+                  ? '整库备份失败，请检查服务器可用空间、目录权限和备份工具。'
+                  : day
+                    ? '整库备份已校验 · ' + day + '，包含个人、家庭与反馈数据。'
+                    : '尚未生成首份整库备份。',
+          )
+        })
+        .catch(() => showArchive('暂时无法核对整库备份。'))
     try {
       const rows = desktop
         ? unwrap(await desktop.snapshots())
@@ -125,6 +143,7 @@ export function BackupPanel({ welcome = false }: { welcome?: boolean } = {}) {
               每天首次修改前保留一份已有的个人工作区。与数据存放在同一台机器，不含家庭空间、反馈或外部笔记。请定期另存
               JSON。
             </p>
+            {archives && <p role="status">{archives}</p>}
             {snapshots?.length ? (
               <div className="actions">
                 <select

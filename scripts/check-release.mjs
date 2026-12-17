@@ -69,7 +69,7 @@ for (const entry of [
 for (const name of files) {
   assert.doesNotMatch(
     name,
-    /(^|\/)(?:\.env(?:\.|$)|\.git\/|locations\.json$|desktop\.json$|reminders\.json$)|\.(?:sqlite|db)(?:-shm|-wal)?$|\.(?:pem|key|p12|pfx)$/i,
+    /(^|\/)(?:\.env(?:\.|$)|\.git\/|locations\.json$|desktop\.json$|reminders\.json$|feedback\.json|[^/]+\.dump$)|\.(?:sqlite|db)(?:-shm|-wal)?$|\.(?:pem|key|p12|pfx)$/i,
   )
   if (name === 'node_modules' || name.startsWith('node_modules/')) continue
   assert.match(

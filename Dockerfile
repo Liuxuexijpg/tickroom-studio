@@ -12,6 +12,10 @@ RUN npm run build:cloud && npm prune --omit=dev --ignore-scripts --no-audit --no
 
 FROM node:22-alpine AS runtime
 WORKDIR /app
+RUN apk add --no-cache postgresql16-client \
+    && mkdir -p /var/lib/tickroom/archives \
+    && chown node:node /var/lib/tickroom/archives \
+    && chmod 700 /var/lib/tickroom/archives
 ENV NODE_ENV=production TICKROOM_BIND=0.0.0.0 TICKROOM_WEB=/app/web PORT=17840
 COPY --from=build /app/server/node_modules ./node_modules
 COPY --from=build /app/server/out/start.cjs .

@@ -73,6 +73,7 @@ test('云端首次设置、认证、跨端保存、恢复、注销和并发保�
   assert.equal((await request('session', 'GET')).json().setup, true)
   assert.equal((await request('workspace', 'GET')).statusCode, 401)
   assert.equal((await request('snapshots', 'GET')).statusCode, 401)
+  assert.equal((await request('archives', 'GET')).statusCode, 401)
   assert.equal((await request('login', 'POST', '', account)).statusCode, 403)
   assert.equal(
     (
@@ -97,6 +98,7 @@ test('云端首次设置、认证、跨端保存、恢复、注销和并发保�
   ])
     assert.ok(raw.includes(mark))
   const one = raw.split(';')[0]
+  assert.equal((await request('archives', 'GET', one)).json().state, 'disabled')
   const { identity } = (await request('session', 'GET', one)).json()
   assert.match(identity, /^[a-f0-9-]{36}$/)
   for (const url of ['workspace', 'feedback', 'family', 'snapshots']) {

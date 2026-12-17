@@ -74,9 +74,14 @@ test('家庭仅邀请加入，账号隔离、成员解绑、任务权限、重�
   const start = { kind: 'create', name: '家园', alias: '管理员' }
   assert.equal((await room(one, start)).statusCode, 200)
   assert.equal((await room(one, start)).statusCode, 409)
+  const initial = (await room(one)).json()
+  const poll = () => request('family?after=' + initial.stamp, one)
+  assert.equal((await poll()).statusCode, 204)
   const revoked = (await request('family/invite', one, {})).json()
+  assert.equal((await poll()).statusCode, 200)
   assert.ok(revoked.code)
   await request('family/cancel', one, { id: revoked.invitation.id })
+  assert.equal((await poll()).statusCode, 204)
   const guest = { name: 'member', password: randomUUID() }
   const join = (token: string) =>
     request('family/join', '', { ...guest, code: token, alias: '家人' })
@@ -97,6 +102,7 @@ test('家庭仅邀请加入，账号隔离、成员解绑、任务权限、重�
   assert.equal(claimed.filter((r) => r.statusCode === 200).length, 1)
   assert.equal((await join(invite.code)).statusCode, 403)
   const two = await login(guest)
+  assert.equal((await request('archives', two)).statusCode, 403)
   const other = (await room(two)).json()
   assert.equal(other.family.members.length, 2)
   assert.equal(other.invitations.length, 0)
