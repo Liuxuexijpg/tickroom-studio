@@ -1,3 +1,4 @@
+import { CloudLauncher } from '../cloud/CloudLauncher'
 import { setVaultIndex } from '../../store/vault'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Panel } from '../../components/Common'
@@ -75,6 +76,7 @@ export function StorageGate({ children }: { children: ReactNode }) {
             </button>
             <button onClick={() => launch(true)}>使用示例数据</button>
           </div>
+          <CloudLauncher />
           <BackupPanel welcome />
           {message && (
             <p className="red" role="alert">

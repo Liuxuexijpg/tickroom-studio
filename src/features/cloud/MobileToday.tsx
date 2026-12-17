@@ -1,0 +1,165 @@
+import { useState } from 'react'
+import { Icon } from '../../components/Icon'
+import {
+  agendaEntries,
+  agendaOrder,
+  effectiveDate,
+  onCalendar,
+  type Entry,
+} from '../../domain/agenda'
+import { dateKey, offsetDate, weekStart } from '../../domain/dates'
+import { useUI, useWorkspace, navigate, ui } from '../../store/workspace'
+import { AgendaRow } from '../agenda/AgendaPage'
+import type { Page } from '../../domain/model'
+
+export function MobileTabs() {
+  const page = useUI((s) => s.page)
+  function tab(id: Page, icon: string, title: string) {
+    return (
+      <button
+        aria-current={page === id ? 'page' : undefined}
+        onClick={() => navigate(id)}
+      >
+        <Icon name={icon} />
+        {title}
+      </button>
+    )
+  }
+  return (
+    <nav className="mobileDock" aria-label="手机快捷导航">
+      {tab('studio', 'home', '今天')}
+      {tab('agenda', 'calendar', '日程')}
+      <button
+        className="quickAdd"
+        aria-label="快速添加任务"
+        onClick={() => ui({ dialog: { kind: 'task', due: dateKey() } })}
+      >
+        <Icon name="plus" />
+      </button>
+      {tab('projects', 'folder', '项目')}
+      {tab('settings', 'settings', '我的')}
+    </nav>
+  )
+}
+
+export function MobileToday({ now }: { now: number }) {
+  const workspace = useWorkspace((s) => s.data)
+  const date = new Date(now),
+    today = dateKey(date)
+  const [choice, choose] = useState('')
+  const days = Array.from({ length: 7 }, (_, i) =>
+    offsetDate(i, weekStart(date)),
+  )
+  const selected = days.includes(choice) ? choice : today
+  const rows = agendaEntries(workspace).sort(agendaOrder('smart', today))
+  const week = onCalendar(rows, days)
+  const priorities = (week.get(selected) || []).sort(
+    agendaOrder('priority', selected),
+  )
+  const late = rows.filter((r) => r.due && effectiveDate(r.due) < today)
+  const upcoming = rows.filter((r) => !r.due || effectiveDate(r.due) > today)
+  const done = workspace.tasks.filter(
+    (t) => t.completedOn === selected && t.done,
+  ).length
+  const when =
+    selected === today
+      ? '今天'
+      : Number(selected.slice(5, 7)) + '月' + Number(selected.slice(-2)) + '日'
+  function section(title: string, items: Entry[], limit = 5) {
+    return (
+      <section className="todayGroup">
+        <div>
+          <h2>
+            {title} <span>{items.length}</span>
+          </h2>
+          {items === priorities ? (
+            <button
+              className="link"
+              onClick={() => ui({ dialog: { kind: 'task', due: selected } })}
+            >
+              <Icon name="plus" />
+              添加
+            </button>
+          ) : (
+            <button className="link" onClick={() => navigate('agenda')}>
+              全部 <Icon name="chev" />
+            </button>
+          )}
+        </div>
+        {items.length ? (
+          <ul>
+            {items.slice(0, limit).map((row) => (
+              <AgendaRow key={row.key} row={row} today={today} />
+            ))}
+          </ul>
+        ) : (
+          <button
+            className="emptyDay"
+            onClick={() => ui({ dialog: { kind: 'task', due: selected } })}
+          >
+            <span>
+              <Icon name="calendar" />
+            </span>
+            <b>{done ? '这一天的安排已完成' : '这一天还没有安排'}</b>
+            <small>点此添加一项任务</small>
+          </button>
+        )}
+      </section>
+    )
+  }
+  return (
+    <div className="phoneToday">
+      <header>
+        <div>
+          <small>
+            {date.getFullYear()} 年 · {date.getMonth() + 1} 月 {date.getDate()}{' '}
+            日　星期{'日一二三四五六'[date.getDay()]}
+          </small>
+          <h1>{when}的安排</h1>
+        </div>
+        <div className="phoneDone">
+          <Icon name="check" />
+          已完成 {done}
+        </div>
+      </header>
+      <div className="phoneWeek">
+        {days.map((d, i) => (
+          <button
+            key={d}
+            aria-label={d}
+            aria-pressed={d === selected}
+            onClick={() => choose(d)}
+            className={d === today ? 'isToday' : ''}
+          >
+            <small>{'一二三四五六日'[i]}</small>
+            <strong>{Number(d.slice(-2))}</strong>
+            <i className={week.get(d)?.length ? 'marked' : ''} />
+          </button>
+        ))}
+      </div>
+      <button
+        className="phoneAsk"
+        onClick={() => ui({ dialog: { kind: 'capture' } })}
+      >
+        <Icon name="spark" />
+        <span>说一句，安排任务或目标</span>
+        <Icon name="arrow" />
+      </button>
+      {selected === today && late.length > 0 && section('已逾期', late, 3)}
+      {section(
+        selected === today ? '今日待办' : '当日待办',
+        priorities,
+        priorities.length,
+      )}
+      {selected === today &&
+        upcoming.length > 0 &&
+        section('接下来', upcoming, 4)}
+      {rows.length === 0 && done === 0 && (
+        <button className="phoneMigrate" onClick={() => navigate('settings')}>
+          <Icon name="archive" />
+          已有电脑数据？从备份导入 <Icon name="chev" />
+        </button>
+      )}
+    </div>
+  )
+}

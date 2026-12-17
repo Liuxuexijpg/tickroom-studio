@@ -1,0 +1,205 @@
+import Fastify, { type FastifyRequest } from 'fastify'
+import cookie from '@fastify/cookie'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join, extname } from 'node:path'
+import { migrate, repository, maxBytes, type Database } from './data.ts'
+import {
+  authenticate,
+  credentials,
+  cookieName,
+  cookieOptions,
+  derive,
+  digest,
+  loginLimiter,
+  matches,
+  random,
+} from './auth.ts'
+import { commitSchema } from '../../src/domain/cloud.ts'
+
+interface Options {
+  db: Database
+  origin: string
+  root?: string
+  activationHash?: string
+  expires?: number
+}
+export async function createApp({
+  db,
+  origin,
+  root,
+  activationHash,
+  expires,
+}: Options) {
+  const base = new URL(origin)
+  if (base.protocol !== 'https:' || base.origin !== origin)
+    throw Error('Expected an HTTPS origin')
+  await migrate(db)
+  const data = repository(db)
+  const limit = loginLimiter()
+  const app = Fastify({
+    logger: false,
+    bodyLimit: maxBytes + 1024 * 1024,
+    requestTimeout: 30000,
+    connectionTimeout: 35000,
+    trustProxy: '127.0.0.1',
+    forceCloseConnections: true,
+  })
+  await app.register(cookie)
+  const sessionId = (req: FastifyRequest) =>
+    digest(req.cookies[cookieName] || '')
+  app.addHook('onRequest', async (req, reply) => {
+    reply
+      .header('Cache-Control', 'private, no-store')
+      .header('Referrer-Policy', 'no-referrer')
+      .header('X-Content-Type-Options', 'nosniff')
+      .header('X-Frame-Options', 'DENY')
+      .header('Permissions-Policy', 'geolocation=(), microphone=(), camera=()')
+      .header(
+        'Content-Security-Policy',
+        "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' https:; worker-src 'self'",
+      )
+    if (req.headers.host !== base.host)
+      return reply.code(421).send({ error: 'host' })
+    if (
+      !['GET', 'HEAD'].includes(req.method) &&
+      (req.headers.origin !== origin ||
+        req.headers['x-tickroom'] !== '1' ||
+        req.headers['content-type']?.split(';')[0] !== 'application/json')
+    )
+      return reply.code(403).send({ error: 'origin' })
+  })
+  app.setErrorHandler((error: Error & { statusCode?: number }, _req, reply) => {
+    const code = error.statusCode || 500
+    return reply
+      .code(code >= 400 && code < 500 ? code : 500)
+      .send({ error: code === 413 ? 'too_large' : 'request_failed' })
+  })
+  app.setNotFoundHandler((_req, res) =>
+    res.code(404).send({ error: 'not_found' }),
+  )
+  app.get('/api/session', async (req) => {
+    const current = req.cookies[cookieName]
+      ? await data.session(sessionId(req))
+      : undefined
+    return {
+      name: current?.name ?? null,
+      setup: !current && !(await data.owner()),
+    }
+  })
+  app.post('/api/login', { bodyLimit: 2048 }, async (req, reply) => {
+    if (!limit.allow(req.ip))
+      return reply.code(429).send({ error: 'slow_down' })
+    let success = false
+    try {
+      const parsed = credentials.safeParse(req.body)
+      if (!parsed.success) return reply.code(400).send({ error: 'invalid' })
+      const { name, password, code } = parsed.data
+      let account = await data.owner()
+      if (!account) {
+        if (
+          !activationHash ||
+          !expires ||
+          expires <= Date.now() ||
+          !code ||
+          !matches(digest(code), activationHash)
+        )
+          return reply.code(403).send({ error: 'activation' })
+        const salt = random()
+        const hash = await derive(password, salt)
+        const created = await data.activate(name, salt, hash)
+        if (!created) return reply.code(409).send({ error: 'initialized' })
+        account = { ...created, salt, password_hash: hash }
+      } else if (code || !(await authenticate(account, name, password))) {
+        return reply.code(401).send({ error: 'denied' })
+      }
+      const raw = random()
+      if (!(await data.login(digest(raw), account)))
+        return reply.code(401).send({ error: 'denied' })
+      reply.setCookie(cookieName, raw, { ...cookieOptions, maxAge: 14 * 86400 })
+      success = true
+      return { name: account.name }
+    } finally {
+      limit.release(req.ip, success)
+    }
+  })
+  app.post('/api/logout', async (req, res) => {
+    await data.logout(sessionId(req))
+    res.clearCookie(cookieName, cookieOptions)
+    return { ok: true }
+  })
+  app.post('/api/logout-others', async (req, res) => {
+    const session = await data.session(sessionId(req))
+    if (!session) return res.code(401).send({})
+    await data.revokeOthers(session.id, sessionId(req))
+    return { ok: true }
+  })
+  app.get<{ Querystring: { after?: string } }>(
+    '/api/workspace',
+    async (req, res) => {
+      const account = await data.session(sessionId(req))
+      if (!account) return res.code(401).send({})
+      const since = Number(req.query.after)
+      const row = await data.load(
+        account.id,
+        Number.isSafeInteger(since) && since >= 0 ? since : -1,
+      )
+      if (!row) return res.code(204).send()
+      return row
+    },
+  )
+  app.patch('/api/workspace', async (req, res) => {
+    const account = await data.session(sessionId(req))
+    if (!account) return res.code(401).send({})
+    const parsed = commitSchema.safeParse(req.body)
+    if (!parsed.success) return res.code(422).send({})
+    const result = await data.save(account.id, parsed.data)
+    return res.code(result.status).send({ revision: result.revision })
+  })
+  app.get('/api/recovery', async (req, res) => {
+    const account = await data.session(sessionId(req))
+    if (!account) return res.code(401).send({})
+    const old = await data.recovery(account.id)
+    if (!old) return res.code(404).send({})
+    return old
+  })
+  if (root) {
+    const markup = readFileSync(join(root, 'index.html'), 'utf8').replace(
+      '<head>',
+      '<head><meta name="tickroom-mode" content="cloud"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes">',
+    )
+    if (!markup.includes('name="tickroom-mode"'))
+      throw Error('Missing cloud marker')
+    app.get('/', async (_req, res) =>
+      res.type('text/html; charset=utf-8').send(markup),
+    )
+    app.get('/index.html', async (_req, res) => res.redirect('/'))
+    const mime: Record<string, string> = {
+      '.js': 'application/javascript',
+      '.css': 'text/css',
+      '.svg': 'image/svg+xml',
+      '.woff2': 'font/woff2',
+      '.webmanifest': 'application/manifest+json',
+      '.png': 'image/png',
+    }
+    // Enumerate only shipped public assets. No request path is ever passed to fs.
+    for (const name of [
+      'sw.js',
+      'manifest.webmanifest',
+      'hourglass.svg',
+      'icon-192.png',
+      'icon-512.png',
+      'apple-touch-icon.png',
+      ...readdirSync(join(root, 'assets')).map((n) => 'assets/' + n),
+    ]) {
+      const type = mime[extname(name)]
+      if (!type || !/^(assets\/)?[a-zA-Z0-9._-]+$/.test(name)) continue
+      const file = readFileSync(join(root, name))
+      app.get('/' + name, async (_req, res) => {
+        if (name.startsWith('assets/'))
+          res.header('Cache-Control', 'public, max-age=31536000, immutable')
+        return res.type(type).send(file)
+      })
+    }
+  }
+  return app
+}

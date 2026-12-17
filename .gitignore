@@ -24,3 +24,9 @@ tickroom-*.json
 *.pem
 *.key
 *.p12
+server/out/
+server/.runtime/
+server/*.tgz
+*.tsbuildinfo.local
+*.secrets
+*.dump

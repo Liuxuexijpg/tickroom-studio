@@ -1,0 +1,26 @@
+{
+  "id": "/",
+  "name": "刻间工作室",
+  "short_name": "刻间",
+  "description": "个人日程、工作项目和学习目标",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#345ee0",
+  "background_color": "#f5f7fb",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

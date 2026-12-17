@@ -4,6 +4,7 @@ import type { Desktop } from '../src/domain/desktop.ts'
 
 // The page gets a fixed set of operations. Paths are selected by native dialogs in main.
 const bridge: Desktop = {
+  openCloud: (origin) => ipcRenderer.invoke('cloud:open', origin),
   runtime: () => ipcRenderer.invoke('runtime:info'),
   preference: (name, value) =>
     ipcRenderer.invoke('runtime:preference', name, value),

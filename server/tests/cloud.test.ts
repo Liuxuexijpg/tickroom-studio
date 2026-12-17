@@ -1,0 +1,191 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { PGlite } from '@electric-sql/pglite'
+import { randomUUID } from 'node:crypto'
+import { digest } from '../src/auth.ts'
+import { createApp } from '../src/app.ts'
+import { changes, merge, applyChanges } from '../../src/domain/cloud.ts'
+import { initialWorkspace } from '../../src/domain/seed.ts'
+
+test('工作区逐条合并，不覆盖冲突、重复任务或移除项目', () => {
+  const base = initialWorkspace()
+  const a = structuredClone(base),
+    b = structuredClone(base)
+  a.tasks[0].title = 'change A'
+  b.tasks[1].title = 'change B'
+  a.notes['a'] = 'a'
+  b.notes['b'] = 'b'
+  const combined = merge(base, a, b)!
+  assert.equal(combined.tasks[0].title, 'change A')
+  assert.equal(combined.tasks[1].title, 'change B')
+  assert.equal(combined.notes['a'], 'a')
+  assert.equal(combined.notes['b'], 'b')
+  assert.deepEqual(applyChanges(base, changes(base, a)), a)
+  b.tasks[0].title = 'other'
+  assert.equal(merge(base, a, b), null)
+  const removed = structuredClone(base)
+  removed.projects.shift()
+  assert.equal(merge(base, a, removed), null)
+  const repeated = structuredClone(base)
+  repeated.tasks[0].repeat = 'weekly'
+  const finish = (id: string) => {
+    const w = structuredClone(repeated)
+    w.tasks[0].title = '完成本周任务'
+    w.tasks.push({ ...w.tasks[0], id, title: '下一周' })
+    return w
+  }
+  assert.equal(merge(repeated, finish('next-a'), finish('next-b')), null)
+})
+test('云端首次设置、认证、跨端保存、恢复、注销和并发保护', async (t) => {
+  const db = new PGlite()
+  const origin = 'https://test.invalid'
+  const code = randomUUID()
+  const app = await createApp({
+    db,
+    origin,
+    activationHash: digest(code),
+    expires: Date.now() + 60000,
+  })
+  t.after(async () => {
+    await app.close()
+    await db.close()
+  })
+  const request = (
+    url: string,
+    method: 'GET' | 'POST' | 'PATCH',
+    cookie = '',
+    payload?: object,
+    source = origin,
+  ) =>
+    app.inject({
+      method,
+      url: '/api/' + url,
+      headers: {
+        host: 'test.invalid',
+        origin: source,
+        'x-tickroom': '1',
+        cookie,
+        ...(method === 'GET' ? {} : { 'content-type': 'application/json' }),
+      },
+      payload,
+    })
+  const account = { name: 'testUser', password: randomUUID() }
+  assert.equal((await request('session', 'GET')).json().setup, true)
+  assert.equal((await request('workspace', 'GET')).statusCode, 401)
+  assert.equal((await request('login', 'POST', '', account)).statusCode, 403)
+  assert.equal(
+    (
+      await request(
+        'login',
+        'POST',
+        '',
+        { ...account, code },
+        'https://different.invalid',
+      )
+    ).statusCode,
+    403,
+  )
+  const first = await request('login', 'POST', '', { ...account, code })
+  assert.equal(first.statusCode, 200)
+  const raw = String(first.headers['set-cookie'])
+  for (const mark of [
+    '__Host-tickroom=',
+    'Secure',
+    'HttpOnly',
+    'SameSite=Strict',
+  ])
+    assert.ok(raw.includes(mark))
+  const one = raw.split(';')[0]
+  assert.equal(
+    (await request('login', 'POST', '', { ...account, code })).statusCode,
+    401,
+  )
+  assert.equal(
+    (await request('login', 'POST', '', { ...account, password: randomUUID() }))
+      .statusCode,
+    401,
+  )
+  const two = String(
+    (await request('login', 'POST', '', account)).headers['set-cookie'],
+  ).split(';')[0]
+  const start = (await request('workspace', 'GET', two)).json()
+  assert.deepEqual(start.data.tasks, [])
+  assert.equal((await request('workspace?after=0', 'GET', one)).statusCode, 204)
+  const update = {
+    revision: 0,
+    operation: randomUUID(),
+    patch: [{ type: 'map', field: 'notes', id: 'a', value: 'hello' }],
+  }
+  assert.equal(
+    (
+      await request(
+        'workspace',
+        'PATCH',
+        one,
+        update,
+        'https://different.invalid',
+      )
+    ).statusCode,
+    403,
+  )
+  assert.equal(
+    (await request('workspace', 'PATCH', one, update)).json().revision,
+    1,
+  )
+  assert.equal(
+    (await request('workspace', 'PATCH', one, update)).json().revision,
+    1,
+  )
+  assert.equal(
+    (
+      await request('workspace', 'PATCH', two, {
+        ...update,
+        operation: randomUUID(),
+      })
+    ).statusCode,
+    409,
+  )
+  assert.equal(
+    (await request('workspace', 'GET', two)).json().data.notes.a,
+    'hello',
+  )
+  assert.equal(
+    (
+      await request('workspace', 'PATCH', two, {
+        revision: 1,
+        operation: randomUUID(),
+        patch: [
+          { type: 'map', field: 'notes', id: '__proto__', value: 'invalid' },
+        ],
+      })
+    ).statusCode,
+    422,
+  )
+  assert.equal(
+    (
+      await request('workspace', 'PATCH', two, {
+        revision: 1,
+        operation: randomUUID(),
+        restore: initialWorkspace(),
+      })
+    ).statusCode,
+    200,
+  )
+  assert.equal(
+    (await request('recovery', 'GET', one)).json().data.notes.a,
+    'hello',
+  )
+  assert.equal(
+    (await request('workspace', 'GET', one)).json().data.tasks.length,
+    initialWorkspace().tasks.length,
+  )
+  assert.equal(
+    (await request('logout-others', 'POST', one, {})).statusCode,
+    200,
+  )
+  assert.equal((await request('workspace', 'GET', two)).statusCode, 401)
+  assert.equal((await request('logout', 'POST', one, {})).statusCode, 200)
+  assert.equal((await request('workspace', 'GET', one)).statusCode, 401)
+  for (let i = 0; i < 8; i++) await request('login', 'POST', '', {})
+  assert.equal((await request('login', 'POST', '', {})).statusCode, 429)
+})

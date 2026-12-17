@@ -1,3 +1,6 @@
+import { CloudLauncher } from '../cloud/CloudLauncher'
+import { CloudSettings } from '../cloud/CloudGate'
+import { cloud } from '../../store/cloud'
 import { DesktopSettings } from './DesktopSettings'
 import { StoragePanel } from './StoragePanel'
 import { VaultSettings } from '../study/Vault'
@@ -235,7 +238,12 @@ export function Settings() {
   const w = useWorkspace((s) => s.data)
   return (
     <>
-      <Heading title="系统设置" sub="工作室外观与本地工作台" />
+      <Heading
+        title="系统设置"
+        sub={cloud ? '个人云工作区与偏好' : '工作室外观与本地工作台'}
+      />
+      <CloudSettings />
+      <CloudLauncher />
       <DesktopSettings />
       <StoragePanel />
       <VaultSettings />

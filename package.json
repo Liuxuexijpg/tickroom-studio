@@ -1,6 +1,6 @@
 {
   "name": "tickroom-studio",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
   "description": "刻间工作室 · 面向软件项目交付的本地个人工作台",
@@ -15,6 +15,9 @@
   },
   "scripts": {
     "dev": "vite",
+    "build:cloud": "npm run build && npm run check --prefix server && npm run build --prefix server",
+    "test:cloud": "npm test --prefix server",
+    "test:phone": "npm run build:cloud && npm run test:phone --prefix server",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "check": "tsc --noEmit && tsc -p tsconfig.desktop.json",

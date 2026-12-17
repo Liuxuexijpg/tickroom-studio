@@ -91,7 +91,7 @@ export function Reminder({ now }: { now: number }) {
   )
 }
 
-function AgendaRow({ row, today }: { row: Entry; today: string }) {
+export function AgendaRow({ row, today }: { row: Entry; today: string }) {
   const { task, area, title, priority, due, kind } = row
   const goal = useWorkspace(
     (s) => task?.goalId && s.data.goals?.find((g) => g.id === task.goalId),

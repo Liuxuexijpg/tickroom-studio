@@ -1,3 +1,4 @@
+import { cloud, downloadPrevious, useCloud } from '../../store/cloud'
 import { useRef, useState } from 'react'
 import { Panel } from '../../components/Common'
 import { dateKey } from '../../domain/dates'
@@ -9,6 +10,12 @@ export function BackupPanel({ welcome = false }: { welcome?: boolean } = {}) {
   const [pending, setPending] = useState<Workspace | null>(null)
   const [message, setMessage] = useState('')
   const selection = useRef(0)
+  const [previewRevision, setPreviewRevision] = useState(-1)
+  const revision = useCloud((s) => s.revision)
+  function preview(data: Workspace) {
+    setPending(data)
+    setPreviewRevision(useCloud.getState().revision)
+  }
   function download() {
     const backup = exportBackup(useWorkspace.getState().data)
     const url = URL.createObjectURL(
@@ -27,7 +34,7 @@ export function BackupPanel({ welcome = false }: { welcome?: boolean } = {}) {
     if (!file) return
     try {
       const data = readBackup(await file.text())
-      if (token === selection.current) setPending(data)
+      if (token === selection.current) preview(data)
     } catch (err) {
       if (token === selection.current)
         setMessage(err instanceof Error ? err.message : '读取失败')
@@ -49,6 +56,23 @@ export function BackupPanel({ welcome = false }: { welcome?: boolean } = {}) {
               库名和绑定路径，不包含外部正文、目录权限或模型配置。运行中的计时在备份内以暂停或已完成状态保存。
             </p>
             <button onClick={download}>导出工作区 JSON</button>
+            {cloud && (
+              <button
+                onClick={async () => {
+                  const token = ++selection.current
+                  setMessage('')
+                  setPending(null)
+                  try {
+                    const data = await downloadPrevious()
+                    if (token === selection.current) preview(data)
+                  } catch (e) {
+                    setMessage((e as Error).message)
+                  }
+                }}
+              >
+                预览上次导入前的工作区
+              </button>
+            )}
           </>
         )}
         <label>
@@ -72,19 +96,29 @@ export function BackupPanel({ welcome = false }: { welcome?: boolean } = {}) {
               {Object.keys(pending.reports).length} 份报告
             </p>
             <p>
-              确认后将用此备份替换当前工作区。
+              {cloud
+                ? '确认后会上传此备份并替换云端工作区，所有关联设备都将更新。会保留上一次导入前的恢复点。'
+                : '确认后将用此备份替换当前工作区。'}
+              {cloud &&
+                revision !== previewRevision &&
+                '云端已有新内容，请重新选择文件。'}
               {desktop && !welcome && '数据库会保留上一次导入前的恢复点。'}
             </p>
             <div className="actions">
               <button
                 className="primary"
+                disabled={cloud && revision !== previewRevision}
                 onClick={async () => {
                   try {
-                    await restoreWorkspace(pending)
+                    await restoreWorkspace(pending, previewRevision)
                     setPending(null)
                     setMessage('工作区已恢复。')
-                  } catch {
-                    setMessage('恢复失败，请检查可用存储空间和权限。')
+                  } catch (e) {
+                    setMessage(
+                      cloud
+                        ? (e as Error).message
+                        : '恢复失败，请检查可用存储空间和权限。',
+                    )
                   }
                 }}
               >

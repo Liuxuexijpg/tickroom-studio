@@ -1,3 +1,4 @@
+import { openCloudWindow } from './cloud.ts'
 import { chatRequest, cancelChat, cancelAll } from './chat.ts'
 import {
   app,
@@ -216,6 +217,7 @@ function register() {
       }
     })
   }
+  handle('cloud:open', (input: string) => openCloudWindow(input, !isolated))
   handle('runtime:info', runtime.state)
   handle('runtime:preference', runtime.setPreference)
   handle('runtime:update', runtime.update)

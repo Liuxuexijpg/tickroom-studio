@@ -26,6 +26,7 @@ export type DesktopAction =
   | 'openReportFolder'
   | 'restorePrevious'
 export interface Desktop extends NativeBridge {
+  openCloud: (origin: string) => Promise<Result<string>>
   chat: (
     id: string,
     config: Connection,

@@ -1,0 +1,408 @@
+.cloudLogin {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background:
+    radial-gradient(ellipse at 52% 0%, var(--pick), transparent 70%), var(--bg);
+}
+.cloudSheet {
+  width: min(100%, 400px);
+  padding: 32px;
+  background: var(--panel);
+  box-shadow: 0 15px 50px #1b40930d;
+  border-radius: 24px;
+  border: 1px solid var(--line);
+}
+.cloudSheet header,
+.cloudSheet footer,
+.phoneToday header,
+.todayGroup > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cloudSheet header {
+  margin-bottom: 30px;
+}
+.cloudSheet header b {
+  font-size: 18px;
+}
+.cloudSheet header small {
+  display: block;
+  letter-spacing: 1.7px;
+  font-size: 10px;
+}
+.cloudSheet h1 {
+  font-size: 23px;
+  margin: 0 0 6px;
+}
+.cloudSheet p {
+  font-size: 14px;
+  color: var(--sub);
+  line-height: 1.65;
+}
+.cloudSheet label {
+  display: grid;
+  gap: 6px;
+  color: var(--sub);
+  font-size: 14px;
+  font-weight: 500;
+  margin-block: 16px;
+}
+.cloudSheet input,
+.cloudSheet button {
+  font-size: 16px;
+  min-height: 46px;
+  width: 100%;
+  border-radius: 10px;
+}
+.cloudSheet input {
+  padding: 10px 12px;
+  color: var(--ink);
+  min-width: 0;
+}
+.cloudSheet input::placeholder {
+  font-size: 14px;
+  color: var(--mut);
+}
+.cloudSheet button {
+  margin-top: 8px;
+}
+.cloudSheet footer {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-top: 22px;
+  font-size: 12px;
+  gap: 6px;
+  color: var(--mut);
+  overflow-wrap: anywhere;
+}
+.cloudSheet [role='alert'] {
+  color: var(--red);
+}
+.cloudProfile p {
+  overflow-wrap: anywhere;
+}
+.top .cloudBadge {
+  background: transparent;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--sub);
+  border: none;
+  padding-inline: 5px;
+}
+.cloudBadge i {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+.cloudBadge.ready i {
+  background: var(--green);
+}
+.cloudBadge.saving i {
+  background: var(--blue);
+}
+.cloudWarning {
+  position: fixed;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: var(--panel);
+  border: 1px solid var(--amber);
+  box-shadow: var(--sh);
+  padding: 14px;
+  border-radius: 12px;
+  z-index: 120;
+  max-width: 94vw;
+  width: max-content;
+}
+.cloudWarning strong {
+  color: var(--amber);
+}
+@media (max-width: 760px) {
+  .cloudMode {
+    --dock: calc(66px + env(safe-area-inset-bottom));
+  }
+  .cloudMode .app {
+    padding-bottom: calc(var(--dock) + 12px);
+  }
+  .cloudMode .mobileNav .nav {
+    min-height: 42px;
+  }
+  .cloudMode .top {
+    gap: 4px;
+    padding: 8px 12px;
+    min-height: 56px;
+  }
+  .cloudMode .top button {
+    min-height: 38px;
+  }
+  .cloudMode .top .cloudBadge {
+    font-size: 12px;
+  }
+  .cloudMode .toast,
+  .cloudMode .dueReminder.surface,
+  .cloudWarning {
+    bottom: calc(var(--dock) + 10px);
+  }
+  .cloudMode
+    :is(input:not([type='checkbox']):not([type='radio']), select, textarea) {
+    font-size: 16px;
+    min-width: 0;
+  }
+  .cloudMode .modal {
+    max-height: 92dvh;
+  }
+  .cloudMode .dialogBody {
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+  .cloudMode .scroll {
+    padding-bottom: 20px;
+  }
+  .cloudMode .top .primary {
+    display: none;
+  }
+  .cloudMode .main {
+    min-width: 0;
+  }
+  .cloudSheet {
+    padding: 24px 20px;
+  }
+  .mobileDock {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--dock);
+    padding: 5px 10px calc(5px + env(safe-area-inset-bottom));
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    align-items: center;
+    z-index: 6;
+    box-shadow: 0 -5px 28px #18305406;
+  }
+  .mobileDock button {
+    height: 100%;
+    color: var(--mut);
+    font-size: 11px;
+    background: none;
+    border: none;
+    font-weight: 550;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .mobileDock button[aria-current='page'] {
+    color: var(--blue);
+  }
+  .mobileDock .ic {
+    width: 21px;
+    height: 21px;
+  }
+  .mobileDock .quickAdd {
+    background: #345ee0;
+    color: white;
+    border-radius: 16px;
+    width: 46px;
+    height: 46px;
+    justify-self: center;
+    box-shadow: 0 3px 12px #2c54d436;
+  }
+  .quickAdd .ic {
+    height: 24px;
+    width: 24px;
+  }
+  .phoneToday {
+    margin: auto;
+    max-width: 600px;
+    padding: 6px 4px 0;
+  }
+  .phoneToday header,
+  .todayGroup > div {
+    justify-content: space-between;
+  }
+  .phoneToday header small {
+    color: var(--sub);
+    font-size: 13px;
+  }
+  .phoneToday h1 {
+    font-size: 26px;
+    letter-spacing: -0.5px;
+    margin-top: 5px;
+  }
+  .phoneDone {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    color: var(--green);
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .phoneDone .ic {
+    stroke-width: 2.3;
+  }
+  .phoneWeek {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 7px;
+    margin: 17px 0 12px;
+  }
+  .phoneWeek button {
+    display: flex;
+    flex-direction: column;
+    border-radius: 12px;
+    min-width: 0;
+    background: none;
+    gap: 4px;
+    border: none;
+    padding: 7px 0 6px;
+  }
+  .phoneWeek strong {
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+  }
+  .phoneWeek .isToday {
+    color: var(--blue);
+  }
+  .phoneWeek button[aria-pressed='true'] {
+    background: #345ee0;
+    color: white;
+  }
+  .phoneWeek button[aria-pressed='true'] small {
+    color: inherit;
+  }
+  .phoneWeek i {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+  }
+  .phoneWeek .marked {
+    background: currentColor;
+  }
+  .phoneAsk,
+  .phoneMigrate {
+    width: 100%;
+    min-height: 48px;
+    border-radius: 14px;
+    font-size: 14px;
+    font-weight: 500;
+    border-color: var(--line);
+    gap: 10px;
+    padding-inline: 14px;
+  }
+  .phoneAsk {
+    color: var(--blue);
+    background: var(--pick);
+    border-color: transparent;
+  }
+  .phoneAsk span {
+    flex: 1;
+    text-align: left;
+  }
+  .phoneAsk .ic {
+    width: 19px;
+    height: 19px;
+  }
+  .phoneMigrate {
+    margin-top: 12px;
+    color: var(--sub);
+  }
+  .todayGroup {
+    margin-top: 20px;
+  }
+  .todayGroup > div {
+    margin: 0 2px 8px;
+    min-height: 32px;
+  }
+  .todayGroup h2 span {
+    font-size: 13px;
+    color: var(--mut);
+    padding-left: 3px;
+    font-weight: 500;
+  }
+  .todayGroup .link {
+    color: var(--blue);
+    font-size: 13px;
+  }
+  .todayGroup ul,
+  .emptyDay {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    overflow: hidden;
+    width: 100%;
+  }
+  .todayGroup li:first-child {
+    border-top: none;
+  }
+  .todayGroup .agendaRow {
+    min-height: 67px;
+    padding-inline: 12px;
+  }
+  .todayGroup .agendaRow input {
+    width: 19px;
+    height: 19px;
+  }
+  .todayGroup .agendaLink {
+    min-height: 44px;
+    width: 100%;
+  }
+  .todayGroup .agendaLink b {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  .emptyDay {
+    padding: 24px 12px;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 14px;
+    color: var(--sub);
+  }
+  .emptyDay span {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: var(--pick);
+    color: var(--blue);
+    margin-bottom: 3px;
+  }
+  .emptyDay .ic {
+    width: 23px;
+    height: 23px;
+  }
+}
+@media (max-width: 380px) {
+  .todayGroup .agendaRow {
+    padding-inline: 8px;
+    grid-template-columns: 19px 34px minmax(0, 1fr) 64px;
+  }
+  .todayGroup .scheduleGoal {
+    display: none;
+  }
+  .cloudMode .top {
+    padding-inline: 7px;
+  }
+  .cloudMode .top .reportBtn {
+    padding-inline: 6px;
+  }
+  .phoneToday {
+    padding-inline: 0;
+  }
+}

@@ -1,3 +1,4 @@
+import { cloud, connectCloud, queueCloud, restoreCloud } from './cloud'
 import { withProgress } from '../domain/planner'
 import { create } from 'zustand'
 import { unwrap, type StorageInfo } from '../domain/desktop'
@@ -44,6 +45,7 @@ function browserData() {
   return saved.state.data as Workspace
 }
 function start() {
+  if (cloud) return blankWorkspace()
   try {
     if (!desktop) {
       if (location.protocol === 'tickroom:')
@@ -73,6 +75,10 @@ function persist(data: Workspace, restore = false) {
   useStorage.setState({ unsaved: '', firstRun: false })
 }
 function trySave(data: Workspace) {
+  if (cloud) {
+    queueCloud()
+    return
+  }
   try {
     persist(data)
   } catch (err) {
@@ -99,7 +105,7 @@ export const useWorkspace = create<Store>()((set, get) => ({
   },
 }))
 export function reloadBrowserWorkspace() {
-  if (desktop || useStorage.getState().unsaved) return
+  if (desktop || cloud || useStorage.getState().unsaved) return
   try {
     useWorkspace.setState({ data: browserData() })
   } catch {
@@ -114,9 +120,12 @@ export function retrySave() {
 export function update(change: (w: Workspace) => Workspace) {
   useWorkspace.getState().update(change)
 }
-export async function restoreWorkspace(data: Workspace) {
-  persist(data, true)
-  useWorkspace.setState({ data })
+export async function restoreWorkspace(data: Workspace, expected = -1) {
+  if (cloud) await restoreCloud(data, expected)
+  else {
+    persist(data, true)
+    useWorkspace.setState({ data })
+  }
   if (desktop) void refreshStorage()
   setVaultIndex(null)
   ui({
@@ -288,3 +297,13 @@ export function settleFocus(now: number) {
     notify('本轮专注已完成')
   }
 }
+if (cloud)
+  connectCloud({
+    read: () => useWorkspace.getState().data,
+    write: (data) => useWorkspace.setState({ data }),
+    editing: () =>
+      !!useUI.getState().dialog ||
+      !!document.querySelector(
+        'dialog[open],input:focus,textarea:focus,select:focus',
+      ),
+  })

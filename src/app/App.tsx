@@ -1,3 +1,6 @@
+import { cloud } from '../store/cloud'
+import { CloudBadge } from '../features/cloud/CloudGate'
+import { MobileToday, MobileTabs } from '../features/cloud/MobileToday'
 import { useDesktop, VersionBadge } from '../features/notes/DesktopSettings'
 import { AgendaPage, Reminder } from '../features/agenda/AgendaPage'
 import { StudyPage } from '../features/study/StudyPage'
@@ -154,6 +157,7 @@ function Topbar({ now }: { now: number }) {
         <span>搜索项目、任务、笔记</span>
         <kbd>Ctrl K</kbd>
       </button>
+      <CloudBadge />
       <div className="push" />
       {busy && (
         <div className="focuspill">
@@ -214,6 +218,15 @@ const WorkspaceView = memo(function WorkspaceView({
 })
 export default function App() {
   useDesktop()
+  const [phone, setPhone] = useState(() => cloud && window.innerWidth <= 760)
+  useEffect(() => {
+    if (!cloud) return
+    const q = window.matchMedia('(max-width:760px)')
+    const changed = () => setPhone(q.matches)
+    changed()
+    q.addEventListener('change', changed)
+    return () => q.removeEventListener('change', changed)
+  }, [])
   const { page, large, dialog, toast, undo, mode } = useUI(),
     dark = useWorkspace((s) => s.data.dark),
     running = useWorkspace((s) => s.data.timer.phase === 'running'),
@@ -275,19 +288,24 @@ export default function App() {
       <main className="main">
         <div className="scroll" key={page}>
           {page === 'studio' ? (
-            <StudioPage now={now} />
+            phone ? (
+              <MobileToday now={now} />
+            ) : (
+              <StudioPage now={now} />
+            )
           ) : (
             <WorkspaceView page={page} day={dateKey(new Date(now))} />
           )}
         </div>
         <DetailDrawer />
       </main>
-      {page === 'studio' && (
+      {!phone && page === 'studio' && (
         <aside className="right" key={mode}>
           <RightPanel now={now} />
         </aside>
       )}
       <Reminder now={now} />
+      {phone && <MobileTabs />}
       <DialogHost />
       {toast && !dialog && (
         <div className="toast" role="status">
