@@ -5,6 +5,7 @@ import {
   cloud,
   api,
   HttpError,
+  accessMessage,
   discardAndRefresh,
   flush,
   login,
@@ -106,11 +107,15 @@ function Login() {
               } catch (err) {
                 setError(
                   err instanceof HttpError
-                    ? err.status === 409
-                      ? '账号或昵称已用，或家庭已变更。请核对邀请后再试。'
-                      : err.status === 429
-                        ? '操作过于频繁，请稍后再试。'
-                        : '请核对邀请码、账号格式和家庭昵称。邀请码只能使用一次。'
+                    ? err.reason === 'origin'
+                      ? accessMessage(err)
+                      : err.status === 403
+                        ? '家庭邀请码已使用、撤回或过期。已有账号请直接登录，新成员请联系管理员重新邀请。'
+                        : err.status === 409
+                          ? '账号或昵称已用，或家庭已变更。请核对邀请后再试。'
+                          : err.status === 429
+                            ? '操作过于频繁，请稍后再试。'
+                            : '请核对邀请码、账号格式和家庭昵称。邀请码只能使用一次。'
                     : (err as Error).message,
                 )
               } finally {
@@ -134,7 +139,7 @@ function Login() {
                   ? '仅限服务器所有者首次使用。此后新成员需要邀请。'
                   : expired
                     ? '登录已过期，请使用原账号继续。'
-                    : '登录后接续你的日程、任务和项目。'}
+                    : '本人和家人都用各自账号登录。已加入家庭无需再填邀请码。'}
             </p>
             {expired && pending && (
               <>

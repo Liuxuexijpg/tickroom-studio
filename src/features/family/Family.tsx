@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Heading } from '../../components/Common'
 import { Icon } from '../../components/Icon'
-import { api, HttpError } from '../../store/cloud'
+import { accessMessage, api, HttpError } from '../../store/cloud'
 import { notify, useWorkspace } from '../../store/workspace'
 import { dateKey } from '../../domain/dates'
 import { calendarDays } from '../../domain/agenda'
@@ -333,13 +333,15 @@ export function FamilyPage() {
       }
     } catch (e) {
       warn(
-        e instanceof HttpError && e.status === 409
-          ? '空间已变更或昵称重复。请刷新后核对。'
-          : e instanceof HttpError && e.status === 403
-            ? '没有操作权限，或邀请码已失效。请刷新核对。'
-            : e instanceof HttpError && e.status === 429
-              ? '邀请数量已达上限，或操作过于频繁。'
-              : '未能保存到家庭空间。请检查输入和网络，刷新后核对。',
+        e instanceof HttpError && e.reason === 'origin'
+          ? accessMessage(e)
+          : e instanceof HttpError && e.status === 409
+            ? '空间已变更或昵称重复。请刷新后核对。'
+            : e instanceof HttpError && e.status === 403
+              ? '没有操作权限，或邀请码已失效。请刷新核对。'
+              : e instanceof HttpError && e.status === 429
+                ? '邀请数量已达上限，或操作过于频繁。'
+                : '未能保存到家庭空间。请检查输入和网络，刷新后核对。',
       )
     } finally {
       running.current = false

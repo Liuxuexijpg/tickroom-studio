@@ -55,9 +55,11 @@ const set = useCloud.setState
 const get = useCloud.getState
 export class HttpError extends Error {
   status: number
-  constructor(status: number) {
+  reason: string
+  constructor(status: number, reason = '') {
     super('HTTP ' + status)
     this.status = status
+    this.reason = reason
   }
 }
 export async function api<T>(
@@ -69,6 +71,10 @@ export async function api<T>(
     method,
     credentials: 'same-origin',
     mode: 'same-origin',
+    // A no-referrer document can turn a same-origin POST's Origin into "null"
+    // in WebKit. Send the site root only to our own API, never an invite URL.
+    referrer: location.origin + '/',
+    referrerPolicy: 'same-origin',
     redirect: 'error',
     cache: 'no-store',
     // A compressed photo-heavy workspace can take over 20 s on a small uplink.
@@ -86,8 +92,19 @@ export async function api<T>(
     },
     body: body ? JSON.stringify(body) : undefined,
   })
-  if (!response.ok) throw new HttpError(response.status)
+  if (!response.ok) {
+    const data = await response.json().catch(() => null)
+    throw new HttpError(
+      response.status,
+      typeof data?.error === 'string' ? data.error : '',
+    )
+  }
   return response.status === 204 ? (undefined as T) : response.json()
+}
+export function accessMessage(error: HttpError) {
+  if (error.reason === 'origin')
+    return '浏览器未能验证本站来源。请用系统浏览器直接打开工作台网址，刷新后重试。'
+  return '服务器拒绝了请求，请核对当前网址和账号权限。'
 }
 function message(error: unknown) {
   if (error instanceof HttpError) {
@@ -96,7 +113,9 @@ function message(error: unknown) {
     if (error.status === 422) return '有记录未通过校验，请导出备份以保留更改。'
     if (error.status === 409) return '另一台设备已更新，请先读取最新版本。'
     if (error.status === 401) return '账号或密码不正确，或登录已失效。'
-    if (error.status === 403) return '启用码无效或已过期，请检查地址和启用码。'
+    if (error.status === 403 && error.reason === 'activation')
+      return '首次启用码无效或已过期，请核对服务器地址和启用码。'
+    if (error.status === 403) return accessMessage(error)
     if (error.status === 400) return '请检查账号和密码的长度与格式。'
   }
   return '暂时无法连接服务器，请检查网络后重试。'

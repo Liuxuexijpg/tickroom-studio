@@ -87,6 +87,21 @@ test('云端首次设置、认证、跨端保存、恢复、注销和并发保�
     ).statusCode,
     403,
   )
+  const opaque = await request(
+    'login',
+    'POST',
+    '',
+    { ...account, code },
+    'null',
+  )
+  assert.equal(opaque.statusCode, 403)
+  assert.equal(opaque.json().error, 'origin')
+  const wrongCode = await request('login', 'POST', '', {
+    ...account,
+    code: randomUUID(),
+  })
+  assert.equal(wrongCode.statusCode, 403)
+  assert.equal(wrongCode.json().error, 'activation')
   const first = await request('login', 'POST', '', { ...account, code })
   assert.equal(first.statusCode, 200)
   const raw = String(first.headers['set-cookie'])
