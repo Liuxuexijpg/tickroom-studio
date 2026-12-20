@@ -104,7 +104,7 @@ export function InsightAssistant({
             />
           </label>
           <p>
-            请先检查文字里是否有个人信息。图片、来源、朋友昵称、帮助和致谢记录不随请求发送。
+            请先检查文字里是否有个人信息。「我的感悟」、图片、来源、朋友昵称、帮助和致谢记录不随请求发送。
           </p>
           <pre>{JSON.stringify(insightContext(item), null, 2)}</pre>
         </details>

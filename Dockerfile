@@ -7,6 +7,7 @@ RUN npm ci --ignore-scripts --no-audit --no-fund && npm ci --prefix server --ign
 COPY tsconfig.json index.html vite.config.ts ./
 COPY public ./public
 COPY src ./src
+COPY shared ./shared
 COPY server ./server
 RUN npm run build:cloud && npm prune --omit=dev --ignore-scripts --no-audit --no-fund --prefix server
 

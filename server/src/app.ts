@@ -1,3 +1,4 @@
+import { obsidianApi, type ObsidianOptions } from './obsidian.ts'
 import { modelApi } from './ai.ts'
 import { z } from 'zod'
 import { dailyArchives } from './archives.ts'
@@ -22,6 +23,7 @@ import { feedbackApi } from './feedback.ts'
 import { commitSchema } from '../../src/domain/cloud.ts'
 
 interface Options {
+  obsidian?: ObsidianOptions
   db: Database
   origin: string
   root?: string
@@ -32,6 +34,7 @@ interface Options {
 }
 export async function createApp({
   db,
+  obsidian,
   origin,
   archives,
   ai,
@@ -98,6 +101,7 @@ export async function createApp({
       return undefined
     return account
   }
+  const syncNotes = obsidianApi(app, signedIn, data, obsidian)
   if (archives) {
     app.addHook('onResponse', async (req, res) => {
       if (
@@ -209,7 +213,8 @@ export async function createApp({
     const parsed = commitSchema.safeParse(req.body)
     if (!parsed.success) return res.code(422).send({})
     const result = await data.save(account.id, parsed.data)
-    return res.code(result.status).send({ revision: result.revision })
+    const notes = await syncNotes(account.id, result.notes)
+    return res.code(result.status).send({ revision: result.revision, notes })
   })
   app.get('/api/snapshots', async (req, res) => {
     const session = await signedIn(req)

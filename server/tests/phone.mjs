@@ -1,4 +1,5 @@
 // Starts disposable HTTPS and PostgreSQL fixtures. No connection to a real account or server.
+import { fixtureVault, obsidian } from './obsidian.mjs'
 import { fixtureAI, improvements } from './improvements.mjs'
 import { features } from './features.mjs'
 import { chromium, devices } from 'playwright-core'
@@ -61,7 +62,9 @@ try {
   const origin = 'https://127.0.0.1:' + server.address().port
   const code = randomUUID(),
     secret = randomUUID()
+  const vault = fixtureVault(directory)
   app = await createApp({
+    obsidian: vault,
     db,
     ai: fixtureAI,
     origin,
@@ -339,7 +342,8 @@ try {
     devices,
   })
   await improvements({ desktop, android, snapshot })
-  await offline({ desktop, android, snapshot, secret })
+  await obsidian({ desktop, android, snapshot, vault })
+  await offline({ desktop, android, snapshot, secret, vault })
   if (process.argv.includes('--desktop')) {
     const { desktopSync } = await import('./desktop-sync.mjs')
     await desktopSync({ directory, origin, spki, secret, mobile: android })

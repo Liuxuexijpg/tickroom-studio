@@ -42,6 +42,7 @@ const bridge: Desktop = {
   configureArchive: (folder, auto) =>
     ipcRenderer.invoke('storage:archive', folder, auto),
   exportReport: (name) => ipcRenderer.invoke('report:export', name),
+  insightFile: (request) => ipcRenderer.invoke('obsidian:insight', request),
   indexVault: () => ipcRenderer.invoke('obsidian:index'),
   openNote: (url) => ipcRenderer.invoke('obsidian:open', url),
 }

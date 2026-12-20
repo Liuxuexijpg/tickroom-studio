@@ -18,6 +18,12 @@ async function start() {
       libs: process.env.TICKROOM_PG_LIB,
       timeZone: process.env.TICKROOM_TIME_ZONE,
     }),
+    obsidian: {
+      root: process.env.TICKROOM_OBSIDIAN_ROOT,
+      directory: process.env.TICKROOM_OBSIDIAN_DIR,
+      socket: process.env.TICKROOM_OBSIDIAN_SOCKET,
+      vault: process.env.TICKROOM_OBSIDIAN_VAULT,
+    },
     ai: { master: process.env.TICKROOM_AI_SECRET },
     origin: process.env.PUBLIC_ORIGIN || '',
     root: resolve(process.env.TICKROOM_WEB || 'web'),

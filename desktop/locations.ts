@@ -18,6 +18,12 @@ import {
 import { opendir, realpath } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
+import {
+  insightFolder,
+  inspectRequest,
+  type NoteResult,
+} from '../src/domain/insightArchive.ts'
+import { insightFile } from '../shared/insightFiles.ts'
 import { indexNotes, validVault } from '../src/domain/obsidian.ts'
 import type { StorageInfo } from '../src/domain/desktop.ts'
 import { WorkspaceDatabase } from './database.ts'
@@ -244,7 +250,29 @@ export class LocalStorage {
     safeFolder(this.config.vaultRoot)
     this.configure({ reportFolder: reportFolder(folder), autoArchive: auto })
   }
-  // Reuse a previously selected vault only on explicit request. Never open Markdown bodies.
+  async insight(raw: unknown): Promise<NoteResult> {
+    const { action, id, request } = inspectRequest.parse(raw)
+    const item = this.db.load().data?.insights?.find((i) => i.id === id)
+    if (!item?.obsidian?.enabled || item.obsidian.request !== request)
+      return { status: 'changed' }
+    try {
+      const dir = childDirectory(
+        this.config.vaultRoot,
+        insightFolder,
+        action === 'write',
+      )
+      return await insightFile(dir, item, action === 'write')
+    } catch (e) {
+      return {
+        status:
+          action === 'inspect' &&
+          (e as NodeJS.ErrnoException)?.code === 'ENOENT'
+            ? 'missing'
+            : 'unavailable',
+      }
+    }
+  }
+  // The local study picker only needs names and never opens the documents.
   async indexVault() {
     const config = this.config
     const root = config.vaultRoot

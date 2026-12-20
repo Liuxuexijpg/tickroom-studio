@@ -1,7 +1,15 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 
-export async function offline({ desktop, android: p, snapshot, secret }) {
+export async function offline({
+  desktop,
+  android: p,
+  snapshot,
+  secret,
+  vault,
+}) {
   console.log('Testing opt-in offline storage and multi-device changes')
   const password = randomUUID()
   const click = (page, name) =>
@@ -94,8 +102,27 @@ export async function offline({ desktop, android: p, snapshot, secret }) {
       () => !JSON.stringify(localStorage).includes('断网途中记一条'),
     ),
   )
+  // The offline copy has the enabled default but never contains the remote
+  // vault index. A new entry writes its file only after the next accepted PATCH.
+  const offlineTitle = '断网时记住一件事'
+  const matches = () =>
+    readdirSync(vault.directory).filter((name) => name.includes(offlineTitle))
+  await p.locator('.quickWrite').click()
+  const modal = p.locator('dialog[open].modal')
+  await modal.locator('[name=insightText]').fill(offlineTitle)
+  await modal.locator('[name=insightReflection]').fill('恢复连接后再归档')
+  assert.ok(await modal.locator('[name=syncInsight]').isChecked())
+  await click(modal, '保存随手记')
+  await offlineSaved()
+  assert.equal(matches().length, 0)
   await p.context().setOffline(false)
   await saved(p)
+  assert.equal(matches().length, 1)
+  assert.ok(
+    readFileSync(join(vault.directory, matches()[0]), 'utf8').includes(
+      '恢复连接后再归档',
+    ),
+  )
   await desktop.bringToFront()
   await desktop.reload()
   await saved(desktop)

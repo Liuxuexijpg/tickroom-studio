@@ -146,7 +146,22 @@ export function repository(db: Database) {
         !!payload.restore,
         snapshotDay.format(new Date()),
       )
-      if (result) return { status: 200, revision: result.revision }
+      if (result) {
+        const notes: { id: string; request: string }[] = []
+        if (
+          owner === 1 &&
+          payload.patch?.some((p) => p.type === 'row' && p.field === 'insights')
+        ) {
+          const before = new Map(
+            state.data.insights?.map((i) => [i.id, i.obsidian?.request]),
+          )
+          for (const i of data.insights || []) {
+            if (i.obsidian?.enabled && before.get(i.id) !== i.obsidian.request)
+              notes.push({ id: i.id, request: i.obsidian.request })
+          }
+        }
+        return { status: 200, revision: result.revision, notes }
+      }
       const latest = await current(owner)
       return latest?.operation === payload.operation
         ? { status: 200, revision: latest.revision }

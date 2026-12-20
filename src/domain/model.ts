@@ -86,6 +86,8 @@ export interface Insight {
   kind: keyof typeof insightKinds
   text: string
   polished?: string
+  reflection?: string
+  obsidian?: import('./insightArchive.ts').InsightLink
   friend?: {
     name: string
     impact: string

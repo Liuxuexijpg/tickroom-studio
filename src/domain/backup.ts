@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { experienceLabels, type Workspace } from './model.ts'
 import { finishSegment } from './focus.ts'
 import { validVault, validNoteFile } from './obsidian.ts'
+import { insightLink } from './insightArchive.ts'
 
 const text = z.string(),
   id = text.min(1).refine((k) => !(k in Object.prototype))
@@ -25,11 +26,13 @@ const experience = z.object({
   ),
   resume: text.max(12000).optional(),
 })
-const insight = z.object({
+export const insightSchema = z.object({
   id,
   created: day,
   kind: z.enum(['meeting', 'product', 'quote', 'idea', 'friend']),
   polished: text.max(6000).optional(),
+  reflection: text.max(6000).optional(),
+  obsidian: insightLink.optional(),
   friend: z
     .object({
       name: text.max(80),
@@ -153,7 +156,7 @@ const timer = z
 export const workspaceSchema = z
   .object({
     projects: z.array(project),
-    insights: z.array(insight).optional(),
+    insights: z.array(insightSchema).optional(),
     studyTopic: id.optional(),
     obsidianVault: text.refine(validVault).optional(),
     tasks: z.array(task),

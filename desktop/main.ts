@@ -149,7 +149,7 @@ async function choose(command: DesktopAction) {
             '使用此目录',
             '没有发现 .obsidian 配置目录',
             root +
-              '\n可以作为普通 Markdown 目录使用，请确认这是希望存放报告的位置。',
+              '\n此目录会存放随手记和报告。保存随手记时可以单独关闭同步。',
           ))
         )
           storage.chooseVault(root)
@@ -246,6 +246,7 @@ function register() {
     return info()
   })
   handle('report:export', (name: string) => storage.archive(name))
+  handle('obsidian:insight', (request: unknown) => storage.insight(request))
   handle('obsidian:index', () => storage.indexVault())
   handle('obsidian:open', async (link: string) => {
     await shell.openExternal(safeObsidianUrl(link))

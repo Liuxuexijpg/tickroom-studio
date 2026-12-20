@@ -114,6 +114,7 @@ test('朋友交流可检索、复习和恢复，润色与原文分开，提炼�
     id: 'conversation',
     kind: 'friend' as const,
     text: '嘿那个先试一下吧',
+    reflection: '个人感悟不交给模型',
     created: '2026-12-20',
     polished: polishDraft('请先试一试。'),
     friend: {
@@ -131,7 +132,14 @@ test('朋友交流可检索、复习和恢复，润色与原文分开，提炼�
     背景: undefined,
     已有理解: undefined,
   })
-  for (const q of ['测试昵称', '试用后发现', '先试一试', '朋友交流', '那个'])
+  for (const q of [
+    '测试昵称',
+    '试用后发现',
+    '先试一试',
+    '朋友交流',
+    '那个',
+    '个人感悟',
+  ])
     assert.equal(searchWorkspace(w, q)[0].id, note.id)
   const copy = applyChanges(blank, changes(blank, w))
   assert.deepEqual(readBackup(JSON.stringify(exportBackup(copy))).insights, [

@@ -7,7 +7,8 @@ const original =
   '嗯就是我今天和朋友聊到那个上线的第一天，要先看看用户到底有没有用上。'
 const improved = '上线第一天，先确认用户是否真正用上了新功能。'
 const name = '私密昵称',
-  impact = '私密收获'
+  impact = '私密收获',
+  thought = '自己的思考只在我的笔记里'
 const summary = {
   principle: '以实际使用情况检验交付。',
   question: '下次上线如何检查使用情况？',
@@ -22,7 +23,11 @@ export const fixtureAI = {
       'Bearer ' + key,
     )
     const body = JSON.parse(init.body)
-    assert.ok(!init.body.includes(name) && !init.body.includes(impact))
+    assert.ok(
+      !init.body.includes(name) &&
+        !init.body.includes(impact) &&
+        !init.body.includes(thought),
+    )
     messages.push(body.messages[1].content)
     if (messages.length === 1) return new Response('', { status: 429 })
     const content = body.messages[0].content.includes('中文编辑')
@@ -64,6 +69,7 @@ export async function improvements({ desktop, android: p, snapshot }) {
   await p.locator('.quickWrite').click()
   await click(dialog, '朋友交流')
   await dialog.locator('[name=insightText]').fill(original)
+  await dialog.locator('[name=insightReflection]').fill(thought)
   await dialog.locator('[name=friendName]').fill(name)
   await dialog.locator('[name=friendImpact]').fill(impact)
   await dialog.locator('[name=thanks]').selectOption('pending')

@@ -1,0 +1,37 @@
+[Unit]
+Description=Tickroom private Obsidian file service
+Requires=tickroom-obsidian.socket
+After=tickroom-obsidian.socket
+ConditionPathExists=/opt/tickroom/current/bridge.cjs
+
+[Service]
+Type=simple
+User=vault-owner
+WorkingDirectory=/opt/tickroom/current
+ExecStart=/usr/bin/node /opt/tickroom/current/bridge.cjs
+Environment=TICKROOM_OBSIDIAN_ROOT=/mnt/vault
+Environment=TICKROOM_OBSIDIAN_DIR=/mnt/archive
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=tmpfs
+TemporaryFileSystem=/mnt:ro
+BindReadOnlyPaths=/srv/my-vault:/mnt/vault
+BindPaths=/srv/my-vault/刻间/随手记:/mnt/archive
+ReadWritePaths=/mnt/archive
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+LimitCORE=0
+MemoryMax=160M
+TimeoutStopSec=10

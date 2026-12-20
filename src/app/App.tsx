@@ -1,3 +1,4 @@
+import { useObsidianConnection } from '../features/notes/useObsidian'
 import { lazy, Suspense } from 'react'
 import { cloud } from '../store/cloud'
 import { CloudBadge, OfflineNotice } from '../features/cloud/CloudGate'
@@ -282,6 +283,7 @@ const WorkspaceView = memo(function WorkspaceView({
   )
 })
 export default function App() {
+  useObsidianConnection()
   useDesktop()
   useModelSetup()
   const [phone, setPhone] = useState(() => cloud && window.innerWidth <= 760)

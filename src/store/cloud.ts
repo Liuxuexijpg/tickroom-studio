@@ -1,3 +1,5 @@
+import { receiveNotes } from './vault'
+import type { NoteReceipt } from '../domain/insightArchive'
 import { deviceCopy, offlineReady, replaceCopy } from './offline'
 import {
   deviceKey,
@@ -435,11 +437,12 @@ async function sync() {
       }
       const { data, ...body } = request
       try {
-        const saved = await api<{ revision: number }>(
+        const saved = await api<{ revision: number; notes?: NoteReceipt[] }>(
           'workspace',
           'PATCH',
           body,
         )
+        receiveNotes(saved.notes, true)
         base = { revision: saved.revision, data }
         request = undefined
         const more = client.read() !== data

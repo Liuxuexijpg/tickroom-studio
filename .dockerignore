@@ -8,6 +8,8 @@
 !public/**
 !src/
 !src/**
+!shared/
+!shared/*.ts
 !server/
 !server/package.json
 !server/package-lock.json

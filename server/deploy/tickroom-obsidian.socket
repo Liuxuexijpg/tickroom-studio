@@ -1,0 +1,11 @@
+[Unit]
+Description=Tickroom private Obsidian socket
+
+[Socket]
+ListenStream=/run/tickroom-obsidian.sock
+SocketUser=tickroom-app
+SocketMode=0600
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

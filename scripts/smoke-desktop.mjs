@@ -278,6 +278,33 @@ try {
     vault: '测试仓库',
     files: ['自定义/日报与周报/' + files[0]],
   })
+  await nav('灵感库')
+  await page.getByText('＋ 随手记', { exact: true }).first().click()
+  const sample = '本机随手记归档验证'
+  const form = page.locator('dialog[open].modal')
+  await form.locator('[name=insightText]').fill(sample)
+  await form.locator('[name=insightReflection]').fill('保留这段手写感悟')
+  await form.locator('[name=syncInsight]').waitFor()
+  assert.ok(await form.locator('[name=syncInsight]').isChecked())
+  await click('保存随手记')
+  await page.locator('.noteBadge').filter({ hasText: '已写入' }).waitFor()
+  const notesDir = join(vault, '刻间', '随手记')
+  const md = readdirSync(notesDir)
+  assert.equal(md.length, 1)
+  const localNote = join(notesDir, md[0])
+  assert.ok(readFileSync(localNote, 'utf8').includes('保留这段手写感悟'))
+  writeFileSync(localNote, '\n补充线下感悟', { flag: 'a' })
+  await page.locator('.ideaTitle').filter({ hasText: sample }).click()
+  await click('带回感悟')
+  assert.ok(
+    (await form.locator('[name=insightReflection]').inputValue()).includes(
+      '补充线下感悟',
+    ),
+  )
+  await click('保存随手记')
+  await page.locator('.noteBadge').filter({ hasText: '已写入' }).waitFor()
+  assert.equal(readdirSync(notesDir).length, 1)
+  await nav('系统设置')
   const message = await page.evaluate(
     async () =>
       (

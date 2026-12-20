@@ -1,3 +1,4 @@
+import { useNoteAccess } from './useObsidian'
 import { Insights } from './Insights'
 import { CloudLauncher } from '../cloud/CloudLauncher'
 import { CloudSettings } from '../cloud/CloudGate'
@@ -27,6 +28,7 @@ export function openNote(name: string) {
   ui({ note: name, library: 'internal' })
 }
 export function NotesPage() {
+  const access = useNoteAccess()
   const w = useWorkspace((s) => s.data),
     notes = w.notes,
     library = useUI((s) => s.library),
@@ -74,7 +76,9 @@ export function NotesPage() {
               ? '共 ' +
                 (w.insights?.length || 0) +
                 ' 条随手记 · 回顾启发、安排复习或转成任务'
-              : '通过 Obsidian 打开本地笔记'
+              : access?.canBrowse
+                ? '阅读服务器笔记，或在本机 Obsidian 继续编辑'
+                : '通过 Obsidian 打开本地笔记'
         }
         action={
           library === 'insights' ? (

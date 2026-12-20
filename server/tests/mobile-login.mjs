@@ -1,3 +1,4 @@
+import { fixtureVault } from './obsidian.mjs'
 // Starts disposable HTTPS and PostgreSQL fixtures. No connection to a real account or server.
 import { webkit, chromium, devices } from 'playwright-core'
 import { PGlite } from '@electric-sql/pglite'
@@ -65,6 +66,7 @@ try {
 
   const code = randomUUID()
   app = await createApp({
+    obsidian: fixtureVault(directory),
     db,
     origin,
     root: resolve('../dist'),
@@ -186,6 +188,54 @@ try {
           .waitFor()
         assert.deepEqual(posts.at(-1)?.slice(0, 2), ['/api/family', origin])
         console.log(engine, user.name, 'family write', posts.at(-1))
+        const click = (scope, name) =>
+          scope.getByRole('button', { name, exact: true }).first().click()
+        await click(page.locator('.mobileDock'), '今天')
+        await page.locator('.quickWrite').click()
+        const modal = page.locator('dialog[open].modal')
+        if (user === owner) {
+          const checkbox = modal.locator('[name=syncInsight]')
+          await checkbox.waitFor()
+          assert.ok(await checkbox.isChecked())
+          await modal.locator('[name=insightText]').fill(engine + ' 的随手记')
+          await modal
+            .locator('[name=insightReflection]')
+            .fill('只有机主可以写入')
+          await click(modal, '保存随手记')
+          await page.getByText(/已存入灵感库 · 已写入 Obsidian/).waitFor()
+        } else {
+          assert.equal(await modal.locator('[name=syncInsight]').count(), 0)
+          await page.getByLabel('关闭弹窗', { exact: true }).click()
+        }
+        await page.getByLabel('打开导航').click()
+        await click(page.locator('.mobileNav'), '知识库')
+        await click(page.locator('.libraryTabs'), 'Obsidian')
+        if (user === owner) {
+          const panel = page.locator('.serverLibrary')
+          await panel
+            .locator('.libraryList button')
+            .filter({ hasText: '思考的习惯' })
+            .click()
+          await panel.locator('.noteProse .mdLink').waitFor()
+          assert.equal(await panel.locator('.noteProse img').count(), 0)
+          assert.deepEqual(posts.at(-1)?.slice(0, 2), [
+            '/api/obsidian/read',
+            origin,
+          ])
+          await click(panel, '目录')
+          await panel
+            .locator('.libraryList button')
+            .filter({ hasText: engine + ' 的随手记' })
+            .click()
+          await panel
+            .locator('.noteProse')
+            .getByText('只有机主可以写入')
+            .waitFor()
+        } else {
+          await page.locator('.vaultPanel').waitFor()
+          assert.equal(await page.locator('.serverLibrary').count(), 0)
+        }
+        console.log(engine, user.name, 'vault visibility OK')
       } else issues.push('Login failed ' + engine + ' ' + user.name)
       await page.close()
     }

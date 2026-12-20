@@ -1,3 +1,6 @@
+import { prepareInsight } from '../../domain/insightArchive'
+import { checkNote, useNoteAccess } from './useObsidian'
+import { InsightBadge, InsightSync } from './InsightSync'
 import { useRef, useState, type FormEvent } from 'react'
 import { Icon } from '../../components/Icon'
 import type { Insight } from '../../domain/model'
@@ -15,6 +18,8 @@ import {
   navigate,
   ui,
   useWorkspace,
+  useStorage,
+  desktop,
   update,
   notify,
 } from '../../store/workspace'
@@ -89,7 +94,7 @@ export function Insights() {
       <div className="ideaFilters">
         <input
           type="search"
-          placeholder="搜索原文、朋友、标签、项目或复习记录"
+          placeholder="搜索原文、感悟、朋友、标签或复习记录"
           aria-label="搜索灵感"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -158,8 +163,16 @@ export function Insights() {
               >
                 {i.picture && <img src={i.picture} alt="参考图" />}
                 <strong>{insightTitle(i)}</strong>
-                {(i.friend?.impact || i.principle || i.background) && (
-                  <span>{i.friend?.impact || i.principle || i.background}</span>
+                {i.reflection ? (
+                  <span className="thoughtExcerpt">
+                    我的感悟　{i.reflection}
+                  </span>
+                ) : (
+                  (i.friend?.impact || i.principle || i.background) && (
+                    <span>
+                      {i.friend?.impact || i.principle || i.background}
+                    </span>
+                  )
                 )}
               </button>
               {i.friend && i.friend.thanks !== 'none' && (
@@ -205,6 +218,7 @@ export function Insights() {
                   <button onClick={() => openNote(i.note!)}>{i.note}</button>
                 )}
               </div>
+              <InsightBadge item={i} />
               <footer>
                 <small
                   className={i.reviewOn && i.reviewOn <= today ? 'amber' : ''}
@@ -303,7 +317,15 @@ export function InsightEditor({
   const [loading, setLoading] = useState(false)
   const imageVersion = useRef(0)
   const [initial] = useState(i)
-  const dirty = review ? !!reflection.trim() : loading || !same(i, initial)
+  const access = useNoteAccess()
+  const [syncChoice, toggleSync] = useState<boolean>()
+  const [merge, setMerge] = useState<string>()
+  const defaultSync = original?.obsidian?.enabled ?? !!access?.canWrite
+  const sync = syncChoice ?? defaultSync
+  const dirty =
+    sync !== defaultSync ||
+    !!merge ||
+    (review ? !!reflection.trim() : loading || !same(i, initial))
   function change(values: Partial<Insight>) {
     edit((old) => ({ ...old, ...values }))
   }
@@ -333,6 +355,7 @@ export function InsightEditor({
             ...i,
             text: i.text.trim(),
             polished: i.polished?.trim() || undefined,
+            reflection: i.reflection?.trim() || undefined,
             friend: conversation
               ? {
                   ...friend,
@@ -361,7 +384,11 @@ export function InsightEditor({
           3 * 1024 * 1024
       )
         return notify('参考图已达 3 MB，请减少图片或只保留来源链接')
-      const result = putInsight(state, item, original)
+      const saved =
+        access && (access.canWrite || item.obsidian)
+          ? prepareInsight(item, sync, merge)
+          : item
+      const result = putInsight(state, saved, original)
       if (state === result)
         return notify('关联内容或原记录已变更，请保留输入并重新打开')
       update(() => result)
@@ -371,6 +398,13 @@ export function InsightEditor({
           ? '复习已记录' + (next ? ' · 下次 ' + next : '')
           : '已存入灵感库',
       )
+      if (
+        desktop &&
+        access &&
+        saved.obsidian?.enabled &&
+        !useStorage.getState().unsaved
+      )
+        void checkNote(saved, 'write')
     } catch (err) {
       notify((err as Error).message)
     }
@@ -436,6 +470,23 @@ export function InsightEditor({
         ))}
     </details>
   )
+  const syncPanel = (
+    <InsightSync
+      item={i}
+      original={original}
+      review={review}
+      enabled={sync}
+      merge={merge}
+      onToggle={(value) => {
+        toggleSync(value)
+        setMerge(undefined)
+      }}
+      onAdopt={(text, version) => {
+        change({ reflection: text })
+        setMerge(version)
+      }}
+    />
+  )
   if (review)
     return (
       <form className="recallForm" data-unsaved={dirty} onSubmit={save}>
@@ -458,6 +509,7 @@ export function InsightEditor({
         <details className="ideaLog">
           <summary>对照原文和当时的想法</summary>
           <p>{i.text}</p>
+          {i.reflection && <p>我的感悟　{i.reflection}</p>}
           {i.polished && <p>润色稿　{i.polished}</p>}
           {i.friend?.name && <p>交流对象　{i.friend.name}</p>}
           {i.friend?.impact && <p>实际帮助　{i.friend.impact}</p>}
@@ -477,6 +529,7 @@ export function InsightEditor({
           />
         </label>
         {dates(next, schedule)}
+        {syncPanel}
         <button type="submit" className="primary">
           完成本次复习
         </button>
@@ -524,6 +577,25 @@ export function InsightEditor({
         />
       </label>
       <InsightAssistant item={i} change={change} />
+      <label className="thoughtField">
+        <span className="titleCaption">
+          我的感悟
+          <small>仅自己填写，不发送给 AI</small>
+        </span>
+        <textarea
+          name="insightReflection"
+          value={i.reflection || ''}
+          rows={3}
+          maxLength={6000}
+          onChange={(e) => change({ reflection: e.target.value })}
+          placeholder={
+            conversation
+              ? '哪句话触动了我？我想把它用在哪件事上？'
+              : '这件事为什么打动我？我的想法有什么变化？'
+          }
+        />
+      </label>
+      {syncPanel}
       {i.polished !== undefined && (
         <div className="ideaPolished">
           <label>
@@ -729,7 +801,7 @@ export function InsightEditor({
         到日会出现在工作室、总日程和灵感库。参考图压缩后仅随个人工作区保存。
       </small>
       <label>
-        我的理解
+        提炼要点
         <textarea
           maxLength={2500}
           name="principle"
@@ -758,7 +830,9 @@ export function InsightEditor({
       </label>
       {reviewLog}
       {deleting && (
-        <p role="alert">删除这条记录和复习历史？关联的任务与笔记仍保留。</p>
+        <p role="alert">
+          删除这条记录和复习历史？关联任务、笔记和已写入的 Obsidian 文件会保留。
+        </p>
       )}
       <div className="actions ideaSave">
         <button type="submit" className="primary" disabled={loading}>

@@ -29,6 +29,7 @@ export function insightMatch(i: Insight, w: Workspace, query: string) {
     [
       i.text,
       i.polished,
+      i.reflection,
       insightKinds[i.kind],
       i.friend?.name,
       i.friend?.impact,

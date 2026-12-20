@@ -1,6 +1,6 @@
 {
   "name": "tickroom-studio",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "private": true,
   "type": "module",
   "description": "刻间工作室 · 面向软件项目交付的本地个人工作台",
@@ -38,6 +38,8 @@
     "electron-updater": "6.8.11",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
     "zod": "^4.6.7",
     "zustand": "^5.0.6"
   },

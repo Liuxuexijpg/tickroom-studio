@@ -202,10 +202,9 @@ export function StoragePanel({ welcome = false }: { welcome?: boolean }) {
         </section>
         {!welcome && (
           <section>
-            <h3>报告副本 · Obsidian</h3>
+            <h3>随手记和报告 · Obsidian</h3>
             <p>
-              可将已归档的日报、周报和阶段汇报另存为 Markdown
-              文件。学习中心可以按需列出这个仓库的笔记。修改副本不会反向覆盖档案，切换或解绑目录也不会删除文件。
+              选择仓库后，本机新建和修改的随手记默认写入「刻间/随手记」，每条可单独关闭。学习中心可列出笔记，报告副本按下方设置保存。切换或解绑仓库会保留已有文件。
             </p>
             {info.vaultRoot && <code>{info.vaultRoot}</code>}
             <div className="actions">

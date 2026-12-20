@@ -47,6 +47,24 @@ export async function desktopSync({ origin, directory, spki, secret, mobile }) {
     await web.locator('.cloudBadge.ready').waitFor()
     await web
       .locator('.sidebar')
+      .getByRole('button', { name: '知识库', exact: true })
+      .click()
+    await web
+      .locator('.libraryTabs')
+      .getByRole('button', { name: 'Obsidian' })
+      .click()
+    await web
+      .locator('.libraryList button')
+      .filter({ hasText: '思考的习惯' })
+      .click()
+    await web
+      .locator('.noteProse h1')
+      .filter({ hasText: '思考的习惯' })
+      .waitFor()
+    assert.equal(await web.locator('.noteProse img').count(), 0)
+    assert.equal(await data(), null)
+    await web
+      .locator('.sidebar')
       .getByRole('button', { name: '任务清单', exact: true })
       .click()
     const row = web.locator('.inboxRow').filter({ hasText: '领取资料' })

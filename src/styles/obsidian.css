@@ -1,0 +1,557 @@
+.thoughtField .titleCaption small {
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 400;
+  font-family: inherit;
+  color: var(--mut);
+}
+.ideaTitle .thoughtExcerpt {
+  border-left: 2px solid color-mix(in srgb, var(--blue) 45%, transparent);
+  padding-left: 9px;
+}
+.insightSync,
+.serverSettings {
+  display: grid;
+  gap: 5px;
+  background: var(--rail);
+  border: 1px solid var(--line);
+  padding: 11px 13px;
+  border-radius: 9px;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+.insightSync small,
+.serverSettings small {
+  color: var(--sub);
+  line-height: 1.7;
+}
+.serverSettings button {
+  justify-self: start;
+}
+.noteSwitch,
+.noteStatus,
+.noteSwitch label,
+.sourceTabs,
+.libraryHeader,
+.libraryHeader > div,
+.readerTools,
+.libraryAlias {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.noteSwitch,
+.libraryHeader {
+  justify-content: space-between;
+}
+.noteSwitch label {
+  font-size: 13px;
+  cursor: pointer;
+  margin: 0;
+  color: var(--ink);
+}
+.noteSwitch .ic,
+.noteBadge .ic,
+.libraryHeader i {
+  color: #8166df;
+}
+.noteSwitch label .ic {
+  margin-inline-end: -3px;
+}
+.noteSwitch .link,
+.noteStatus .link {
+  padding: 3px 0;
+  font-size: 12px;
+}
+.noteStatus {
+  border-top: 1px solid var(--line);
+  margin-top: 3px;
+  padding-top: 6px;
+  font-size: 12px;
+}
+.noteStatus span {
+  margin-right: auto;
+  color: var(--sub);
+}
+.noteStatus .obsLink,
+.readerTools .obsLink {
+  background: transparent;
+  padding: 4px;
+  color: var(--blue);
+  font-size: 12px;
+}
+.noteCompare {
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+}
+.noteCompare strong {
+  font-size: 12px;
+  color: var(--amber);
+}
+.noteCompare pre,
+.noteRaw {
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 220px;
+  overflow: auto;
+}
+.noteCompare pre {
+  margin: 7px 0;
+  user-select: text;
+}
+.noteCompare .actions {
+  margin: 8px 0;
+}
+.ideaGrid .noteBadge {
+  align-self: flex-start;
+  font-size: 12px;
+  color: var(--sub);
+  padding: 0;
+  border: none;
+  background: transparent;
+  white-space: normal;
+  text-align: left;
+}
+.ideaGrid .noteBadge:hover,
+.libraryHeader button:hover,
+.readerTools button:hover {
+  color: var(--blue);
+}
+.ideaGrid .noteBadge.attentionNote {
+  color: var(--amber);
+}
+.sourceTabs {
+  gap: 15px;
+  margin: 0 0 10px;
+}
+.sourceTabs button {
+  border: 0;
+  background: none;
+  padding: 5px 1px;
+  font-size: 13px;
+  color: var(--mut);
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+.sourceTabs button[aria-pressed='true'] {
+  color: var(--blue);
+  border-color: currentColor;
+  font-weight: 600;
+}
+.serverLibrary {
+  min-width: 0;
+  max-width: 1320px;
+  overflow: hidden;
+}
+.libraryHeader,
+.libraryAlias {
+  padding: 13px 17px;
+  border-bottom: 1px solid var(--line);
+}
+.libraryHeader > div {
+  min-width: 0;
+}
+.libraryHeader i {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 7px;
+  background: color-mix(in srgb, #8166df 12%, transparent);
+}
+.libraryHeader .ic {
+  width: 15px;
+  height: 15px;
+}
+.libraryHeader button span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 22ch;
+}
+.libraryHeader small {
+  font-variant-numeric: tabular-nums;
+}
+.libraryHeader button,
+.readerTools button {
+  background: transparent;
+  font-size: 12px;
+  padding: 5px 9px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.libraryAlias label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+.libraryAlias label input {
+  flex: 1;
+  margin: 0;
+  min-width: 0;
+}
+.libraryColumns {
+  display: grid;
+  grid-template-columns: minmax(238px, 27%) minmax(0, 1fr);
+  min-height: 410px;
+  height: clamp(460px, calc(100dvh - 312px), 920px);
+}
+.libraryTree,
+.libraryArticle {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.libraryTree {
+  background: var(--rail);
+  border-right: 1px solid var(--line);
+}
+.libraryTools {
+  padding: 14px 14px 0;
+  display: grid;
+  gap: 9px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.libraryTools > div {
+  display: flex;
+  align-items: center;
+  grid-column: span 2;
+  position: relative;
+}
+.libraryTools > div .ic {
+  position: absolute;
+  left: 10px;
+  color: var(--mut);
+  pointer-events: none;
+}
+.libraryTools input {
+  width: 100%;
+  padding: 8px 10px 8px 33px;
+  border-radius: 8px;
+}
+.libraryTools select {
+  min-width: 0;
+  max-width: 100%;
+  border: 0;
+  background-color: var(--rail);
+  padding-inline: 0;
+  color: var(--sub);
+  font-size: 12px;
+}
+.libraryTools small {
+  max-width: 110px;
+}
+.libraryList {
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  padding: 6px 8px 12px;
+}
+.libraryList button {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 10px;
+  gap: 9px;
+  background: transparent;
+  border: 0;
+  color: var(--mut);
+  border-radius: 8px;
+}
+.libraryList button[aria-pressed='true'],
+.libraryList button:hover {
+  background: var(--pick);
+  color: var(--blue);
+}
+.libraryList button[aria-pressed='true'] strong {
+  color: var(--blue);
+  font-weight: 650;
+}
+.libraryList button span {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+.libraryList strong,
+.libraryList small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.libraryList strong {
+  font-weight: 500;
+  color: var(--ink);
+}
+.libraryList small {
+  font-size: 11.5px;
+  color: var(--mut);
+}
+.libraryList .help,
+.readerWarning {
+  padding: 20px;
+}
+.readerEmpty {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  color: var(--sub);
+  padding: 28px;
+}
+.readerEmpty .ic {
+  width: 35px;
+  height: 35px;
+  color: var(--blue);
+  margin-bottom: 9px;
+}
+.readerEmpty h2 {
+  font-size: 17px;
+  color: var(--ink);
+}
+.readerTools {
+  padding: 11px 20px;
+  border-bottom: 1px solid var(--line);
+  gap: 7px;
+}
+.readerTools button {
+  color: var(--sub);
+  border-color: transparent;
+}
+.readerTools button:first-child {
+  display: none;
+}
+.readerTools button[aria-pressed='true'] {
+  background: var(--pick);
+  color: var(--blue);
+}
+.readerTools a {
+  margin-left: auto;
+}
+.readerMeta,
+.noteProse {
+  padding: 20px clamp(22px, 3.3vw, 54px);
+  overflow-wrap: anywhere;
+}
+.readerMeta {
+  padding-bottom: 11px;
+  display: grid;
+  gap: 3px;
+  background: var(--panel);
+}
+.readerMeta strong {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.readerMeta small,
+.readerMeta strong {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.noteProse {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  user-select: text;
+  font-size: 15px;
+  line-height: 1.9;
+  color: var(--ink);
+  padding-top: 10px;
+  padding-bottom: 70px;
+}
+.noteProse:focus-visible {
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+}
+.noteProse h1,
+.noteProse h2,
+.noteProse h3,
+.noteProse h4 {
+  margin: 1.35em 0 0.5em;
+  line-height: 1.5;
+  font-weight: 650;
+}
+.noteProse h1 {
+  font-size: 1.58em;
+}
+.noteProse h2 {
+  font-size: 1.26em;
+}
+.noteProse h3 {
+  font-size: 1.1em;
+}
+.noteProse p,
+.noteProse ul,
+.noteProse ol {
+  margin: 0.8em 0;
+}
+.noteProse > *:first-child {
+  margin-top: 0;
+}
+.noteProse blockquote {
+  margin: 1em 0;
+  padding: 4px 18px;
+  background: var(--rail);
+  color: var(--sub);
+  border-left: 3px solid var(--blue);
+}
+.noteProse code,
+.noteProse pre {
+  font: 0.93em/1.8 var(--mono);
+  background: var(--soft);
+  border-radius: 5px;
+}
+.noteProse code {
+  padding: 2px 5px;
+}
+.noteProse pre {
+  max-width: 100%;
+  overflow: auto;
+  padding: 12px 15px;
+}
+.noteProse pre code {
+  padding: 0;
+}
+.noteProse .noteRaw {
+  white-space: pre-wrap;
+  max-height: none;
+  overflow-wrap: anywhere;
+  overflow: visible;
+}
+.noteProse .mdTable {
+  overflow: auto;
+}
+.noteProse table {
+  border-collapse: collapse;
+  min-width: 55%;
+  font-size: 14px;
+}
+.noteProse th,
+.noteProse td {
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  min-width: 72px;
+}
+.noteProse th {
+  background: var(--rail);
+}
+.noteProse hr {
+  border: none;
+  border-top: 1px solid var(--line);
+  margin: 1.5em 0;
+}
+.noteProse a,
+.noteProse button.mdLink {
+  display: inline;
+  white-space: normal;
+  color: var(--blue);
+  background: none;
+  border: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+  line-height: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.noteProse .mdMedia {
+  font-size: 13px;
+  color: var(--mut);
+}
+.noteProse ul,
+.noteProse ol {
+  padding-left: 1.5em;
+}
+.noteProse .task-list-item {
+  list-style: none;
+}
+.noteProse input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  vertical-align: middle;
+}
+@media (max-width: 920px) {
+  .libraryColumns {
+    grid-template-columns: minmax(0, 1fr);
+    height: clamp(390px, calc(100dvh - 381px), 760px);
+  }
+  .libraryColumns.reading .libraryTree,
+  .libraryColumns .readerEmpty {
+    display: none;
+  }
+  .libraryColumns .libraryTree {
+    border-right: none;
+  }
+  .readerTools button:first-child {
+    display: inline-flex;
+  }
+  .readerTools,
+  .libraryHeader,
+  .libraryAlias {
+    padding: 10px 12px;
+  }
+  .readerTools button {
+    padding: 6px 4px;
+  }
+  .readerTools {
+    gap: 4px;
+  }
+  .readerMeta,
+  .noteProse {
+    padding-inline: 16px;
+  }
+  .readerMeta {
+    padding-top: 11px;
+  }
+  .libraryHeader > div,
+  .libraryAlias label {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .noteSwitch label {
+    min-height: 33px;
+  }
+  .libraryTools input,
+  .libraryTools select {
+    font-size: 16px;
+  }
+  .noteProse {
+    font-size: 15px;
+  }
+}
+@media (max-width: 480px) {
+  .libraryHeader > div {
+    gap: 5px;
+  }
+  .libraryHeader button {
+    padding: 4px 6px;
+  }
+  .libraryHeader button:first-child {
+    max-width: min(32vw, 112px);
+    overflow: hidden;
+  }
+  .libraryHeader i {
+    display: none;
+  }
+  .libraryHeader small {
+    font-size: 11px;
+  }
+  .libraryList button {
+    min-height: 60px;
+  }
+  .readerTools .obsLink {
+    padding: 0 3px;
+    gap: 2px;
+  }
+  .noteSwitch .link {
+    min-height: 34px;
+  }
+}
