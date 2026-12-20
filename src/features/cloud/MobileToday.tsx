@@ -142,6 +142,7 @@ export function MobileToday({ now }: { now: number }) {
           </button>
         ))}
       </div>
+      <InsightReminder today={today} />
       <button
         className="phoneAsk"
         onClick={() => ui({ dialog: { kind: 'capture' } })}
@@ -150,7 +151,6 @@ export function MobileToday({ now }: { now: number }) {
         <span>说一句，安排任务或目标</span>
         <Icon name="arrow" />
       </button>
-      {selected === today && <InsightReminder today={today} />}
       {selected === today && (
         <ProjectBrief
           p={active(workspace).sort(projectOrder)[0]}

@@ -8,6 +8,8 @@ import {
   reviewInsight,
   insightContext,
   insightDraft,
+  polishDraft,
+  insightTitle,
   resumeText,
 } from '../src/domain/learning.ts'
 import { searchWorkspace } from '../src/domain/search.ts'
@@ -104,5 +106,44 @@ test('项目复盘与随手记仅输出显式选择，金额、证据、关联�
       '{"principle":"原则","question":"问题","action":"行动","link":"X"}',
     ),
     { principle: '原则', question: '问题', action: '行动' },
+  )
+})
+test('朋友交流可检索、复习和恢复，润色与原文分开，提炼不带出昵称和致谢备注', () => {
+  const blank = blankWorkspace()
+  const note = {
+    id: 'conversation',
+    kind: 'friend' as const,
+    text: '嘿那个先试一下吧',
+    created: '2026-12-20',
+    polished: polishDraft('请先试一试。'),
+    friend: {
+      name: '测试昵称',
+      impact: '试用后发现问题',
+      thanks: 'pending' as const,
+    },
+    reviews: [],
+  }
+  const w = putInsight(blank, note)
+  assert.equal(insightTitle(note), '请先试一试。')
+  assert.equal(note.text, '嘿那个先试一下吧')
+  assert.deepEqual(insightContext(note), {
+    原文: note.text,
+    背景: undefined,
+    已有理解: undefined,
+  })
+  for (const q of ['测试昵称', '试用后发现', '先试一试', '朋友交流', '那个'])
+    assert.equal(searchWorkspace(w, q)[0].id, note.id)
+  const copy = applyChanges(blank, changes(blank, w))
+  assert.deepEqual(readBackup(JSON.stringify(exportBackup(copy))).insights, [
+    note,
+  ])
+  assert.throws(() => polishDraft('  '))
+  assert.throws(() => polishDraft('A'.repeat(6001)))
+  assert.equal(
+    workspaceSchema.safeParse({
+      ...w,
+      insights: [{ ...note, friend: { ...note.friend, thanks: 'bad' } }],
+    }).success,
+    false,
   )
 })

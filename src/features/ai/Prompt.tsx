@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { navigate } from '../../store/workspace'
+import { InlineModel } from './ModelSettings'
 import { useConnection } from './connection'
 import { useRequest } from './useRequest'
 
@@ -97,12 +97,7 @@ export function Prompt({
             )}
           </>
         ) : (
-          <p>
-            先配置模型连接，再使用此功能。{' '}
-            <button type="button" onClick={() => navigate('settings')}>
-              前往系统设置
-            </button>
-          </p>
+          <InlineModel />
         ))}
     </div>
   )

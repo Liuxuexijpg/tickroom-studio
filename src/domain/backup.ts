@@ -28,7 +28,16 @@ const experience = z.object({
 const insight = z.object({
   id,
   created: day,
-  kind: z.enum(['meeting', 'product', 'quote', 'idea']),
+  kind: z.enum(['meeting', 'product', 'quote', 'idea', 'friend']),
+  polished: text.max(6000).optional(),
+  friend: z
+    .object({
+      name: text.max(80),
+      impact: text.max(2000),
+      thanks: z.enum(['none', 'pending', 'sent']),
+      thankedOn: day.optional(),
+    })
+    .optional(),
   text: text.trim().min(1).max(6000),
   background: text.max(2500).optional(),
   source: text.max(1000).optional(),

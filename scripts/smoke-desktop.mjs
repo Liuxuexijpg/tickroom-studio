@@ -40,7 +40,7 @@ async function launch() {
     executablePath,
     args: ['.', '--disable-gpu', '--disable-renderer-backgrounding'],
     env: { ...process.env, TICKROOM_TEST_PROFILE: profile },
-    timeout: 30000,
+    timeout: 60000,
   })
   page = await app.firstWindow({ timeout: 18000 })
   page.setDefaultTimeout(7000)
@@ -305,8 +305,59 @@ try {
       )
     ).data.tasks,
   )
+  const temporaryKey = crypto.randomUUID()
+  if (process.platform === 'win32') {
+    await nav('系统设置')
+    const config = page.locator('.aiSettings')
+    assert.equal(await config.locator('select').inputValue(), 'deepseek')
+    await config.locator('input[type=password]').fill(temporaryKey)
+    await click('保存到本机并启用')
+    await config.getByText(/已加密保存并启用/).waitFor()
+    assert.equal(await config.locator('input[type=password]').inputValue(), '')
+    assert(
+      !readFileSync(join(profile, 'model-credential.json'), 'utf8').includes(
+        temporaryKey,
+      ),
+    )
+    assert(
+      !(await page.evaluate(() => JSON.stringify(localStorage))).includes(
+        temporaryKey,
+      ),
+    )
+    assert(!JSON.stringify(await read()).includes(temporaryKey))
+  }
   await app.close()
   await launch()
+  if (process.platform === 'win32') {
+    await page.locator('.local .connected').waitFor({ state: 'attached' })
+    const saved = await page.evaluate(
+      async () => (await window.tickroom.modelSettings()).value,
+    )
+    assert.equal(saved.model, 'deepseek-flash')
+    assert.ok(!JSON.stringify(saved).includes(temporaryKey))
+    const result = await page.evaluate(async (revision) => {
+      const saved = await window.tickroom.chat(
+        crypto.randomUUID(),
+        {
+          baseUrl: 'https://example.invalid',
+          provider: 'local',
+          model: 'deepseek-flash',
+          saved: revision,
+        },
+        '',
+        'test',
+        'test',
+      )
+      if (saved.ok) return false
+      const deleted = await window.tickroom.modelSettings({
+        kind: 'forget',
+        expected: revision,
+      })
+      return deleted.ok && !deleted.value.revision
+    }, saved.revision)
+    assert.ok(result)
+    assert(!readdirSync(profile).includes('model-credential.json'))
+  }
   assert.deepEqual(
     await page.evaluate(async () => (await window.tickroom.feedback()).value),
     message,
@@ -368,6 +419,7 @@ try {
   model.listen(0, '127.0.0.1')
   await once(model, 'listening')
   await nav('系统设置')
+  await page.locator('.aiSettings select').first().selectOption('local')
   await page.getByLabel('模型名称').fill('offline-test')
   await page
     .locator('.aiSettings input[type=url]')

@@ -1,3 +1,4 @@
+import { desktopModel } from './savedModel.ts'
 import { localFeedback } from './feedback.ts'
 import { openCloudWindow } from './cloud.ts'
 import { chatRequest, cancelChat, cancelAll } from './chat.ts'
@@ -19,7 +20,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { appId, attachDesktop } from './runtime.ts'
 import { blankWorkspace } from '../src/domain/seed.ts'
-import type { DesktopAction, Result } from '../src/domain/desktop.ts'
+import type { Desktop, DesktopAction, Result } from '../src/domain/desktop.ts'
 import { safeObsidianUrl } from './links.ts'
 import { LocalStorage } from './locations.ts'
 
@@ -224,7 +225,11 @@ function register() {
   handle('runtime:update', runtime.update)
   handle('runtime:releases', runtime.releases)
   handle('runtime:test', runtime.testNotification)
-  handle('model:chat', chatRequest)
+  const model = desktopModel(profile)
+  handle('model:settings', model.settings)
+  handle('model:chat', (...args: Parameters<Desktop['chat']>) =>
+    chatRequest(...args, model.resolve),
+  )
   handle('model:cancel', cancelChat)
   main.webContents.on('did-start-navigation', () => cancelAll())
   main.webContents.on('destroyed', () => cancelAll())

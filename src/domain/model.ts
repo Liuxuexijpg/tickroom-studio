@@ -74,16 +74,24 @@ export type Experience = Partial<
   Record<keyof typeof experienceLabels, string>
 > & { resume?: string }
 export const insightKinds = {
+  idea: '随想',
+  friend: '朋友交流',
   meeting: '会议启发',
   product: '产品参考',
   quote: '金句',
-  idea: '随想',
 }
 export interface Insight {
   id: string
   created: string
   kind: keyof typeof insightKinds
   text: string
+  polished?: string
+  friend?: {
+    name: string
+    impact: string
+    thanks: 'none' | 'pending' | 'sent'
+    thankedOn?: string
+  }
   background?: string
   source?: string
   picture?: string

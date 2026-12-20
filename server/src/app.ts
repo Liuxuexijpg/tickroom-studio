@@ -1,3 +1,4 @@
+import { modelApi } from './ai.ts'
 import { z } from 'zod'
 import { dailyArchives } from './archives.ts'
 import { migrateFamily, familyApi } from './family.ts'
@@ -25,6 +26,7 @@ interface Options {
   origin: string
   root?: string
   archives?: ReturnType<typeof dailyArchives>
+  ai?: { master?: string; send?: typeof fetch }
   activationHash?: string
   expires?: number
 }
@@ -32,6 +34,7 @@ export async function createApp({
   db,
   origin,
   archives,
+  ai,
   root,
   activationHash,
   expires,
@@ -118,6 +121,7 @@ export async function createApp({
     if (user.id !== 1) return res.code(403).send({})
     return archives?.status() ?? { state: 'disabled' }
   })
+  await modelApi(app, db, signedIn, ai)
   feedbackApi(app, db, signedIn)
   familyApi(app, db, signedIn, limit)
   app.get('/api/session', async (req) => {

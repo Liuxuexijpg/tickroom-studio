@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { TitleInput } from '../../components/TitleInput'
 import { Heading } from '../../components/Common'
 import { Icon } from '../../components/Icon'
 import { accessMessage, api, HttpError } from '../../store/cloud'
@@ -147,14 +148,14 @@ function FamilyTaskForm({
       )}
       <label>
         事项名称
-        <input
+        <TitleInput
           name="familyTitle"
           autoFocus
           required
-          maxLength={100}
+          limit={100}
           placeholder="例如，周六整理客厅"
           value={fields.title}
-          onChange={(e) => set({ ...fields, title: e.target.value })}
+          change={(title) => set({ ...fields, title })}
         />
       </label>
       <div className="two">

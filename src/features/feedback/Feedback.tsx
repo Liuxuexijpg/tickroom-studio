@@ -11,8 +11,10 @@ import {
   latest,
   type FeedbackChange,
   type IssueBook,
+  type Issue,
   type IssueStatus,
 } from '../../domain/feedback'
+import { splitHeading } from '../../domain/heading'
 import { dateKey } from '../../domain/dates'
 import { unwrap } from '../../domain/desktop'
 import { cloud, api, HttpError } from '../../store/cloud'
@@ -42,9 +44,19 @@ const when = (at: string) =>
     year: 'numeric',
     hour12: false,
   })
+const feedbackFields = [
+  'title',
+  'description',
+  'area',
+  'priority',
+  'type',
+] as const
+type Editable = (typeof feedbackFields)[number]
 export function Feedback() {
   const [book, setBook] = useState<IssueBook>()
   const [number, show] = useState(0)
+  const [editing, edit] = useState<Issue>()
+  const [draft, setDraft] = useState<Partial<Record<Editable, string>>>({})
   const [query, search] = useState('')
   const [scope, filter] = useState('all')
   const [error, warn] = useState('')
@@ -54,7 +66,40 @@ export function Feedback() {
   const [busy, setBusy] = useState(false)
   const pending = useRef(false)
   const page = useUI((s) => s.page)
+  const ideas = useUI((s) => s.page === 'notes' && s.library === 'insights')
+  const areas = [
+    ...pages.map(([, , name]) => name),
+    '灵感库',
+    '反馈与进度',
+    '其他',
+  ]
   const current = book?.items.find((i) => i.number === number)
+  const defaults: Record<Editable, string> = {
+    title: '',
+    description: '',
+    area: ideas ? '灵感库' : pages.find(([id]) => id === page)?.[2] || '其他',
+    type: 'problem',
+    priority: 'medium',
+  }
+  function field(name: Editable) {
+    const initial = (editing || defaults)[name]
+    return {
+      name,
+      value: draft[name] ?? initial,
+      disabled: busy,
+      onChange: (
+        e: React.ChangeEvent<HTMLTextAreaElement | HTMLSelectElement>,
+      ) => {
+        const value = e.target.value
+        setDraft((prev) => ({
+          ...prev,
+          [name]: value === initial ? undefined : value,
+        }))
+      },
+    }
+  }
+  const changed = feedbackFields.some((k) => draft[k] !== undefined)
+  const heading = field('title').value
   const items =
     book?.items
       .slice()
@@ -73,11 +118,17 @@ export function Feedback() {
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   )
-  function open(id: number, data = book) {
+  const progressDraft =
+    !!current && (!!comment.trim() || status !== latest(current).status)
+  const dirty = changed || progressDraft
+  function open(id: number, data = book, keepProgress = false) {
+    setDraft({})
     show(id)
+    edit(undefined)
     warn('')
-    write('')
     stale(false)
+    if (keepProgress) return
+    write('')
     choose(
       id > 0 && data?.items[id - 1]
         ? latest(data.items[id - 1]).status
@@ -94,8 +145,18 @@ export function Feedback() {
       setBook(data)
       stale(false)
       if (change) {
-        open(change.kind === 'create' ? data.items.length : change.number, data)
-        notify(change.kind === 'create' ? '反馈已记录' : '进度已更新')
+        open(
+          change.kind === 'create' ? data.items.length : change.number,
+          data,
+          change.kind === 'edit',
+        )
+        notify(
+          change.kind === 'create'
+            ? '反馈已记录'
+            : change.kind === 'edit'
+              ? '反馈已修改'
+              : '进度已更新',
+        )
       } else if (number > 0 && data.items[number - 1])
         choose(latest(data.items[number - 1]).status)
     } catch (err) {
@@ -132,10 +193,10 @@ export function Feedback() {
   }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (!book || busy || conflict) return
+    if (!book || busy || conflict || editedElsewhere) return
     const form = new FormData(e.currentTarget)
     const val = (k: string) => String(form.get(k) || '').trim()
-    if (current)
+    if (current && !editing)
       void request({
         kind: 'comment',
         revision: book.revision,
@@ -143,18 +204,42 @@ export function Feedback() {
         status,
         text: comment.trim(),
       })
-    else if (val('title'))
-      void request({
-        kind: 'create',
-        revision: book.revision,
-        title: val('title'),
+    else {
+      const { title, extra } = splitHeading(heading, 120)
+      if (!title) return warn('请填写反馈标题。')
+      const description = [extra, val('description')]
+        .filter(Boolean)
+        .join('\n\n')
+      if (description.length > 10000)
+        return warn('补充背景加上标题后文超过 10000 字，请先精简。')
+      const fields = {
+        title,
         area: val('area'),
-        description: val('description'),
+        description,
         type: val('type') as keyof typeof feedbackTypes,
         priority: val('priority') as keyof typeof impactLabels,
-      })
-    else warn('请填写简短标题。')
+      }
+      if (
+        current &&
+        Object.entries(fields).every(
+          ([k, v]) => current[k as keyof Issue] === v,
+        )
+      )
+        return warn('反馈内容没有变化。')
+      void request(
+        current
+          ? {
+              kind: 'edit',
+              revision: book.revision,
+              number: current.number,
+              ...fields,
+            }
+          : { kind: 'create', revision: book.revision, ...fields },
+      )
+    }
   }
+  const editedElsewhere =
+    editing && current && feedbackFields.some((k) => editing[k] !== current[k])
   const location = cloud
     ? '个人云 · 账号独立保存'
     : desktop
@@ -164,7 +249,13 @@ export function Feedback() {
     <section className="issueDesk">
       <div className="issueTop">
         {number !== 0 ? (
-          <button type="button" onClick={() => open(0)}>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              if (!dirty || confirm('放弃未保存的反馈修改和进度说明？')) open(0)
+            }}
+          >
             ← 全部反馈
           </button>
         ) : (
@@ -246,34 +337,80 @@ export function Feedback() {
           </button>
         </>
       )}
-      {number === -1 && (
-        <form onSubmit={submit}>
+      {(number === -1 || editing) && (
+        <form
+          onSubmit={submit}
+          key={'feedback-edit-' + number}
+          data-unsaved={dirty}
+        >
+          {editing && (
+            <div className="issueTop">
+              <h2>编辑反馈 #{number}</h2>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  if (changed && !confirm('放弃对反馈内容的修改？')) return
+                  setDraft({})
+                  edit(undefined)
+                  warn('')
+                }}
+              >
+                取消编辑
+              </button>
+            </div>
+          )}
+          {editedElsewhere && current && (
+            <div className="issueBody" role="alert">
+              <strong>其他设备也在编辑这条反馈。请先核对最新内容。</strong>
+              <p>
+                {current.title} · {current.area} · {feedbackTypes[current.type]}{' '}
+                · {impactLabels[current.priority]}优先
+              </p>
+              <p>{current.description}</p>
+              <small>
+                保留自己改过的字段，其余字段采用上方最新内容。请核对后再保存。
+              </small>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => edit(current)}
+              >
+                已核对，保留我的输入
+              </button>
+            </div>
+          )}
           <label>
             标题
-            <input
+            <textarea
               autoFocus
               required
-              name="title"
-              maxLength={120}
-              placeholder="一句话说清想改什么"
+              rows={2}
+              {...field('title')}
+              placeholder="一句话说清想改什么，也可以直接粘贴长段文字"
             />
+            {heading.trim().length > 120 && (
+              <small className="issueHeadingNote">
+                将以「{splitHeading(heading, 120).title}
+                」为标题，后文自动放入补充背景。
+              </small>
+            )}
           </label>
           <div className="two">
             <label>
               所属模块
-              <select
-                name="area"
-                defaultValue={pages.find(([id]) => id === page)?.[2] || '其他'}
-              >
-                {pages.map(([id, , title]) => (
-                  <option key={id}>{title}</option>
+              <select {...field('area')}>
+                {areas.map((title) => (
+                  <option key={title}>{title}</option>
                 ))}
-                <option>其他</option>
+                {!areas.includes(field('area').value) && (
+                  <option>{field('area').value}</option>
+                )}
               </select>
             </label>
             <label>
               反馈类型
-              <select name="type">
+              <select {...field('type')}>
                 {Object.entries(feedbackTypes).map(([k, v]) => (
                   <option key={k} value={k}>
                     {v}
@@ -283,7 +420,7 @@ export function Feedback() {
             </label>
             <label>
               优先级
-              <select name="priority" defaultValue="medium">
+              <select {...field('priority')}>
                 {Object.entries(impactLabels).map(([k, v]) => (
                   <option key={k} value={k}>
                     {v}
@@ -295,19 +432,38 @@ export function Feedback() {
           <label>
             补充背景
             <textarea
-              name="description"
+              {...field('description')}
               rows={6}
-              maxLength={10000}
               placeholder="当时在做什么？哪一步不方便？你希望得到什么结果？请勿填写账号密码或客户资料。"
             />
           </label>
-          <button className="primary" type="submit" disabled={busy || conflict}>
-            提交反馈
+          <button
+            className="primary"
+            type="submit"
+            disabled={busy || conflict || !!editedElsewhere}
+          >
+            {editing ? '保存修改' : '提交反馈'}
           </button>
         </form>
       )}
-      {current && (
-        <form onSubmit={submit}>
+      {current && !editing && (
+        <form
+          onSubmit={submit}
+          key={'feedback-detail-' + number}
+          data-unsaved={dirty}
+        >
+          <button
+            className="issueEdit"
+            type="button"
+            disabled={busy || conflict}
+            onClick={() => {
+              edit(current)
+              setDraft({})
+              warn('')
+            }}
+          >
+            编辑反馈
+          </button>
           <h2>
             #{current.number}　{current.title}
           </h2>
@@ -331,6 +487,7 @@ export function Feedback() {
           <label>
             更新状态
             <select
+              disabled={busy}
               value={status}
               onChange={(e) => choose(e.target.value as IssueStatus)}
             >
@@ -351,6 +508,8 @@ export function Feedback() {
             追加说明
             <textarea
               maxLength={3000}
+              name="comment"
+              disabled={busy}
               value={comment}
               onChange={(e) => write(e.target.value)}
               placeholder="补充细节、试用结果或未解决的地方…"

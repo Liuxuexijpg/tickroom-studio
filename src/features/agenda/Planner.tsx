@@ -1,3 +1,4 @@
+import { InlineModel } from '../ai/ModelSettings'
 import { useMemo, useState } from 'react'
 import { Icon } from '../../components/Icon'
 import { dateKey, offsetDate, duration } from '../../domain/dates'
@@ -407,7 +408,10 @@ function PlannerForm({
             <pre>{JSON.stringify(data, null, 2)}</pre>
           </details>
         ) : (
-          <small>未连接模型。可用本地模板起步，也可自行填写步骤。</small>
+          <>
+            <small>可用本地模板起步，也可自行填写步骤。</small>
+            <InlineModel />
+          </>
         )}
       </div>
       <section className="plannerPreview">

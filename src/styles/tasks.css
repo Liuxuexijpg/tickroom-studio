@@ -1,3 +1,42 @@
+.titleInput {
+  display: block;
+  min-width: 0;
+  min-height: 36px;
+  max-height: min(16rem, 34dvh);
+  width: 100%;
+  line-height: 1.55;
+  resize: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-weight: 550;
+  overflow-x: hidden;
+}
+.titleCaption,
+.titleOverflow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.titleCaption small {
+  font: 11px var(--mono);
+}
+.titleOverflow {
+  color: var(--sub);
+  font-size: 12px;
+  margin: 6px 0 12px;
+  flex-wrap: wrap;
+}
+.titleOverflow button {
+  color: var(--blue);
+}
+.inboxTitle > button.portfolioLink {
+  white-space: normal;
+  text-align: left;
+  line-height: 1.55;
+  max-width: 100%;
+  justify-content: flex-start;
+}
 .taskToolbar {
   display: flex;
   flex-wrap: wrap;

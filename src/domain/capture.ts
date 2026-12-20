@@ -67,6 +67,7 @@ export function preparePlans(w: Workspace, input: unknown): Plan[] {
 }
 
 export function planIssue(w: Workspace, p: Plan) {
+  if (p.title.trim().length > 100) return '事项名称最多 100 字。'
   if (!item.safeParse(p).success) return '请检查名称、日期及时间。'
   if (p.kind === 'milestone') {
     if (!active(w).some((x) => x.id === p.source))

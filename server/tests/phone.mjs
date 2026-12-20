@@ -1,4 +1,5 @@
 // Starts disposable HTTPS and PostgreSQL fixtures. No connection to a real account or server.
+import { fixtureAI, improvements } from './improvements.mjs'
 import { features } from './features.mjs'
 import { chromium, devices } from 'playwright-core'
 import { PGlite } from '@electric-sql/pglite'
@@ -62,6 +63,7 @@ try {
     secret = randomUUID()
   app = await createApp({
     db,
+    ai: fixtureAI,
     origin,
     root: resolve('../dist'),
     activationHash: digest(code),
@@ -132,7 +134,7 @@ try {
   }
   async function task(page, title, area = 'life') {
     await page.locator('.quickAdd').click()
-    await page.locator('input[name=title]').fill(title)
+    await page.locator('textarea[name=title]').fill(title)
     await page.locator('select[name=source]').selectOption(area)
     await page.locator('form button[type=submit]').last().click()
     await page.locator('.dialogBody').waitFor({ state: 'hidden' })
@@ -180,7 +182,7 @@ try {
   await saved(desktop)
   assert.equal(await desktop.locator('dialog[open]').count(), 0)
   await row.locator('.inboxTitle').click({ position: { x: 435, y: 12 } })
-  const editor = desktop.locator('dialog[open] input[name=title]')
+  const editor = desktop.locator('dialog[open] [name=title]')
   assert.equal(await editor.inputValue(), '准备项目验收清单')
   await editor.fill('核对项目验收清单')
   await desktop.locator('.dialogHead .deleteTask').click()
@@ -336,6 +338,7 @@ try {
     issues,
     devices,
   })
+  await improvements({ desktop, android, snapshot })
   await offline({ desktop, android, snapshot, secret })
   if (process.argv.includes('--desktop')) {
     const { desktopSync } = await import('./desktop-sync.mjs')

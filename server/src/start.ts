@@ -18,6 +18,7 @@ async function start() {
       libs: process.env.TICKROOM_PG_LIB,
       timeZone: process.env.TICKROOM_TIME_ZONE,
     }),
+    ai: { master: process.env.TICKROOM_AI_SECRET },
     origin: process.env.PUBLIC_ORIGIN || '',
     root: resolve(process.env.TICKROOM_WEB || 'web'),
     activationHash: process.env.ACTIVATION_HASH,

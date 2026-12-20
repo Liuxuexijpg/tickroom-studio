@@ -26,6 +26,7 @@ services:
       - '127.0.0.1:${TICKROOM_PORT:-17840}:17840'
     environment:
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN to your HTTPS origin}
+      TICKROOM_AI_SECRET: ${TICKROOM_AI_SECRET:-}
       ACTIVATION_HASH: ${ACTIVATION_HASH:-}
       ACTIVATION_UNTIL: ${ACTIVATION_UNTIL:-0}
       TICKROOM_BACKUP_DIR: /var/lib/tickroom/archives

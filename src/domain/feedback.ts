@@ -51,6 +51,12 @@ export const issueBook = z
 export const feedbackChange = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('create'), revision, ...fields }),
   z.strictObject({
+    kind: z.literal('edit'),
+    revision,
+    number: z.int().positive(),
+    ...fields,
+  }),
+  z.strictObject({
     kind: z.literal('comment'),
     revision,
     number: z.int().positive(),
@@ -85,19 +91,50 @@ export function recordChange(
     const item = items[change.number - 1]
     if (!item) throw Error('找不到对应反馈。')
     const prev = latest(item).status
-    if (prev === change.status && !change.text)
-      throw Error('请补充说明或变更状态。')
-    if (
-      (prev === 'closed' && !['closed', 'reopened'].includes(change.status)) ||
-      (prev !== 'closed' && prev !== 'reopened' && change.status === 'reopened')
-    )
-      throw Error('请先检查当前状态。')
-    items[change.number - 1] = {
-      ...item,
-      history: [
-        ...item.history,
-        { at, status: change.status, text: change.text, version },
-      ],
+    if (change.kind === 'edit') {
+      const { kind, revision, number, ...values } = change
+      const names = {
+        title: '标题',
+        description: '补充背景',
+        area: '所属模块',
+        type: '反馈类型',
+        priority: '优先级',
+      }
+      const changed = (Object.keys(names) as (keyof typeof names)[]).filter(
+        (k) => item[k] !== values[k],
+      )
+      if (!changed.length) throw Error('反馈内容没有变化。')
+      items[number - 1] = {
+        ...item,
+        ...values,
+        history: [
+          ...item.history,
+          {
+            at,
+            status: prev,
+            text: '已编辑' + changed.map((k) => names[k]).join('、'),
+            version,
+          },
+        ],
+      }
+    } else {
+      if (prev === change.status && !change.text)
+        throw Error('请补充说明或变更状态。')
+      if (
+        (prev === 'closed' &&
+          !['closed', 'reopened'].includes(change.status)) ||
+        (prev !== 'closed' &&
+          prev !== 'reopened' &&
+          change.status === 'reopened')
+      )
+        throw Error('请先检查当前状态。')
+      items[change.number - 1] = {
+        ...item,
+        history: [
+          ...item.history,
+          { at, status: change.status, text: change.text, version },
+        ],
+      }
     }
   }
   const next = issueBook.parse({ items, revision: book.revision + 1 })

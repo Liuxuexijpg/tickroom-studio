@@ -11,6 +11,75 @@
 .aiProposal .actions {
   margin-bottom: 0;
 }
+.modelStatus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  overflow-wrap: anywhere;
+}
+.modelStatus small {
+  font-weight: normal;
+}
+.modelInline {
+  min-width: 0;
+  align-self: stretch;
+}
+.modelInline summary {
+  cursor: pointer;
+  color: var(--blue);
+  font-weight: 600;
+  font-size: 13px;
+}
+.modelInline[open] {
+  flex-basis: 100%;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  text-align: left;
+}
+.modelInline .help {
+  margin-top: 7px;
+  line-height: 1.6;
+}
+.modelInline .actions {
+  flex-wrap: wrap;
+}
+.modelControls button {
+  font-size: 12px;
+}
+.aiSettings .help {
+  line-height: 1.65;
+}
+.aiSettings .two {
+  display: flex;
+  gap: 10px;
+}
+.aiSettings .two label {
+  min-width: 0;
+  flex: 1;
+}
+.aiSettings .actions {
+  gap: 10px;
+}
+.aiSettings .actions button {
+  white-space: normal;
+}
+@media (max-width: 520px) {
+  .aiSettings .two {
+    display: block;
+  }
+  .aiSettings .actions {
+    gap: 6px;
+  }
+  .aiSettings .actions button {
+    padding-inline: 9px;
+    min-height: 38px;
+  }
+}
 .aiSettings {
   max-width: 760px;
 }

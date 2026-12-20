@@ -151,6 +151,7 @@ export function dailyArchives(db: Database, options: Options = {}) {
           '--lock-wait-timeout=5s',
           '--exclude-table-data=public.logins',
           '--exclude-table-data=public.family_invites',
+          '--exclude-table-data=public.ai_connections',
           '--file=' + draft,
         ],
         env,

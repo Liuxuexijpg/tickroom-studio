@@ -174,6 +174,27 @@ test('云端首次设置、认证、跨端保存、恢复、注销和并发保�
     text: '请复核',
   })
   assert.equal(reply.json().items[0].history.length, 2)
+  const edited = await request('feedback', 'PATCH', one, {
+    ...issue,
+    kind: 'edit',
+    number: 1,
+    revision: 2,
+    title: '修改建议',
+  })
+  assert.equal(edited.statusCode, 200)
+  assert.equal(edited.json().items[0].history.at(-1).status, 'verify')
+  assert.equal(
+    (
+      await request('feedback', 'PATCH', two, {
+        ...issue,
+        kind: 'edit',
+        number: 1,
+        revision: 2,
+        title: '已过期',
+      })
+    ).statusCode,
+    409,
+  )
   const start = (await request('workspace', 'GET', two)).json()
   assert.equal(start.revision, 0)
   assert.ok(!JSON.stringify(start).includes('仅反馈'))
@@ -260,7 +281,7 @@ test('云端首次设置、认证、跨端保存、恢复、注销和并发保�
   )
   assert.equal(
     (await request('feedback', 'GET', one)).json().items[0].history.length,
-    2,
+    3,
   )
   assert.equal(
     (await request('logout-others', 'POST', one, {})).statusCode,

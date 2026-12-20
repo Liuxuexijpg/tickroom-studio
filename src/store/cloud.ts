@@ -66,6 +66,7 @@ export async function api<T>(
   path: string,
   method = 'GET',
   body?: unknown,
+  signal?: AbortSignal,
 ): Promise<T> {
   const response = await fetch('/api/' + path, {
     method,
@@ -78,11 +79,13 @@ export async function api<T>(
     redirect: 'error',
     cache: 'no-store',
     // A compressed photo-heavy workspace can take over 20 s on a small uplink.
-    signal: AbortSignal.timeout(
-      /^(workspace|snapshots|recovery|family|feedback)/.test(path)
-        ? 75000
-        : 18000,
-    ),
+    signal:
+      signal ??
+      AbortSignal.timeout(
+        /^(workspace|snapshots|recovery|family|feedback)/.test(path)
+          ? 75000
+          : 18000,
+      ),
     headers: {
       ...(body
         ? { 'Content-Type': 'application/json', 'X-Tickroom': '1' }

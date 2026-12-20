@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { cloud } from '../../store/cloud'
+import { savedCloudChat } from './connection'
 import { chat, type Connection } from './client'
 
 export function useRequest() {
@@ -12,12 +14,12 @@ export function useRequest() {
     },
     [],
   )
-  function cancel() {
+  const cancel = useCallback(() => {
     active.current?.abort()
     active.current = null
     setBusy(false)
     setError('')
-  }
+  }, [])
   async function run(
     config: Connection,
     key: string,
@@ -32,13 +34,10 @@ export function useRequest() {
     setBusy(true)
     setError('')
     try {
-      const result = await chat(
-        config,
-        key,
-        instruction,
-        input,
-        controller.signal,
-      )
+      const result =
+        config.saved && cloud
+          ? await savedCloudChat(config, instruction, input, controller.signal)
+          : await chat(config, key, instruction, input, controller.signal)
       if (active.current === controller && !controller.signal.aborted)
         accept(result)
     } catch (err) {

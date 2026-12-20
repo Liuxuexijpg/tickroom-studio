@@ -5,6 +5,7 @@ const request = z.object({
   config: z.object({
     provider: z.enum(['deepseek', 'local']),
     baseUrl: z.string().max(2048),
+    saved: z.uuid().optional(),
     model: z.string().trim().min(1).max(256),
   }),
   key: z.string().max(8192),
@@ -20,6 +21,7 @@ export async function chatRequest(
   key: string,
   instruction: string,
   input: string,
+  resolveKey?: (revision: string, model: string) => Promise<string>,
 ) {
   const parsed = request.safeParse({ id, config, key, instruction, input })
   if (!parsed.success) throw Error('请求格式无效或文本过长，请缩短输入。')
@@ -28,13 +30,20 @@ export async function chatRequest(
   pending.set(id, controller)
   const timer = setTimeout(() => controller.abort(), 125000)
   try {
-    return await chat(
-      parsed.data.config,
-      key,
+    const { saved, ...profile } = parsed.data.config
+    if (saved && (profile.provider !== 'deepseek' || key || !resolveKey))
+      throw Error('请重新选择保存的连接。')
+    const secret = saved ? await resolveKey!(saved, profile.model) : key
+    const result = await chat(
+      profile,
+      secret,
       instruction,
       input,
       controller.signal,
     )
+    if (saved && result.includes(secret))
+      throw Error('模型回复异常，已停止显示。')
+    return result
   } finally {
     clearTimeout(timer)
     pending.delete(id)

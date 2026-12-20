@@ -27,6 +27,7 @@ const bridge: Desktop = {
       ipcRenderer.removeListener('runtime:intent', listen)
     }
   },
+  modelSettings: (change) => ipcRenderer.invoke('model:settings', change),
   chat: (id, config, key, instruction, input) =>
     ipcRenderer.invoke('model:chat', id, config, key, instruction, input),
   cancelChat: (id) => ipcRenderer.invoke('model:cancel', id),

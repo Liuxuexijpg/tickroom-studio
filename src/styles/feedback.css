@@ -79,6 +79,26 @@
   color: var(--green);
   background: color-mix(in srgb, var(--green) 9%, transparent);
 }
+.issueHeadingNote {
+  display: block;
+  margin: 6px 0 10px;
+  color: var(--blue);
+  overflow-wrap: anywhere;
+}
+.issueEdit {
+  float: right;
+  margin: 0 0 6px 10px;
+}
+.issueList > button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.issueList strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 .issueBody:empty {
   display: none;
 }

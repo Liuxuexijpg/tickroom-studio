@@ -114,7 +114,7 @@
   font: 12px var(--mono);
   color: var(--mut);
 }
-.planTitle > input {
+.planTitle > .titleInput {
   font-weight: 600;
   min-width: 10px;
   flex: 1;
@@ -434,6 +434,8 @@
   background: none;
 }
 .agendaLink b {
+  white-space: normal;
+  overflow-wrap: anywhere;
   font-size: 14px;
   font-weight: 600;
 }

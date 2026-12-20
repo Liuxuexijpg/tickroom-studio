@@ -66,12 +66,14 @@ export function NotesPage() {
   return (
     <>
       <Heading
-        title="知识库"
+        title={library === 'insights' ? '灵感库' : '知识库'}
         sub={
           library === 'internal'
             ? '内置双链笔记 · ' + Object.keys(notes).length + ' 篇'
             : library === 'insights'
-              ? '灵感库 · 把值得回想的内容用起来'
+              ? '共 ' +
+                (w.insights?.length || 0) +
+                ' 条随手记 · 回顾启发、安排复习或转成任务'
               : '通过 Obsidian 打开本地笔记'
         }
         action={
@@ -107,7 +109,7 @@ export function NotesPage() {
           className={library === 'insights' ? 'selected' : ''}
           onClick={() => ui({ library: 'insights' })}
         >
-          随手记
+          灵感库
         </button>
         <button
           aria-pressed={library === 'obsidian'}

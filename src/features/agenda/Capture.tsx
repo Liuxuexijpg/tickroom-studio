@@ -1,3 +1,5 @@
+import { InlineModel } from '../ai/ModelSettings'
+import { TitleInput } from '../../components/TitleInput'
 import { useState } from 'react'
 import { Icon } from '../../components/Icon'
 import {
@@ -19,13 +21,7 @@ import {
   sourceArea,
   type Plan,
 } from '../../domain/capture'
-import {
-  ui,
-  update,
-  useWorkspace,
-  notify,
-  navigate,
-} from '../../store/workspace'
+import { ui, update, useWorkspace, notify } from '../../store/workspace'
 import { useConnection } from '../ai/connection'
 import { readObject } from '../ai/drafts'
 import { useRequest } from '../ai/useRequest'
@@ -58,11 +54,11 @@ function PlanRow({
     <div className="planRow">
       <div className="planTitle">
         <span>{index + 1}</span>
-        <input
+        <TitleInput
           aria-label="事项名称"
-          maxLength={p.kind === 'milestone' ? 60 : 100}
+          limit={p.kind === 'milestone' ? 60 : 100}
           value={p.title}
-          onChange={(e) => updateRow({ title: e.target.value })}
+          change={(title) => updateRow({ title })}
         />
         <button type="button" aria-label="移除此项" onClick={remove}>
           <Icon name="close" />
@@ -356,9 +352,7 @@ export function Capture({
             仅本地整理
           </button>
         ) : (
-          <button className="link" onClick={() => navigate('settings')}>
-            连接 AI
-          </button>
+          <InlineModel />
         )}
       </div>
       {modal && !rows.length && (

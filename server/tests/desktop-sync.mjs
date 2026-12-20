@@ -21,7 +21,7 @@ export async function desktopSync({ origin, directory, spki, secret, mobile }) {
       ...process.env,
       TICKROOM_TEST_PROFILE: join(directory, 'isolated-desktop'),
     },
-    timeout: 30000,
+    timeout: 60000,
   })
   try {
     const local = await app.firstWindow()

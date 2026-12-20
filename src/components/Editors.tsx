@@ -1,3 +1,5 @@
+import { TitleInput } from './TitleInput'
+import { splitHeading } from '../domain/heading'
 import { WaitingFields } from '../features/work/Waiting'
 import { waitingFor } from '../domain/waiting'
 import { same } from '../domain/cloud'
@@ -79,6 +81,8 @@ export function TaskEditor({
   const [selectedSource, setSource] = useState(t?.source || source || 'work')
   const [kind, setKind] = useState<ItemType>(t?.itemType || itemType || 'task')
   const [title, setTitle] = useState(t?.title || suggestedTitle || '')
+  const titleLimit = Math.max(100, original?.title.length || 0)
+  const overLimit = title.trim().length > titleLimit
   const [description, setDescription] = useState(t?.description || '')
   const [priority, setPriority] = useState<Priority>(t?.priority || 'medium')
   const [estimate, setEstimate] = useState(t?.estimateMinutes?.toString() || '')
@@ -107,7 +111,7 @@ export function TaskEditor({
       title = value(f, 'title'),
       src = value(f, 'source'),
       st = value(f, 'status')
-    if (!title) return
+    if (!title || overLimit) return
     const area: Area =
       src === 'life'
         ? 'life'
@@ -260,17 +264,43 @@ export function TaskEditor({
         />
       )}
       <label>
-        {itemTypes[kind]}名称
-        <input
+        <span className="titleCaption">
+          {itemTypes[kind]}名称
+          <small aria-hidden="true" className={overLimit ? 'red' : ''}>
+            {title.trim().length} / {titleLimit}
+          </small>
+        </span>
+        <TitleInput
           name="title"
           required
-          pattern={'.*\\S.*'}
-          maxLength={100}
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          limit={titleLimit}
+          change={setTitle}
           autoFocus={!enterWaiting}
+          placeholder="用一句话写下要完成的事"
         />
       </label>
+      {overLimit && (
+        <div className="titleOverflow" role="alert">
+          <span>
+            名称超过 {titleLimit} 字。可以保留开头，把后面的内容放进事项说明。
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              const { title: short, extra } = splitHeading(title, titleLimit)
+              const detail = [extra, description].filter(Boolean).join('\n')
+              if (detail.length > 2500)
+                return notify('事项说明超过 2500 字，请先精简内容')
+              setTitle(short)
+              setDescription(detail)
+              notify('已移到事项说明，请核对后保存')
+            }}
+          >
+            将后文移到说明
+          </button>
+        </div>
+      )}
       <label>
         所属项目 / 来源
         <select

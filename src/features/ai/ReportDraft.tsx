@@ -1,7 +1,7 @@
+import { InlineModel } from './ModelSettings'
 import { cloud } from '../../store/cloud'
 import { useState } from 'react'
 import {
-  navigate,
   notify,
   ui,
   useUI,
@@ -107,7 +107,7 @@ export function ReportDraft({ title, body }: { title: string; body: string }) {
             {request.busy ? '正在生成…' : '用 AI 生成报告'}
           </button>
         ) : (
-          <button onClick={() => navigate('settings')}>配置 AI 模型</button>
+          <InlineModel />
         )}
         {request.busy && <button onClick={request.cancel}>取消生成</button>}
         {draft !== null && (

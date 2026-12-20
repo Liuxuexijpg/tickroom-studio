@@ -31,6 +31,8 @@ server/*.tgz
 *.secrets
 *.dump
 *.env
+model-credential.json
+model-credential.json.*
 feedback.json
 feedback.json.*
 *.pgdump

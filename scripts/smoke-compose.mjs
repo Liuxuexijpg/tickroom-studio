@@ -28,6 +28,7 @@ const code = token(),
 const env = {
   ...process.env,
   TICKROOM_PORT: String(port),
+  TICKROOM_AI_SECRET: token(),
   TICKROOM_TIME_ZONE: 'Etc/GMT+12',
   PUBLIC_ORIGIN: origin,
   POSTGRES_PASSWORD: token(),
@@ -132,6 +133,14 @@ try {
   )
   await api('login', 'POST', { name: 'qaowner', password, code })
   const first = await archive()
+  const saved = await api('ai', 'PATCH', {
+    kind: 'save',
+    expected: null,
+    model: 'deepseek-flash',
+    key: token(),
+  })
+  assert.ok(saved.revision)
+  assert.equal(saved.key, undefined)
   console.log('Verified login and first database backup')
   const fields = { type: 'map', field: 'notes', id: '临时记录', value: '手记' }
   for (const revision of [0, 1])
@@ -180,6 +189,7 @@ try {
     }
   }
   assert.equal((await api('workspace')).revision, 2)
+  assert.deepEqual(await api('ai'), saved)
   const second = await archive(first)
   console.log('Restoring the second verified backup into a new empty database')
   compose(
@@ -215,8 +225,11 @@ try {
     'family_space',
     'logins',
     'family_invites',
+    'ai_connections',
   ]) {
-    const excluded = ['logins', 'family_invites'].includes(name)
+    const excluded = ['logins', 'family_invites', 'ai_connections'].includes(
+      name,
+    )
     assert.equal(
       sql('restore_check', 'SELECT COUNT(*) FROM ' + name),
       excluded ? '0' : '1',
@@ -225,7 +238,7 @@ try {
   }
   assert.equal(sql('restore_check', 'SELECT revision FROM workspaces'), '2')
   console.log(
-    'Compose check passed. Database role restricted, private tables restored, sessions and invitations excluded.',
+    'Compose check passed. Database role restricted, private tables restored, sessions, invitations and saved model keys excluded.',
   )
 } finally {
   compose('down', '--volumes', '--rmi', 'local', '--timeout', '12')

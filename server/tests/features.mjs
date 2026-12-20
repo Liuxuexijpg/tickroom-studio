@@ -89,7 +89,7 @@ export async function features({
   await p.locator('.demoBar button').click()
   await report('personal insights, review, backup and experience')
   await nav('知识库')
-  await click(p, '随手记')
+  await click(p.locator('.libraryTabs'), '灵感库')
   await p.getByText('＋ 随手记', { exact: true }).first().click()
   await modal
     .locator('[name=insightText]')
@@ -120,7 +120,7 @@ export async function features({
   await snapshot(p, 'a1-复习')
   await submit()
   await nav('知识库')
-  await click(p, '随手记')
+  await click(p.locator('.libraryTabs'), '灵感库')
   await p.getByText(/复习 1 次/).waitFor()
   await click(p, '转任务')
   await submit()

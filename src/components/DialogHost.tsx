@@ -103,9 +103,26 @@ export function DialogHost() {
     }
     if (modal.kind === 'search')
       el.querySelector<HTMLInputElement>('[role=combobox]')?.focus()
-    return () => el.close()
+    const protect = (event: BeforeUnloadEvent) => {
+      if (!el.querySelector('form[data-unsaved="true"]')) return
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener('beforeunload', protect)
+    return () => {
+      window.removeEventListener('beforeunload', protect)
+      el.close()
+    }
   }, [modal])
   if (!modal) return null
+  function dismiss() {
+    if (
+      ref.current?.querySelector('form[data-unsaved="true"]') &&
+      !confirm('还有尚未保存的内容。确定放弃这些修改吗？')
+    )
+      return
+    ui({ dialog: null })
+  }
   const title =
     modal.kind === 'project'
       ? modal.id
@@ -165,7 +182,7 @@ export function DialogHost() {
       aria-labelledby="dialogTitle"
       onCancel={(e) => {
         e.preventDefault()
-        ui({ dialog: null })
+        dismiss()
       }}
       onClick={(e) => {
         if (e.target !== e.currentTarget) return
@@ -176,7 +193,7 @@ export function DialogHost() {
           e.clientY < r.top ||
           e.clientY > r.bottom
         )
-          ui({ dialog: null })
+          dismiss()
       }}
     >
       <div className="dialogHead">
@@ -186,7 +203,7 @@ export function DialogHost() {
         {modal.kind === 'task' && modal.id && (
           <DeleteTaskButton id={modal.id} />
         )}
-        <button aria-label="关闭弹窗" onClick={() => ui({ dialog: null })}>
+        <button aria-label="关闭弹窗" onClick={dismiss}>
           <Icon name="close" />
         </button>
       </div>

@@ -103,7 +103,12 @@ export function searchWorkspace(w: Workspace, input: string): Result[] {
           kind: 'insight',
           id: i.id,
           title: insightTitle(i),
-          detail: [i.created, i.tags, i.reviewOn && '复习 ' + i.reviewOn]
+          detail: [
+            i.created,
+            i.friend?.name,
+            i.tags,
+            i.reviewOn && '复习 ' + i.reviewOn,
+          ]
             .filter(Boolean)
             .join(' · '),
         },

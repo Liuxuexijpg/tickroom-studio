@@ -83,6 +83,39 @@ test('本地接口支持无密钥，报告鉴权错误和无正文响应', async
   await assert.rejects(chat(config, '', '测试', '', signal), /正文/)
 })
 
+test('模型返回多字节分片时保留中文，拒绝超大响应并隐藏异常正文', async () => {
+  const request = (response: Response) =>
+    chat(
+      defaults.deepseek,
+      'fixture',
+      '测试',
+      '',
+      new AbortController().signal,
+      async () => response,
+    )
+  const bytes = new TextEncoder().encode(
+    JSON.stringify({ choices: [{ message: { content: '中文' } }] }),
+  )
+  const cut = bytes.findIndex((b) => b >= 128) + 1
+  const stream = new ReadableStream({
+    start(c) {
+      c.enqueue(bytes.slice(0, cut))
+      c.enqueue(bytes.slice(cut))
+      c.close()
+    },
+  })
+  assert.equal(await request(new Response(stream)), '中文')
+  await assert.rejects(
+    request(new Response(new Uint8Array(4 * 1024 * 1024 + 1))),
+    /回复长度/,
+  )
+  await assert.rejects(
+    request(new Response('sensitive invalid content')),
+    (e: Error) =>
+      !e.message.includes('sensitive') && e.message.includes('正文'),
+  )
+})
+
 test('草稿支持代码块 JSON 和多阶段计划，拒绝损坏的响应和日期', () => {
   const draft = projectDraft(
     '\x60\x60\x60json\n{"name":"交付","stages":["投标","验收","验收"]}\n\x60\x60\x60',

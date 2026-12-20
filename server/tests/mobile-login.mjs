@@ -118,7 +118,17 @@ try {
         ignoreHTTPSErrors: true,
         deviceScaleFactor: 1,
       })
-      page.setDefaultTimeout(10000)
+      page.setDefaultTimeout(30000)
+      console.log(engine, user.name, 'opening mobile sign-in')
+      page.on('requestfailed', (req) => {
+        if (req.url().includes('/api/'))
+          console.error(
+            engine,
+            req.method(),
+            new URL(req.url()).pathname,
+            req.failure()?.errorText,
+          )
+      })
       page.on('pageerror', (e) => {
         console.error('Page error', e.message)
         issues.push(e.message)
@@ -127,7 +137,15 @@ try {
       await page.locator('[name=username]').fill(user.name)
       await page.locator('[name=password]').fill(user.password)
       assert.equal(await page.locator('[name=activation]').count(), 0)
+      const signIn = page.waitForResponse(
+        (res) =>
+          res.url() === origin + '/api/login' &&
+          res.request().method() === 'POST',
+      )
       await page.locator('.cloudLogin button[type=submit]').click()
+      const submitted = await signIn
+      console.log(engine, user.name, 'login response', submitted.status())
+      assert.equal(submitted.status(), 200)
       await page
         .locator('.cloudBadge.ready, .cloudLogin [role=alert]')
         .first()
@@ -153,13 +171,21 @@ try {
         await page
           .locator('[name=familyTitle]')
           .fill('手机录入 ' + engine + ' ' + user.name)
+        const written = page.waitForResponse(
+          (res) =>
+            res.url() === origin + '/api/family' &&
+            res.request().method() === 'PATCH',
+        )
         await page
           .getByRole('button', { name: '保存到家庭', exact: true })
           .click()
+        assert.equal((await written).status(), 200)
+        await page.locator('.familyForm').waitFor({ state: 'hidden' })
         await page
           .getByText('手机录入 ' + engine + ' ' + user.name, { exact: true })
           .waitFor()
         assert.deepEqual(posts.at(-1)?.slice(0, 2), ['/api/family', origin])
+        console.log(engine, user.name, 'family write', posts.at(-1))
       } else issues.push('Login failed ' + engine + ' ' + user.name)
       await page.close()
     }

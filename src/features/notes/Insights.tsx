@@ -7,8 +7,6 @@ import {
   dueInsights,
   insightTitle,
   insightMatch,
-  insightContext,
-  insightDraft,
   putInsight,
   reviewInsight,
 } from '../../domain/learning'
@@ -20,7 +18,7 @@ import {
   update,
   notify,
 } from '../../store/workspace'
-import { Prompt } from '../ai/Prompt'
+import { InsightAssistant } from './InsightAssistant'
 import { openNote } from './NotesPage'
 
 export function openInsights() {
@@ -32,26 +30,29 @@ export function InsightReminder({ today }: { today: string }) {
   const due = dueInsights(w, today)
   return (
     <div className="recallNudge">
-      <button
-        className="link blue"
-        onClick={() => ui({ dialog: { kind: 'insight' } })}
-      >
-        <Icon name="note" />
-        随手记
-      </button>
-      {due.length ? (
+      <div className="ideaQuick">
         <button
-          className="link"
+          className="quickWrite"
+          onClick={() => ui({ dialog: { kind: 'insight' } })}
+        >
+          <Icon name="bulb" />
+          随手记
+          <Icon name="plus" />
+        </button>
+        <button className="quickLibrary" onClick={openInsights}>
+          灵感库 <b>{w.insights?.length || 0}</b>
+          <Icon name="chev" />
+        </button>
+      </div>
+      {!!due.length && (
+        <button
+          className="reviewLink"
           title={insightTitle(due[0])}
           onClick={() =>
             ui({ dialog: { kind: 'insight', id: due[0].id, review: true } })
           }
         >
           复习 {due.length} 条 · {insightTitle(due[0])}
-        </button>
-      ) : (
-        <button className="link" onClick={openInsights}>
-          灵感库 <Icon name="chev" />
         </button>
       )}
     </div>
@@ -67,6 +68,9 @@ export function Insights() {
     (i) => (!kind || i.kind === kind) && insightMatch(i, w, search),
   )
   const due = dueInsights({ ...w, insights: rows }, today)
+  const waitingThanks = rows.filter(
+    (i) => i.friend?.thanks === 'pending',
+  ).length
   const items =
     view === 'due'
       ? due
@@ -74,9 +78,10 @@ export function Insights() {
           .filter(
             (i) =>
               view === 'all' ||
+              (view === 'thanks' && i.friend?.thanks === 'pending') ||
               (view === 'later'
                 ? i.reviewOn && i.reviewOn > today
-                : !i.reviewOn),
+                : view === 'saved' && !i.reviewOn),
           )
           .reverse()
   return (
@@ -84,7 +89,7 @@ export function Insights() {
       <div className="ideaFilters">
         <input
           type="search"
-          placeholder="搜索原话、标签、项目或复习记录"
+          placeholder="搜索原文、朋友、标签、项目或复习记录"
           aria-label="搜索灵感"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -108,6 +113,9 @@ export function Insights() {
           due: '待复习 ' + due.length,
           later: '已安排',
           saved: '未安排',
+          ...(waitingThanks || view === 'thanks'
+            ? { thanks: '待致谢 ' + waitingThanks }
+            : {}),
         }).map(([v, t]) => (
           <button key={v} aria-pressed={v === view} onClick={() => setView(v)}>
             {t}
@@ -138,7 +146,10 @@ export function Insights() {
           return (
             <article key={i.id}>
               <header>
-                <span>{insightKinds[i.kind]}</span>
+                <span>
+                  {insightKinds[i.kind]}
+                  {i.friend?.name && ' · ' + i.friend.name}
+                </span>
                 <time>{i.created}</time>
               </header>
               <button
@@ -147,10 +158,17 @@ export function Insights() {
               >
                 {i.picture && <img src={i.picture} alt="参考图" />}
                 <strong>{insightTitle(i)}</strong>
-                {(i.principle || i.background) && (
-                  <span>{i.principle || i.background}</span>
+                {(i.friend?.impact || i.principle || i.background) && (
+                  <span>{i.friend?.impact || i.principle || i.background}</span>
                 )}
               </button>
+              {i.friend && i.friend.thanks !== 'none' && (
+                <small className={'ideaThanks ' + i.friend.thanks}>
+                  {i.friend.thanks === 'pending'
+                    ? '待致谢'
+                    : '已致谢 ' + (i.friend.thankedOn || '')}
+                </small>
+              )}
               {i.tags && (
                 <div className="ideaTags">
                   {i.tags
@@ -255,7 +273,6 @@ async function previewImage(file: File) {
     image.close()
   }
 }
-type Suggestion = ReturnType<typeof insightDraft>
 export function InsightEditor({
   id,
   project,
@@ -278,15 +295,16 @@ export function InsightEditor({
         reviews: [],
       },
   )
-  const [proposal, propose] = useState<Suggestion>()
+  const friend = i.friend || { name: '', impact: '', thanks: 'none' as const }
+  const conversation = i.kind === 'friend'
   const [reflection, write] = useState('')
   const [next, schedule] = useState(() => offsetDate(i.reviews.length ? 30 : 7))
   const [deleting, remove] = useState(false)
   const [loading, setLoading] = useState(false)
   const imageVersion = useRef(0)
+  const [initial] = useState(i)
+  const dirty = review ? !!reflection.trim() : loading || !same(i, initial)
   function change(values: Partial<Insight>) {
-    if ('text' in values || 'background' in values || 'principle' in values)
-      propose(undefined)
     edit((old) => ({ ...old, ...values }))
   }
   async function attach(file?: File) {
@@ -311,7 +329,28 @@ export function InsightEditor({
     try {
       const item = review
         ? reviewInsight(i, reflection, next || undefined)
-        : { ...i, text: i.text.trim() }
+        : {
+            ...i,
+            text: i.text.trim(),
+            polished: i.polished?.trim() || undefined,
+            friend: conversation
+              ? {
+                  ...friend,
+                  name: friend.name.trim(),
+                  impact: friend.impact.trim(),
+                }
+              : undefined,
+          }
+      if (
+        !review &&
+        !conversation &&
+        original?.friend &&
+        (original.friend.name ||
+          original.friend.impact ||
+          original.friend.thanks !== 'none') &&
+        !confirm('更改类型将移除朋友昵称、帮助和致谢信息。继续保存吗？')
+      )
+        return
       if (
         item.picture &&
         (state.insights || []).reduce(
@@ -330,7 +369,7 @@ export function InsightEditor({
       notify(
         review
           ? '复习已记录' + (next ? ' · 下次 ' + next : '')
-          : '已存入知识库 · 随手记',
+          : '已存入灵感库',
       )
     } catch (err) {
       notify((err as Error).message)
@@ -399,7 +438,7 @@ export function InsightEditor({
   )
   if (review)
     return (
-      <form className="recallForm" onSubmit={save}>
+      <form className="recallForm" data-unsaved={dirty} onSubmit={save}>
         <small>
           {insightKinds[i.kind]} · {i.created}
         </small>
@@ -419,6 +458,9 @@ export function InsightEditor({
         <details className="ideaLog">
           <summary>对照原文和当时的想法</summary>
           <p>{i.text}</p>
+          {i.polished && <p>润色稿　{i.polished}</p>}
+          {i.friend?.name && <p>交流对象　{i.friend.name}</p>}
+          {i.friend?.impact && <p>实际帮助　{i.friend.impact}</p>}
           {i.picture && <img src={i.picture} alt="参考图" />}
           <p>{i.principle}</p>
           <p>{i.action}</p>
@@ -443,6 +485,7 @@ export function InsightEditor({
   return (
     <form
       className="ideaForm"
+      data-unsaved={dirty}
       onSubmit={save}
       onPaste={(e) => {
         const file = e.clipboardData.files[0]
@@ -465,7 +508,7 @@ export function InsightEditor({
         ))}
       </div>
       <label>
-        记下一句话
+        {conversation ? '聊天中的启发' : '原文'}
         <textarea
           autoFocus
           required
@@ -473,9 +516,95 @@ export function InsightEditor({
           name="insightText"
           value={i.text}
           onChange={(e) => change({ text: e.target.value })}
-          placeholder="例如，评审前先说清为什么做、为谁做，再讲功能。"
+          placeholder={
+            conversation
+              ? '聊到了什么？对方的哪句话让你有了新的想法？'
+              : '想到什么先记下来，口语也可以。'
+          }
         />
       </label>
+      <InsightAssistant item={i} change={change} />
+      {i.polished !== undefined && (
+        <div className="ideaPolished">
+          <label>
+            润色稿
+            <textarea
+              name="insightPolished"
+              maxLength={6000}
+              rows={5}
+              value={i.polished}
+              onChange={(e) => change({ polished: e.target.value })}
+            />
+          </label>
+          <div className="titleCaption">
+            <small>原文保留，灵感库优先展示润色稿。</small>
+            <button
+              type="button"
+              className="link"
+              onClick={() => change({ polished: undefined })}
+            >
+              只保留原文
+            </button>
+          </div>
+        </div>
+      )}
+      {conversation && (
+        <div className="ideaFriend">
+          <div className="two">
+            <label>
+              交流对象
+              <input
+                name="friendName"
+                maxLength={80}
+                value={friend.name}
+                onChange={(e) =>
+                  change({ friend: { ...friend, name: e.target.value } })
+                }
+                placeholder="昵称或代称，可选"
+              />
+            </label>
+            <label>
+              致谢
+              <select
+                name="thanks"
+                value={friend.thanks}
+                onChange={(e) => {
+                  const thanks = e.target.value as NonNullable<
+                    Insight['friend']
+                  >['thanks']
+                  change({
+                    friend: {
+                      ...friend,
+                      thanks,
+                      thankedOn: thanks === 'sent' ? dateKey() : undefined,
+                    },
+                  })
+                }}
+              >
+                <option value="none">暂不安排</option>
+                <option value="pending">想向对方致谢</option>
+                <option value="sent">已致谢</option>
+              </select>
+            </label>
+          </div>
+          <label>
+            后来帮到了我什么
+            <textarea
+              name="friendImpact"
+              maxLength={2000}
+              value={friend.impact}
+              onChange={(e) =>
+                change({ friend: { ...friend, impact: e.target.value } })
+              }
+              placeholder="以后回来看时，记下用到建议的场景和结果。"
+            />
+          </label>
+          <small>
+            {friend.thankedOn ? friend.thankedOn + ' 已致谢 · ' : ''}
+            仅作个人记录，不会给对方发消息。
+          </small>
+        </div>
+      )}
       <label>
         当时的背景
         <input
@@ -599,41 +728,11 @@ export function InsightEditor({
       <small className="help">
         到日会出现在工作室、总日程和灵感库。参考图压缩后仅随个人工作区保存。
       </small>
-      <Prompt
-        key={JSON.stringify(insightContext(i))}
-        label="AI 提炼与出题"
-        scope="仅发送指令、原文、背景和已有理解"
-        placeholder="帮我找一个具体的应用场景"
-        context={insightContext(i)}
-        initialText="提炼一条可复用的原则，给我一道情境题和一个能尝试的动作。"
-        instruction="你是复习教练。仅从用户提供的内容中提炼观点，明确区分观点与事实。不要复述答案作为问题，不要编造经历。只返回 JSON，三个非空字符串字段 principle、question、action。"
-        accept={(s) => propose(insightDraft(s))}
-        reset={() => propose(undefined)}
-      />
-      {proposal && (
-        <section className="ideaProposal">
-          <b>建议草稿</b>
-          <p>{proposal.principle}</p>
-          <p>{proposal.question}</p>
-          <p>{proposal.action}</p>
-          <button
-            type="button"
-            onClick={() => {
-              change(proposal)
-              propose(undefined)
-            }}
-          >
-            填入下方三项
-          </button>
-          <button type="button" onClick={() => propose(undefined)}>
-            放弃
-          </button>
-        </section>
-      )}
       <label>
         我的理解
         <textarea
           maxLength={2500}
+          name="principle"
           value={i.principle || ''}
           onChange={(e) => change({ principle: e.target.value })}
           placeholder="这件事里有哪些能复用的做法？"

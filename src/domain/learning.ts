@@ -1,11 +1,17 @@
-import type { Experience, Insight, Workspace } from './model.ts'
+import {
+  insightKinds,
+  type Experience,
+  type Insight,
+  type Workspace,
+} from './model.ts'
 import { dateKey } from './dates.ts'
 import { same } from './cloud.ts'
 import { readObject } from '../features/ai/drafts.ts'
 
 export function insightTitle(i: Insight) {
-  const title = i.text.trim().split('\n')[0]
-  return title.slice(0, 66) + (title.length > 66 ? '…' : '')
+  const title = (i.polished?.trim() || i.text.trim()).split('\n')[0]
+  const chars = Array.from(title)
+  return chars.slice(0, 66).join('') + (chars.length > 66 ? '…' : '')
 }
 export function dueInsights(w: Workspace, today = dateKey()) {
   return (w.insights || [])
@@ -22,6 +28,10 @@ export function insightMatch(i: Insight, w: Workspace, query: string) {
     !q ||
     [
       i.text,
+      i.polished,
+      insightKinds[i.kind],
+      i.friend?.name,
+      i.friend?.impact,
       i.background,
       i.source,
       i.tags,
@@ -80,6 +90,12 @@ export const insightContext = (i: Insight) => ({
   背景: i.background,
   已有理解: i.principle,
 })
+export function polishDraft(input: string) {
+  const content = input.trim()
+  if (!content || content.length > 6000)
+    throw Error('请让模型返回 6000 字以内的正文。')
+  return content
+}
 export function insightDraft(input: string) {
   const data = readObject(input)
   function field(key: string, n: number) {

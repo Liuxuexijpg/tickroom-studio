@@ -39,7 +39,7 @@ export async function offline({ desktop, android: p, snapshot, secret }) {
         .filter({ hasText: orig })
         .locator('.inboxTitle')
         .click()
-    await page.locator('dialog[open] input[name=title]').fill(title)
+    await page.locator('dialog[open] textarea[name=title]').fill(title)
     await click(page, '保存')
     await page.locator('dialog[open]').waitFor({ state: 'hidden' })
   }
@@ -76,7 +76,7 @@ export async function offline({ desktop, android: p, snapshot, secret }) {
   assert(!paths.some((s) => s.startsWith('/api/')))
   await p.context().setOffline(true)
   await p.locator('.quickAdd').click()
-  await p.locator('input[name=title]').fill('断网途中记一条')
+  await p.locator('textarea[name=title]').fill('断网途中记一条')
   await p.locator('select[name=source]').selectOption('life')
   await p.locator('form button[type=submit]').last().click()
   await offlineSaved()

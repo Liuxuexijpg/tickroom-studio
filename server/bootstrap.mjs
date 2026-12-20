@@ -27,7 +27,15 @@ const hash = createHash('sha256').update(code).digest('hex')
 const until = Date.now() + 7 * 86400000
 writeFileSync(
   resolve(file),
-  config + 'ACTIVATION_HASH=' + hash + '\nACTIVATION_UNTIL=' + until + '\n',
+  config +
+    'TICKROOM_AI_SECRET=' +
+    randomBytes(32).toString('hex') +
+    '\n' +
+    'ACTIVATION_HASH=' +
+    hash +
+    '\nACTIVATION_UNTIL=' +
+    until +
+    '\n',
   { flag: 'wx', mode: 0o600 },
 )
 console.log('一次性启用码，仅在个人终端显示，切勿分享或截图。')

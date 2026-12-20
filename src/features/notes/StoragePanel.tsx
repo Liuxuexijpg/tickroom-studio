@@ -161,7 +161,8 @@ export function StoragePanel({ welcome = false }: { welcome?: boolean }) {
           <h3>工作区数据库</h3>
           <code>{info.database}</code>
           <p>
-            保存项目、任务、目标、专注、课题、内置笔记、复盘和报告正文，包含已绑定的库名及笔记路径。数据库未加密，请选自己的本地目录。模型密钥只保留在本次运行内。
+            保存项目、任务、目标、专注、课题、随手记、内置笔记、复盘和报告正文，包含已绑定的库名及笔记路径。数据库未加密，请选自己的本地目录。选择在本机保存的
+            DeepSeek 密钥由 Windows 单独加密保管，不随数据库移动。
           </p>
           <div className="actions">
             <button

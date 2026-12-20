@@ -1,3 +1,4 @@
+import type { ModelChange, ModelInfo } from './aiAccess.ts'
 import type { FeedbackChange, IssueBook } from './feedback.ts'
 import type { VaultIndex } from './obsidian.ts'
 import type { NativeBridge } from './runtime.ts'
@@ -28,6 +29,7 @@ export type DesktopAction =
   | 'restorePrevious'
 export interface Desktop extends NativeBridge {
   openCloud: (origin: string) => Promise<Result<string>>
+  modelSettings: (change?: ModelChange) => Promise<Result<ModelInfo>>
   chat: (
     id: string,
     config: Connection,

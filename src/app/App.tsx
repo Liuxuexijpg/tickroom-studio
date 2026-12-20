@@ -25,13 +25,14 @@ import { clock, dateKey } from '../domain/dates'
 import { pages } from '../domain/model'
 import { Icon } from '../components/Icon'
 import { DetailDrawer } from '../components/DetailDrawer'
-import { useConnection } from '../features/ai/connection'
+import { useConnection, useModelSetup } from '../features/ai/connection'
 import { DialogHost } from '../components/DialogHost'
 import { StudioPage } from '../features/studio/StudioPage'
 import { RightPanel } from '../features/studio/RightPanel'
 import { Timeline } from '../features/work/Timeline'
 import { TaskPage } from '../features/work/TaskPage'
 import { ProjectPortfolio } from '../features/work/ProjectPortfolio'
+import { openInsights } from '../features/notes/Insights'
 import { NotesPage, Settings } from '../features/notes/NotesPage'
 import { ArchivePage, AssistantPage } from '../features/reports/ArchivePage'
 const FamilyPage = lazy(() =>
@@ -39,6 +40,7 @@ const FamilyPage = lazy(() =>
 )
 const Sidebar = memo(function Sidebar() {
   const connection = useConnection()
+  const inLibrary = useUI((s) => s.page === 'notes' && s.library === 'insights')
   const sample = useWorkspace((s) => !!s.preview)
   const w = useWorkspace((s) => s.data),
     page = useUI((s) => s.page),
@@ -65,9 +67,13 @@ const Sidebar = memo(function Sidebar() {
               <button
                 title={name}
                 aria-label={name}
-                aria-current={page === id ? 'page' : undefined}
-                className={'nav ' + (page === id ? 'on' : '')}
-                onClick={() => navigate(id)}
+                aria-current={page === id && !inLibrary ? 'page' : undefined}
+                className={'nav ' + (page === id && !inLibrary ? 'on' : '')}
+                onClick={() => {
+                  navigate(id)
+                  if (id === 'notes' && useUI.getState().library === 'insights')
+                    ui({ library: 'internal' })
+                }}
               >
                 <Icon name={icon} />
                 <span>{name}</span>
@@ -82,6 +88,19 @@ const Sidebar = memo(function Sidebar() {
                   </em>
                 )}
               </button>
+              {id === 'notes' && (
+                <button
+                  className={'nav navIdeas ' + (inLibrary ? 'on' : '')}
+                  title="灵感库"
+                  aria-label="灵感库"
+                  aria-current={inLibrary ? 'page' : undefined}
+                  onClick={openInsights}
+                >
+                  <Icon name="bulb" />
+                  <span>灵感库</span>
+                  <em>{w.insights?.length || 0}</em>
+                </button>
+              )}
             </div>
           ))}
       </nav>
@@ -202,6 +221,16 @@ function Topbar({ now }: { now: number }) {
       {!preview && (
         <>
           <button
+            className="topIdea"
+            title="随手记 · Alt + N"
+            aria-keyshortcuts="Alt+n"
+            aria-label="记一条灵感"
+            onClick={() => ui({ dialog: { kind: 'insight' } })}
+          >
+            <Icon name="bulb" />
+            <span>随手记</span>
+          </button>
+          <button
             className="reportBtn"
             onClick={() => ui({ dialog: { kind: 'capture' } })}
           >
@@ -254,6 +283,7 @@ const WorkspaceView = memo(function WorkspaceView({
 })
 export default function App() {
   useDesktop()
+  useModelSetup()
   const [phone, setPhone] = useState(() => cloud && window.innerWidth <= 760)
   useEffect(() => {
     if (!cloud) return
@@ -296,6 +326,18 @@ export default function App() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         if (!modalOpen) ui({ dialog: { kind: 'search' } })
+        return
+      }
+      if (
+        !modalOpen &&
+        !useWorkspace.getState().preview &&
+        e.altKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        e.code === 'KeyN'
+      ) {
+        e.preventDefault()
+        ui({ dialog: { kind: 'insight' } })
         return
       }
       if (modalOpen || e.key !== 'Escape') return
