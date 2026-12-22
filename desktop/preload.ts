@@ -4,6 +4,9 @@ import type { Desktop } from '../src/domain/desktop.ts'
 
 // The page gets a fixed set of operations. Paths are selected by native dialogs in main.
 const bridge: Desktop = {
+  scanWork: (query) => ipcRenderer.invoke('work:scan', query),
+  workDestinations: () => ipcRenderer.invoke('work:destinations'),
+  sendWork: (origin, batch) => ipcRenderer.invoke('work:send', origin, batch),
   openCloud: (origin) => ipcRenderer.invoke('cloud:open', origin),
   runtime: () => ipcRenderer.invoke('runtime:info'),
   preference: (name, value) =>

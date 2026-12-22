@@ -6,6 +6,7 @@ const request = z.object({
     provider: z.enum(['deepseek', 'local']),
     baseUrl: z.string().max(2048),
     saved: z.uuid().optional(),
+    jsonOutput: z.literal(true).optional(),
     model: z.string().trim().min(1).max(256),
   }),
   key: z.string().max(8192),

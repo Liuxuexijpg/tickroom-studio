@@ -1,6 +1,7 @@
 import { useObsidianConnection } from '../features/notes/useObsidian'
 import { lazy, Suspense } from 'react'
-import { cloud } from '../store/cloud'
+import { cloud, useCloud } from '../store/cloud'
+import { workBatch } from '../domain/workCapture'
 import { CloudBadge, OfflineNotice } from '../features/cloud/CloudGate'
 import { MobileToday, MobileTabs } from '../features/cloud/MobileToday'
 import { useDesktop, VersionBadge } from '../features/notes/DesktopSettings'
@@ -221,6 +222,18 @@ function Topbar({ now }: { now: number }) {
       )}
       {!preview && (
         <>
+          {window.tickroom && (
+            <button
+              className="topWork"
+              title="整理今日工作 · Alt + J"
+              aria-label="整理今日工作"
+              aria-keyshortcuts="Alt+j"
+              onClick={() => ui({ dialog: { kind: 'workCapture' } })}
+            >
+              <Icon name="list" />
+              <span>工作记录</span>
+            </button>
+          )}
           <button
             className="topIdea"
             title="随手记 · Alt + N"
@@ -321,6 +334,25 @@ export default function App() {
     }
   }, [running])
   useEffect(() => {
+    if (!cloud || !window.tickroomInbox) return
+    return window.tickroomInbox.listen((raw) => {
+      const incoming = workBatch.safeParse(raw)
+      const state = useCloud.getState()
+      if (
+        !incoming.success ||
+        incoming.data.day !== dateKey() ||
+        state.phase !== 'ready' ||
+        !state.identity ||
+        useUI.getState().dialog ||
+        document.querySelector('dialog[open]') ||
+        useWorkspace.getState().preview
+      )
+        return false
+      ui({ dialog: { kind: 'workCapture', incoming: incoming.data } })
+      return true
+    })
+  }, [])
+  useEffect(() => {
     function key(e: KeyboardEvent) {
       const state = useUI.getState()
       if (e.isComposing) return
@@ -336,10 +368,13 @@ export default function App() {
         e.altKey &&
         !e.ctrlKey &&
         !e.metaKey &&
-        e.code === 'KeyN'
+        (e.code === 'KeyN' || (e.code === 'KeyJ' && !!window.tickroom))
       ) {
         e.preventDefault()
-        ui({ dialog: { kind: 'insight' } })
+        ui({
+          dialog:
+            e.code === 'KeyJ' ? { kind: 'workCapture' } : { kind: 'insight' },
+        })
         return
       }
       if (modalOpen || e.key !== 'Escape') return

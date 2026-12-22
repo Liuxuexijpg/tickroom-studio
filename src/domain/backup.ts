@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { experienceLabels, type Workspace } from './model.ts'
 import { finishSegment } from './focus.ts'
 import { validVault, validNoteFile } from './obsidian.ts'
+import { logEntry } from './workCapture.ts'
 import { insightLink } from './insightArchive.ts'
 
 const text = z.string(),
@@ -110,6 +111,7 @@ const task = z.object({
     })
     .optional(),
   goalId: id.optional(),
+  workLog: z.array(logEntry).max(1000).optional(),
   estimateMinutes: z.int().min(5).max(720).optional(),
   repeat: z.enum(['daily', 'weekly', 'monthly', 'weekdays']).optional(),
   anchorDay: z.int().min(1).max(31).optional(),

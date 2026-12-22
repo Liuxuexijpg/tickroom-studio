@@ -179,6 +179,7 @@ export function attachDesktop(
       tray.setContextMenu(
         Menu.buildFromTemplate([
           { label: '打开刻间工作室', click: () => open() },
+          { label: '整理今日工作', click: () => open({ kind: 'workCapture' }) },
           { label: '总日程', click: () => open({ kind: 'agenda' }) },
           { label: '设置与更新', click: () => open({ kind: 'settings' }) },
           { type: 'separator' },

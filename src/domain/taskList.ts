@@ -62,6 +62,7 @@ export function taskList(
         query &&
         ![
           task.title,
+          ...(task.workLog?.map((log) => log.text) || []),
           origin,
           stage,
           waitingFor(task.waiting),

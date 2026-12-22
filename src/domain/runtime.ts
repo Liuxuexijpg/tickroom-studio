@@ -36,7 +36,8 @@ export interface RuntimeState {
   warning: string
 }
 export type RuntimeIntent =
-  { kind: 'task'; id: string } | { kind: 'agenda' | 'settings' | 'focus' }
+  | { kind: 'task'; id: string }
+  | { kind: 'agenda' | 'settings' | 'focus' | 'workCapture' }
 export type UpdateCommand = 'check' | 'download' | 'cancel' | 'install'
 export interface NativeBridge {
   runtime: () => Promise<Result<RuntimeState>>

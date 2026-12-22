@@ -1,3 +1,4 @@
+import { workMarks } from '../domain/workCapture'
 import { TitleInput } from './TitleInput'
 import { splitHeading } from '../domain/heading'
 import { WaitingFields } from '../features/work/Waiting'
@@ -150,6 +151,7 @@ export function TaskEditor({
       )?.id,
       itemType: kind,
       description: value(f, 'description'),
+      workLog: t?.workLog,
       source: src,
       stageId: project ? value(f, 'stage') || undefined : undefined,
       area,
@@ -197,6 +199,22 @@ export function TaskEditor({
   }
   return (
     <form onSubmit={submit}>
+      {!!t?.workLog?.length && (
+        <details className="workHistory">
+          <summary>工作记录 · {t.workLog.length} 条</summary>
+          {t.workLog
+            .slice()
+            .reverse()
+            .map((log) => (
+              <p key={log.refs.join('-')}>
+                <small>
+                  {log.day} · {workMarks[log.mark]}
+                </small>
+                {log.text}
+              </p>
+            ))}
+        </details>
+      )}
       {insight && <p className="help">保存时会关联原随手记，保留复习安排。</p>}
       {t &&
         w.insights

@@ -1,6 +1,7 @@
 import { desktopModel } from './savedModel.ts'
 import { localFeedback } from './feedback.ts'
-import { openCloudWindow } from './cloud.ts'
+import { readToday } from './journal.ts'
+import { openCloudWindow, workDestinations, sendWork } from './cloud.ts'
 import { chatRequest, cancelChat, cancelAll } from './chat.ts'
 import {
   app,
@@ -218,6 +219,16 @@ function register() {
       }
     })
   }
+  handle('work:scan', (input: unknown) =>
+    readToday(
+      isolated ? join(profile, 'agent-fixtures') : app.getPath('home'),
+      input,
+    ),
+  )
+  handle('work:destinations', () => workDestinations())
+  handle('work:send', (target: string, batch: unknown) =>
+    sendWork(target, batch),
+  )
   handle('cloud:open', (input: string) => openCloudWindow(input, !isolated))
   handle('runtime:info', runtime.state)
   handle('runtime:preference', runtime.setPreference)
@@ -345,6 +356,10 @@ async function start() {
     const result = await main.webContents.executeJavaScript(`(async()=>{
       const api=window.tickroom
       if(!api || !api.load().ok || !(await api.runtime()).ok) return false
+      const d=new Date()
+      const day=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
+      const journal=await api.scanWork({day,sources:['codex','workbuddy','dsh']})
+      if(!journal.ok||journal.value.clips.length||journal.value.reports.some(r=>r.state!=='missing'))return false
       for(let i=0;i<60;i++){
         if(document.querySelector('.localWelcome')&&document.querySelector('button'))return true
         await new Promise(resolve=>setTimeout(resolve,100))

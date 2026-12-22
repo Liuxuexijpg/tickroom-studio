@@ -147,6 +147,7 @@ export interface Waiting {
   followUp?: string | null
 }
 export interface Task {
+  workLog?: import('./workCapture.ts').LogEntry[]
   waiting?: Waiting
   goalId?: string
   estimateMinutes?: number
@@ -218,6 +219,7 @@ export interface Workspace {
   shirt: string
 }
 export type Dialog =
+  | { kind: 'workCapture'; incoming?: import('./workCapture.ts').WorkBatch }
   | { kind: 'insight'; id?: string; project?: string; review?: boolean }
   | { kind: 'experience'; id: string }
   | { kind: 'feedback' }

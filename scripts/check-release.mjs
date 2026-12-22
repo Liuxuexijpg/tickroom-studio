@@ -59,6 +59,8 @@ assert.equal(pkg.main, 'desktop-build/main.cjs')
 for (const entry of [
   pkg.main,
   'desktop-build/preload.cjs',
+  'desktop-build/cloud-inbox.cjs',
+  'desktop-build/journal-worker.cjs',
   'desktop-build/web/index.html',
   'node_modules/electron-updater/package.json',
   'LICENSE',
@@ -74,7 +76,7 @@ for (const name of files) {
   if (name === 'node_modules' || name.startsWith('node_modules/')) continue
   assert.match(
     name,
-    /^(?:desktop-build(?:\/(?:main\.cjs|preload\.cjs|web(?:\/(?:index\.html|hourglass\.svg|licenses(?:\/Geist(?:-Mono)?\.txt)?|assets(?:\/[\w.-]+\.(?:woff2|css|js))?))?))?|package\.json|LICENSE|build(?:\/(?:tray\.png|icon\.ico))?)$/,
+    /^(?:desktop-build(?:\/(?:main\.cjs|preload\.cjs|journal-worker\.cjs|cloud-inbox\.cjs|web(?:\/(?:index\.html|hourglass\.svg|licenses(?:\/Geist(?:-Mono)?\.txt)?|assets(?:\/[\w.-]+\.(?:woff2|css|js))?))?))?|package\.json|LICENSE|build(?:\/(?:tray\.png|icon\.ico))?)$/,
   )
   if (/\.(?:js|cjs|html|css|json)$/.test(name)) {
     const text = extractFile(archive, join(...name.split('/'))).toString('utf8')

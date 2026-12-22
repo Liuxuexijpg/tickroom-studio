@@ -1,6 +1,6 @@
 {
   "name": "tickroom-studio",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "private": true,
   "type": "module",
   "description": "刻间工作室 · 面向软件项目交付的本地个人工作台",
@@ -28,6 +28,7 @@
     "format": "prettier --write src desktop scripts tests *.json *.ts index.html README.md",
     "build:local": "npm run check && vite build --outDir desktop-build/web && node scripts/build-desktop.mjs",
     "local": "npm run build:local && electron .",
+    "test:work": "npm run build:local && node scripts/smoke-work.mjs",
     "test:local": "npm run build:local && node scripts/smoke-desktop.mjs",
     "dist:win": "npm run build:local && node scripts/package-win.mjs && node scripts/check-release.mjs --write",
     "test:win": "node scripts/check-release.mjs --launch && node scripts/test-updater.mjs"

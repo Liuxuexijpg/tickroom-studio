@@ -1,3 +1,4 @@
+import { WorkCapture } from '../features/worklog/WorkCapture'
 import { Feedback } from '../features/feedback/Feedback'
 import { InsightEditor } from '../features/notes/Insights'
 import { ExperienceEditor } from '../features/work/Experience'
@@ -138,6 +139,7 @@ export function DialogHost() {
               : '新建任务'
         : {
             goal: modal.kind === 'goal' && modal.id ? '编辑目标' : '新建目标',
+            workCapture: '今日工作记录',
             capture: 'AI 安排',
             planner: '智能规划',
             waiting: '等待跟进',
@@ -169,15 +171,17 @@ export function DialogHost() {
       ref={ref}
       className={
         'modal ' +
-        (modal.kind === 'feedback'
-          ? 'feedbackModal'
-          : modal.kind === 'search'
-            ? 'searchModal'
-            : modal.kind === 'planner'
-              ? 'plannerModal'
-              : modal.kind === 'capture'
-                ? 'captureModal'
-                : '')
+        (modal.kind === 'workCapture'
+          ? 'workCaptureModal'
+          : modal.kind === 'feedback'
+            ? 'feedbackModal'
+            : modal.kind === 'search'
+              ? 'searchModal'
+              : modal.kind === 'planner'
+                ? 'plannerModal'
+                : modal.kind === 'capture'
+                  ? 'captureModal'
+                  : '')
       }
       aria-labelledby="dialogTitle"
       onCancel={(e) => {
@@ -208,7 +212,9 @@ export function DialogHost() {
         </button>
       </div>
       <div className="dialogBody">
-        {modal.kind === 'feedback' ? (
+        {modal.kind === 'workCapture' ? (
+          <WorkCapture incoming={modal.incoming} />
+        ) : modal.kind === 'feedback' ? (
           <Feedback />
         ) : modal.kind === 'insight' ? (
           <InsightEditor key={modal.id || 'create'} {...modal} />

@@ -64,6 +64,32 @@ test('请求仅发送指定的模型和消息，凭据仅进入 Authorization �
   assert.equal(fetchMock.mock.callCount(), 1)
 })
 
+test('工作归纳使用 DeepSeek JSON 输出，截断或空回复不采纳也不自动重发', async () => {
+  let calls = 0
+  const ask = (content: string, finish_reason: string) =>
+    chat(
+      { ...defaults.deepseek, jsonOutput: true },
+      'fixture',
+      '返回 JSON 对象',
+      '[]',
+      new AbortController().signal,
+      async (_url, init) => {
+        const body = JSON.parse(String(init?.body))
+        assert.deepEqual(body.response_format, { type: 'json_object' })
+        assert.ok(body.max_tokens > 0)
+        calls++
+        return Response.json({
+          choices: [{ finish_reason, message: { content } }],
+        })
+      },
+    )
+  const valid = '{"items":[]}'
+  assert.equal(await ask(valid, 'stop'), valid)
+  await assert.rejects(ask(valid, 'length'), /减少勾选/)
+  await assert.rejects(ask('  ', 'stop'), /正文/)
+  assert.equal(calls, 3)
+})
+
 test('本地接口支持无密钥，报告鉴权错误和无正文响应', async (t) => {
   const config = { ...defaults.local, model: 'local-model' }
   const signal = new AbortController().signal

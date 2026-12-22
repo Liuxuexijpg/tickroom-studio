@@ -1,3 +1,4 @@
+import type { ScanQuery, ScanResult, WorkBatch } from './workCapture.ts'
 import type {
   InspectRequest,
   NoteResult,
@@ -34,6 +35,9 @@ export type DesktopAction =
   | 'openReportFolder'
   | 'restorePrevious'
 export interface Desktop extends NativeBridge {
+  scanWork: (query: ScanQuery) => Promise<Result<ScanResult>>
+  workDestinations: () => Promise<Result<string[]>>
+  sendWork: (origin: string, batch: WorkBatch) => Promise<Result<boolean>>
   openCloud: (origin: string) => Promise<Result<string>>
   modelSettings: (change?: ModelChange) => Promise<Result<ModelInfo>>
   chat: (
@@ -67,6 +71,9 @@ export interface Desktop extends NativeBridge {
 declare global {
   interface Window {
     tickroom?: Desktop
+    tickroomInbox?: {
+      listen: (receive: (batch: unknown) => boolean) => () => void
+    }
   }
 }
 export function unwrap<T>(result: Result<T>): T {

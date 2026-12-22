@@ -77,6 +77,11 @@ export function ArchivePage() {
         title="报告档案"
         action={
           <div className="actions">
+            {desktop && !preview && (
+              <button onClick={() => ui({ dialog: { kind: 'workCapture' } })}>
+                整理今日工作
+              </button>
+            )}
             <button
               onClick={() => ui({ dialog: { kind: 'report', type: 'daily' } })}
             >

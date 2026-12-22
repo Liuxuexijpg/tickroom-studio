@@ -1,3 +1,4 @@
+import { journalLines } from '../../domain/workJournal.ts'
 import { waitSummary, isWaiting } from '../../domain/waiting.ts'
 import {
   emptyReview,
@@ -146,6 +147,10 @@ export function reportText(
         .map((t) => '- [' + (t.done ? 'x' : ' ') + '] ' + t.title + detail(t)),
       '',
     )
+  if (type !== 'stage') {
+    const entries = journalLines(w, from, through)
+    if (entries.length) lines.push('## 工作记录', ...entries, '')
+  }
   lines.push(
     '## 交付计划',
     ...deliveries(w)

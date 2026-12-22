@@ -1,9 +1,76 @@
 import { BrowserWindow, session, dialog } from 'electron'
-import { createHash } from 'node:crypto'
+import { join } from 'node:path'
+import { workBatch } from '../src/domain/workCapture.ts'
+import { dateKey } from '../src/domain/dates.ts'
+import { createHash, randomUUID } from 'node:crypto'
 import { cloudAddress } from '../src/domain/cloudAddress.ts'
 
-// Remote code never gets the local profile, preload or the local workspace IPC bridge.
+// The isolated cloud window only accepts manually selected work summaries.
+// It never receives the local profile or the local workspace IPC bridge.
 const windows = new Map<string, BrowserWindow>()
+export function workDestinations() {
+  return [...windows]
+    .filter(
+      ([host, win]) =>
+        !win.isDestroyed() && win.webContents.getURL() === host + '/',
+    )
+    .map(([host]) => host)
+}
+export async function sendWork(input: string, raw: unknown) {
+  const host = cloudAddress(input)
+  const batch = workBatch.parse(raw)
+  const win = windows.get(host)
+  if (
+    !win ||
+    win.isDestroyed() ||
+    win.webContents.getURL() !== host + '/' ||
+    batch.day !== dateKey()
+  )
+    throw Error('请先在刻间打开个人云并登录。')
+  const target = win
+  const web = win.webContents
+  const ticket = randomUUID()
+  return new Promise<boolean>((resolve, reject) => {
+    let delivered = false
+    const timer = setTimeout(() => complete(false), 6000)
+    function complete(accepted: boolean) {
+      clearTimeout(timer)
+      if (!web.isDestroyed()) web.off('ipc-message', listen)
+      if (!accepted)
+        return reject(
+          Error('云端未接收。请确认已登录、关闭其他弹窗并刷新云端页面。'),
+        )
+      if (
+        !target.isDestroyed() &&
+        (target.isVisible() || target.isMinimized())
+      ) {
+        if (target.isMinimized()) target.restore()
+        target.show()
+        target.focus()
+      }
+      resolve(true)
+    }
+    function listen(
+      event: Electron.IpcMainEvent,
+      channel: string,
+      ...args: unknown[]
+    ) {
+      if (
+        args[0] !== ticket ||
+        event.senderFrame !== web.mainFrame ||
+        web.getURL() !== host + '/'
+      )
+        return
+      if (channel === 'work:inbox-ready' && !delivered) {
+        delivered = true
+        web.send('work:delivery', ticket, batch)
+      } else if (channel === 'work:received' && delivered)
+        complete(args[1] === true)
+    }
+    web.on('ipc-message', listen)
+    web.send('work:offer', ticket)
+  })
+}
 export async function openCloudWindow(input: string, visible = true) {
   const host = cloudAddress(input)
   const existing = windows.get(host)
@@ -31,6 +98,7 @@ export async function openCloudWindow(input: string, visible = true) {
     show: false,
     webPreferences: {
       session: isolated,
+      preload: join(__dirname, 'cloud-inbox.cjs'),
       sandbox: true,
       contextIsolation: true,
       webSecurity: true,

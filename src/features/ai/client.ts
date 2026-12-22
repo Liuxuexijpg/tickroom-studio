@@ -5,6 +5,8 @@ export interface Connection {
   baseUrl: string
   model: string
   saved?: string
+  /** Request-only mode for structured DeepSeek drafts. */
+  jsonOutput?: true
 }
 export const defaults: Record<Provider, Connection> = {
   local: { provider: 'local', baseUrl: 'http://127.0.0.1:1234/v1', model: '' },
@@ -115,6 +117,9 @@ export async function chat(
       body: JSON.stringify({
         model: config.model.trim(),
         stream: false,
+        ...(config.provider === 'deepseek' && config.jsonOutput
+          ? { response_format: { type: 'json_object' }, max_tokens: 8192 }
+          : {}),
         messages: [
           { role: 'system', content: instruction },
           { role: 'user', content: input },
@@ -149,11 +154,16 @@ export async function chat(
   }
   const raw = await replyText(response)
   let content: unknown
+  let reason: unknown
   try {
-    content = raw ? JSON.parse(raw)?.choices?.[0]?.message?.content : undefined
+    const first = raw ? JSON.parse(raw)?.choices?.[0] : undefined
+    content = first?.message?.content
+    reason = first?.finish_reason
   } catch {
     // A malformed response can contain private data. Do not echo it.
   }
+  if (config.jsonOutput && reason === 'length')
+    throw new Error('模型回复超出长度，未生成候选。请减少勾选片段后重试。')
   if (typeof content !== 'string' || !content.trim())
     throw new Error(
       '模型没有返回有效的对话正文，请检查接口是否兼容 Chat Completions。',

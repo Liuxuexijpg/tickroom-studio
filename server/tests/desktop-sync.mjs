@@ -1,3 +1,4 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { _electron } from 'playwright-core'
@@ -8,6 +9,34 @@ import executablePath from 'electron'
 export async function desktopSync({ origin, directory, spki, secret, mobile }) {
   console.log(
     'Testing Electron cloud window and mobile against the same disposable account',
+  )
+  const fixture = join(
+    directory,
+    'isolated-desktop',
+    'agent-fixtures',
+    '.workbuddy',
+    'projects',
+    'demo',
+  )
+  mkdirSync(fixture, { recursive: true })
+  writeFileSync(
+    join(fixture, 'work.jsonl'),
+    [
+      {
+        type: 'message',
+        timestamp: Date.now(),
+        role: 'user',
+        content: [{ type: 'input_text', text: '整理取件记录' }],
+      },
+      {
+        type: 'message',
+        timestamp: Date.now(),
+        role: 'assistant',
+        content: [{ type: 'output_text', text: '已补充当日取件方式' }],
+      },
+    ]
+      .map((m) => JSON.stringify(m))
+      .join('\n'),
   )
   const app = await _electron.launch({
     executablePath,
@@ -98,6 +127,137 @@ export async function desktopSync({ origin, directory, spki, secret, mobile }) {
       .filter({ hasText: '已确认取件时间' })
       .waitFor()
     assert.equal(await data(), null, 'local SQLite remains separate from cloud')
+    const day = await local.evaluate(() => {
+      const d = new Date()
+      return [
+        d.getFullYear(),
+        String(d.getMonth() + 1).padStart(2, '0'),
+        String(d.getDate()).padStart(2, '0'),
+      ].join('-')
+    })
+    const batch = {
+      day,
+      items: [
+        {
+          title: '核对测试环境记录',
+          summary: '整理测试用例并归档',
+          mark: 'done',
+          refs: ['a'.repeat(32)],
+        },
+        {
+          title: '对接档案取件',
+          mark: 'doing',
+          summary: '已约好取件时间',
+          refs: ['b'.repeat(32)],
+        },
+      ],
+    }
+    assert.deepEqual(
+      await web.evaluate(() => Object.keys(window.tickroomInbox)),
+      ['listen'],
+    )
+    assert.deepEqual(
+      await local.evaluate(
+        async () => (await window.tickroom.workDestinations()).value,
+      ),
+      [origin],
+    )
+    const deliver = (payload) =>
+      local.evaluate(
+        async ({ origin, payload }) =>
+          window.tickroom.sendWork(origin, payload),
+        { origin, payload },
+      )
+    assert.equal((await deliver({ ...batch, raw: 'do not send' })).ok, false)
+    const receipt = await deliver(batch)
+    assert.equal(receipt.ok, true, receipt.error)
+    await web.locator('.workChoice').nth(1).waitFor()
+    assert.equal(await web.locator('.workChoice').count(), 2)
+    assert.equal(await web.locator('.workClip').count(), 0)
+    await web
+      .getByRole('button', { name: '写入任务和日报', exact: true })
+      .click()
+    await web.locator('.cloudBadge.ready').waitFor()
+    await web
+      .locator('.sidebar')
+      .getByRole('button', { name: '复盘与档案', exact: true })
+      .click()
+    await web
+      .getByText(/工作日报/)
+      .first()
+      .waitFor()
+    await mobile.reload()
+    await mobile.locator('.cloudBadge.ready').waitFor()
+    await mobile.locator('.phoneDone').click()
+    await mobile
+      .getByRole('checkbox', { name: '重新打开 核对测试环境记录' })
+      .waitFor()
+    assert.equal((await deliver(batch)).ok, true)
+    assert.equal(await web.getByLabel('选择工作 1').isDisabled(), true)
+    await web.getByLabel('关闭弹窗', { exact: true }).click()
+    assert.equal(
+      await data(),
+      null,
+      'approved drafts were saved only in the cloud workspace',
+    )
+    await local.getByRole('button', { name: '创建空白工作区' }).click()
+    const blank = await data()
+    assert.equal(blank?.tasks?.length || 0, 0)
+    console.log('Journal UI: selecting a local task for handoff')
+    await local.locator('.topWork').click()
+    await local.getByRole('button', { name: '读取今日记录' }).click()
+    await local.locator('.workClip input').check()
+    await local.getByRole('button', { name: '按条整理' }).click()
+    await local.locator('.workDestination').getByText('个人云').click()
+    assert.equal(
+      await local.getByRole('button', { name: '送到个人云确认' }).isDisabled(),
+      true,
+    )
+    await local.getByLabel('选择工作 1').check()
+    await local.getByRole('button', { name: '送到个人云确认' }).click()
+    await local
+      .locator('.workCapture [role=status]')
+      .filter({ hasText: '已送到个人云窗口' })
+      .waitFor()
+    console.log('Journal UI: handoff acknowledged')
+    await web.locator('.workChoice').waitFor()
+    assert.deepEqual(
+      await data(),
+      blank,
+      'handoff must not mutate the desktop workspace',
+    )
+    assert.equal(
+      await web.getByLabel('任务名称 1').inputValue(),
+      '整理取件记录',
+    )
+    const original = web.getByLabel('关联已有任务 1')
+    const task = await original
+      .locator('option')
+      .filter({ hasText: '对接档案取件' })
+      .getAttribute('value')
+    assert.ok(task)
+    await original.selectOption(task)
+    console.log('Journal UI: attaching a draft to an existing work item')
+    await web
+      .getByRole('button', { name: '写入任务和日报', exact: true })
+      .click()
+    await web.locator('.cloudBadge.ready').waitFor()
+    await web
+      .locator('.archiveItem summary')
+      .filter({ hasText: '第 2 稿' })
+      .click()
+    await web
+      .locator('.archiveItem pre')
+      .filter({ hasText: '已补充当日取件方式' })
+      .waitFor()
+    assert.deepEqual(
+      await data(),
+      blank,
+      'handoff must not mutate the desktop workspace',
+    )
+    console.log(
+      'Work summaries: explicit handoff, cloud confirmation, mobile readback and repeat protection passed',
+    )
     assert.deepEqual(
       (
         await local.evaluate(
@@ -113,6 +273,23 @@ export async function desktopSync({ origin, directory, spki, secret, mobile }) {
     console.log(
       'Electron, mobile and web synchronized. Local SQLite, local feedback, file and IPC access are isolated.',
     )
+  } catch (error) {
+    console.error('Desktop sync assertion failed', error)
+    for (const page of app.windows()) {
+      const summary = await page
+        .locator('.workCapture [role=alert],.workCapture [role=status]')
+        .allTextContents()
+        .catch(() => [])
+      console.error('Test window status', summary)
+    }
+    // The temporary test profile is disposable. Avoid a native unsaved-draft prompt
+    // obscuring the actual failing assertion during automated teardown.
+    await app
+      .evaluate(({ BrowserWindow }) => {
+        for (const window of BrowserWindow.getAllWindows()) window.destroy()
+      })
+      .catch(() => {})
+    throw error
   } finally {
     await app.close()
   }
