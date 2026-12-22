@@ -2,7 +2,8 @@ import { ServerLibrary } from './ServerLibrary'
 import { useDeviceVault, useNoteAccess } from '../notes/useObsidian'
 import { api } from '../../store/cloud'
 import type { NoteList } from '../../domain/insightArchive'
-import { useMemo, useRef, useState } from 'react'
+import { VaultTree } from './VaultTree'
+import { useRef, useState } from 'react'
 import { Icon } from '../../components/Icon'
 import { Panel } from '../../components/Common'
 import type { ObsidianNote, Topic } from '../../domain/model'
@@ -143,66 +144,17 @@ function FileList({
   select?: (n: ObsidianNote) => void
   chosen?: string
 }) {
-  const [query, setQuery] = useState('')
-  const [limit, setLimit] = useState(30)
-  const files = useMemo(
-    () =>
-      index.files.filter((f) =>
-        f.toLowerCase().includes(query.trim().toLowerCase()),
-      ),
-    [query, index],
-  )
   return (
     <div className="vaultFiles">
-      <div className="vaultSearch">
-        <input
-          type="search"
-          aria-label="筛选本地笔记"
-          placeholder="按文件名或子目录查找"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value)
-            setLimit(30)
-          }}
-        />
-        <small>{files.length} 篇</small>
-      </div>
-      <div className="vaultItems">
-        {files.slice(0, limit).map((file) => {
-          const ref = { vault: index.vault, file }
-          const content = (
-            <>
-              <Icon name="note" />
-              <span>{file}</span>
-              <Icon
-                name={
-                  select ? (chosen === file ? 'check' : 'chev') : 'external'
-                }
-              />
-            </>
-          )
-          return select ? (
-            <button
-              key={file}
-              aria-pressed={chosen === file}
-              type="button"
-              onClick={() => select(ref)}
-            >
-              {content}
-            </button>
-          ) : (
-            <a key={file} href={noteUrl(ref)}>
-              {content}
-            </a>
-          )
-        })}
-        {!files.length && <p className="help">没有找到匹配的文件。</p>}
-        {files.length > limit && (
-          <button type="button" onClick={() => setLimit(limit + 50)}>
-            显示更多
-          </button>
-        )}
-      </div>
+      <VaultTree
+        files={index.files}
+        searchLabel="筛选本地笔记"
+        current={chosen}
+        href={
+          !select ? (file) => noteUrl({ vault: index.vault, file }) : undefined
+        }
+        select={(file) => select?.({ vault: index.vault, file })}
+      />
     </div>
   )
 }
@@ -260,6 +212,7 @@ export function VaultSettings({ browse = false }: { browse?: boolean }) {
               </strong>
               <small>
                 {access.canBrowse ? '仅机主可查看 Markdown 正文。' : ''}
+                {access.canAppend ? '随手记可选已有笔记，预览后手动追加。' : ''}
                 {access.canWrite
                   ? '随手记默认同步到「' +
                     access.folder +

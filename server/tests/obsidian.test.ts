@@ -55,7 +55,7 @@ test('主库只向机主返回可见 Markdown，目录隔离和单条归档经�
     process.platform === 'win32'
       ? '\\\\.\\pipe\\tr-' + randomUUID()
       : join(temp, 'file.sock')
-  const bridge = fileServer(localFiles({ root, directory }))
+  const bridge = fileServer(localFiles({ root, directory, appendRoot: root }))
   bridge.listen(socket)
   await once(bridge, 'listening')
   const origin = 'https://test.invalid',
@@ -117,6 +117,8 @@ test('主库只向机主返回可见 Markdown，目录隔离和单条归档经�
     ['obsidian/files', undefined],
     ['obsidian/read', { file: example }],
     ['obsidian/note', {}],
+    ['obsidian/preview', { file: example }],
+    ['obsidian/append', {}],
   ] as const) {
     assert.equal((await req(path, '', request)).statusCode, 401)
     assert.equal((await req(path, guest, request)).statusCode, 403)
@@ -126,6 +128,7 @@ test('主库只向机主返回可见 Markdown，目录隔离和单条归档经�
     available: true,
     canBrowse: true,
     canWrite: true,
+    canAppend: true,
     folder: insightFolder,
     vault: 'MyVault',
   })
@@ -272,4 +275,63 @@ test('主库只向机主返回可见 Markdown，目录隔离和单条归档经�
   assert.equal((await readdir(directory)).length, 1)
   assert.equal(await readFile(join(root, example), 'utf8'), body)
   assert.equal(await readFile(join(temp, 'outside.md'), 'utf8'), 'hidden')
+  await assert.rejects(localFiles({ root })({ kind: 'preview', file: example }))
+  await assert.rejects(
+    localFiles({ root, appendRoot: temp })({ kind: 'preview', file: example }),
+  )
+  for (const file of [
+    'bad.md',
+    'hard.md',
+    'alias/outside.md',
+    'large.md',
+    'missing.md',
+    '../outside.md',
+    '.obsidian/private.md',
+  ]) {
+    assert.ok(
+      (await req('obsidian/preview', owner, { file })).statusCode >= 400,
+    )
+  }
+  const preview = (
+    await req('obsidian/preview', owner, { file: example })
+  ).json()
+  assert.equal(preview.tail, body)
+  const item = prepareInsight(
+    { ...first, reflection: '留一份感悟' },
+    false,
+    undefined,
+    example,
+  )
+  assert.equal((await save(owner, 6, item)).statusCode, 200)
+  assert.equal(await readFile(join(root, example), 'utf8'), body)
+  const input = {
+    file: example,
+    version: preview.version,
+    request: item.obsidian!.request,
+    id: item.id,
+  }
+  const append = async (change = {}) =>
+    (await req('obsidian/append', owner, { ...input, ...change })).json().status
+  assert.equal(
+    (await req('obsidian/append', owner, { ...input, text: '不能提交正文' }))
+      .statusCode,
+    422,
+  )
+  assert.equal(await append({ file: 'read.MD' }), 'changed')
+  assert.equal(await append({ request: randomUUID() }), 'changed')
+  await appendFile(join(root, example), '同步写入')
+  assert.equal(await append(), 'changed')
+  assert.equal(await readFile(join(root, example), 'utf8'), body + '同步写入')
+  input.version = (
+    await req('obsidian/preview', owner, { file: example })
+  ).json().version
+  assert.equal(await append(), 'appended')
+  assert.equal(await append(), 'duplicate')
+  const final = await readFile(join(root, example), 'utf8')
+  assert.ok(
+    final.startsWith(body + '同步写入\n\n### ') && final.includes('留一份感悟'),
+  )
+  assert.equal(final.split('先做一件小事').length, 2)
+  assert.equal(await readFile(join(root, 'read.MD'), 'utf8'), 'another')
+  assert.equal((await readdir(directory)).length, 1)
 })

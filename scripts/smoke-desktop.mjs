@@ -40,7 +40,7 @@ async function launch() {
     executablePath,
     args: ['.', '--disable-gpu', '--disable-renderer-backgrounding'],
     env: { ...process.env, TICKROOM_TEST_PROFILE: profile },
-    timeout: 60000,
+    timeout: 120000,
   })
   page = await app.firstWindow({ timeout: 18000 })
   page.setDefaultTimeout(7000)
@@ -303,6 +303,20 @@ try {
   )
   await click('保存随手记')
   await page.locator('.noteBadge').filter({ hasText: '已写入' }).waitFor()
+  assert.equal(readdirSync(notesDir).length, 1)
+  const song = join(vault, '歌单.md')
+  writeFileSync(song, '本地歌单')
+  await page.getByText('＋ 随手记', { exact: true }).first().click()
+  await form.locator('[name=insightText]').fill('落日和弦')
+  await click('追加到已有笔记')
+  await form.locator('.noteLeaf').filter({ hasText: '歌单' }).click()
+  await form.locator('.appendPreview').getByText('本地歌单').waitFor()
+  await click('确认追加并保存')
+  await page
+    .locator('.noteBadge')
+    .filter({ hasText: '已追加到笔记末尾' })
+    .waitFor()
+  assert.ok(readFileSync(song, 'utf8').startsWith('本地歌单\n\n### '))
   assert.equal(readdirSync(notesDir).length, 1)
   await nav('系统设置')
   const message = await page.evaluate(

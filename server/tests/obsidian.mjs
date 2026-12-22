@@ -22,7 +22,12 @@ export function fixtureVault(temp) {
     '# 思考的习惯\n\n每次做完一件事，留两分钟写下**自己的判断**。\n\n> 先描述今天的事实，再问下次可以怎样做。\n\n## 下一步\n\n- [x] 记录一个例子\n- [ ] 重新阅读 [[联调笔记]]\n\n| 项目 | 时间 |\n| --- | --- |\n| 复盘 | 周五 |\n\n![外链图片](https://blocked.invalid/image.png)\n\n<script>window.badNote=true</script>\n\n[危险](javascript:alert(1))\n',
   )
   writeFileSync(join(root, '读书', '时间的去向.md'), '时间与注意力')
-  return { root, directory, vault: 'ReviewVault' }
+  mkdirSync(join(root, '生活', '音乐'), { recursive: true })
+  writeFileSync(
+    join(root, '生活', '音乐', '歌单.md'),
+    '# 我喜欢的音乐\n\n- 清晨的钢琴曲',
+  )
+  return { root, directory, appendRoot: root, vault: 'ReviewVault' }
 }
 export async function obsidian({ desktop, android: p, snapshot, vault }) {
   console.log(
@@ -92,6 +97,39 @@ export async function obsidian({ desktop, android: p, snapshot, vault }) {
   await idea.click()
   assert.ok(!(await dialog.locator('[name=syncInsight]').isChecked()))
   await desktop.getByLabel('关闭弹窗', { exact: true }).click()
+  await p.bringToFront()
+  await p.reload()
+  await saved(p)
+  await p.locator('.quickWrite').click()
+  await modal.locator('[name=insightText]').fill('晚风里的木吉他')
+  await modal.locator('[name=insightReflection]').fill('适合在回家的路上听。')
+  await click(modal, '追加到已有笔记')
+  await modal.locator('.noteBranch').filter({ hasText: '生活' }).click()
+  await modal.locator('.noteBranch').filter({ hasText: '音乐' }).click()
+  await modal.locator('.noteLeaf').filter({ hasText: '歌单' }).click()
+  await modal
+    .locator('.appendPreview')
+    .getByText(/清晨的钢琴曲/)
+    .waitFor()
+  const song = () =>
+    readFileSync(join(vault.root, '生活', '音乐', '歌单.md'), 'utf8')
+  assert.ok(!song().includes('木吉他'))
+  await modal.locator('.appendPreview').scrollIntoViewIfNeeded()
+  await snapshot(p, 'v13-手机追加预览')
+  const request = p.waitForResponse((r) =>
+    r.url().endsWith('/api/obsidian/append'),
+  )
+  await click(modal, '确认追加并保存')
+  assert.equal((await (await request).json()).status, 'appended')
+  assert.ok(
+    song().startsWith('# 我喜欢的音乐\n\n- 清晨的钢琴曲\n\n### ') &&
+      song().includes('适合在回家的路上听。'),
+  )
+  assert.equal(
+    readdirSync(vault.directory).filter((s) => s.includes('木吉他')).length,
+    0,
+  )
+  await saved(p)
   for (const page of [desktop, p]) {
     await page.bringToFront()
     if (page === p) await phoneNav('知识库')
@@ -105,6 +143,15 @@ export async function obsidian({ desktop, android: p, snapshot, vault }) {
     page.on('request', watch)
     await click(page.locator('.libraryTabs'), 'Obsidian')
     const view = page.locator('.serverLibrary')
+    await page.locator('.toast').waitFor({ state: 'hidden' })
+    if (page !== p)
+      await view.locator('.noteBranch').filter({ hasText: '读书' }).click()
+    await view.locator('.noteBranch').filter({ hasText: '生活' }).click()
+    await view.locator('.noteBranch').filter({ hasText: '音乐' }).click()
+    await view.locator('.noteLeaf').filter({ hasText: '歌单' }).waitFor()
+    await snapshot(page, page === p ? 'v13-手机目录' : 'v13-电脑目录')
+    if (page === p)
+      await view.locator('.noteBranch').filter({ hasText: '读书' }).click()
     const target = view
       .locator('.libraryList button')
       .filter({ hasText: '思考的习惯' })
@@ -112,7 +159,7 @@ export async function obsidian({ desktop, android: p, snapshot, vault }) {
     assert.equal(reads, 0)
     if (page === p) await snapshot(page, 'v12-手机主库')
     await view.getByLabel('搜索服务器笔记').fill('思考')
-    assert.equal(await view.locator('.libraryList button').count(), 1)
+    assert.equal(await view.locator('.libraryList .noteLeaf').count(), 1)
     await view.getByLabel('搜索服务器笔记').clear()
     await target.click()
     const body = view.locator('.noteProse')

@@ -1,4 +1,9 @@
-import type { InspectRequest, NoteResult } from './insightArchive.ts'
+import type {
+  InspectRequest,
+  NoteResult,
+  AppendRequest,
+  AppendPreview,
+} from './insightArchive.ts'
 import type { ModelChange, ModelInfo } from './aiAccess.ts'
 import type { FeedbackChange, IssueBook } from './feedback.ts'
 import type { VaultIndex } from './obsidian.ts'
@@ -54,6 +59,8 @@ export interface Desktop extends NativeBridge {
   ) => Promise<Result<StorageInfo>>
   exportReport: (name: string) => Promise<Result<string>>
   insightFile: (request: InspectRequest) => Promise<Result<NoteResult>>
+  previewAppend: (file: string) => Promise<Result<AppendPreview>>
+  appendNote: (request: AppendRequest) => Promise<Result<NoteResult>>
   indexVault: () => Promise<Result<VaultIndex>>
   openNote: (url: string) => Promise<Result<boolean>>
 }

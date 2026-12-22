@@ -212,6 +212,7 @@ try {
         await click(page.locator('.libraryTabs'), 'Obsidian')
         if (user === owner) {
           const panel = page.locator('.serverLibrary')
+          await panel.getByText('全部展开').click()
           await panel
             .locator('.libraryList button')
             .filter({ hasText: '思考的习惯' })

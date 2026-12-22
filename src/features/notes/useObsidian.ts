@@ -56,6 +56,7 @@ export function useObsidianConnection() {
           configured: true,
           available: true,
           canWrite: true,
+          canAppend: true,
           canBrowse: false,
           folder: insightFolder,
           vault: vaultName(root),

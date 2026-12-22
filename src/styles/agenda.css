@@ -312,6 +312,58 @@
 .dayItem:has(.ic) i {
   display: none;
 }
+.agendaStatus {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 16px 12px;
+  flex-wrap: wrap;
+}
+.agendaStatus button {
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.agendaStatus [aria-pressed='true'] {
+  background: color-mix(in srgb, var(--blue) 10%, transparent);
+  color: var(--blue);
+}
+.agendaStatus button:last-of-type[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--green) 11%, transparent);
+  color: var(--green);
+}
+.agendaStatus small {
+  color: var(--sub);
+  margin-left: auto;
+}
+.agendaStatus .ic {
+  width: 14px;
+  height: 14px;
+}
+.agendaStatus b {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.agendaRow.isCompleted input {
+  accent-color: var(--green);
+}
+.agendaRow.isCompleted .agendaLink b {
+  font-weight: 500;
+  text-decoration: line-through;
+  color: var(--sub);
+}
+.agendaRow .completedDate {
+  color: var(--green);
+}
+.dayItem.isCompleted {
+  --area: var(--green);
+  color: var(--green);
+}
 .dayItem.projection {
   background: none;
   color: var(--sub);
@@ -532,6 +584,22 @@
     background: none;
     outline: none;
     padding: 1px 0;
+  }
+  .agendaStatus {
+    padding: 0 6px 10px;
+    gap: 2px;
+  }
+  .agendaStatus button {
+    min-height: 39px;
+    padding: 6px 8px;
+  }
+  .agendaStatus small {
+    width: 100%;
+    padding-left: 8px;
+  }
+  .dayItems .dayItem.isCompleted i {
+    display: block;
+    background: var(--green);
   }
   .dayItems .dayItem i {
     display: block;

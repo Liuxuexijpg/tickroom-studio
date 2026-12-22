@@ -13,6 +13,7 @@ if (
 const server = fileServer(
   localFiles({
     root: process.env.TICKROOM_OBSIDIAN_ROOT,
+    appendRoot: process.env.TICKROOM_OBSIDIAN_APPEND_ROOT,
     directory: process.env.TICKROOM_OBSIDIAN_DIR,
   }),
 )

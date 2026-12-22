@@ -1,4 +1,5 @@
-import { prepareInsight } from '../../domain/insightArchive'
+import { AppendTarget, appendSaved } from './AppendTarget'
+import { prepareInsight, type AppendPreview } from '../../domain/insightArchive'
 import { checkNote, useNoteAccess } from './useObsidian'
 import { InsightBadge, InsightSync } from './InsightSync'
 import { useRef, useState, type FormEvent } from 'react'
@@ -319,10 +320,13 @@ export function InsightEditor({
   const [initial] = useState(i)
   const access = useNoteAccess()
   const [syncChoice, toggleSync] = useState<boolean>()
+  const [appending, setAppending] = useState(false)
+  const [preview, setPreview] = useState<AppendPreview | null>(null)
   const [merge, setMerge] = useState<string>()
   const defaultSync = original?.obsidian?.enabled ?? !!access?.canWrite
   const sync = syncChoice ?? defaultSync
   const dirty =
+    appending ||
     sync !== defaultSync ||
     !!merge ||
     (review ? !!reflection.trim() : loading || !same(i, initial))
@@ -343,8 +347,10 @@ export function InsightEditor({
     }
   }
   if (id && !original) return <p>找不到这条随手记。</p>
-  function save(e: FormEvent) {
+  function save(e: FormEvent, confirmed = false) {
     e.preventDefault()
+    if (appending && (!confirmed || !preview || !access?.canAppend))
+      return notify('请选择目标笔记并确认追加')
     if (!i.text.trim() || loading)
       return notify('请写下一句话，等待图片处理完成')
     const state = useWorkspace.getState().data
@@ -385,14 +391,24 @@ export function InsightEditor({
       )
         return notify('参考图已达 3 MB，请减少图片或只保留来源链接')
       const saved =
-        access && (access.canWrite || item.obsidian)
-          ? prepareInsight(item, sync, merge)
+        access && (appending || access.canWrite || item.obsidian)
+          ? prepareInsight(
+              item,
+              appending ? false : sync,
+              appending ? undefined : merge,
+              appending ? preview?.file : original?.obsidian?.target,
+            )
           : item
       const result = putInsight(state, saved, original)
       if (state === result)
         return notify('关联内容或原记录已变更，请保留输入并重新打开')
       update(() => result)
       ui({ dialog: null })
+      if (appending && preview) {
+        notify('正在保存并追加…')
+        void appendSaved(saved, preview)
+        return
+      }
       notify(
         review
           ? '复习已记录' + (next ? ' · 下次 ' + next : '')
@@ -595,7 +611,43 @@ export function InsightEditor({
           }
         />
       </label>
-      {syncPanel}
+      {appending ? (
+        <AppendTarget
+          item={i}
+          value={preview}
+          onChange={setPreview}
+          cancel={() => {
+            setPreview(null)
+            setAppending(false)
+          }}
+        />
+      ) : (
+        <>
+          {syncPanel}
+          {access?.canAppend && (
+            <div className="appendAction">
+              <button
+                className="link"
+                type="button"
+                onClick={() => {
+                  setPreview(null)
+                  setAppending(true)
+                }}
+              >
+                <Icon name="folder" />
+                追加到已有笔记
+              </button>
+              <small>
+                {original?.obsidian?.target
+                  ? '上次选择「' +
+                    original.obsidian.target +
+                    '」，追加需再次确认。'
+                  : '例如把一首歌记到「音乐 / 歌单」末尾。'}
+              </small>
+            </div>
+          )}
+        </>
+      )}
       {i.polished !== undefined && (
         <div className="ideaPolished">
           <label>
@@ -835,9 +887,22 @@ export function InsightEditor({
         </p>
       )}
       <div className="actions ideaSave">
-        <button type="submit" className="primary" disabled={loading}>
-          保存随手记
-        </button>
+        {appending ? (
+          <button
+            type="button"
+            className="primary"
+            disabled={loading || !preview || !access?.canAppend}
+            onClick={(e) => {
+              if (e.currentTarget.form?.reportValidity()) save(e, true)
+            }}
+          >
+            确认追加并保存
+          </button>
+        ) : (
+          <button type="submit" className="primary" disabled={loading}>
+            保存随手记
+          </button>
+        )}
         {original && (
           <button
             type="button"

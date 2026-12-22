@@ -26,18 +26,23 @@ export function InsightBadge({ item }: { item: Insight }) {
       type="button"
       className={
         'noteBadge ' +
-        (enabled && result && !['saved', 'current'].includes(result.status)
+        ((enabled || item.obsidian.target) &&
+        result &&
+        !['saved', 'current', 'appended', 'duplicate'].includes(result.status)
           ? 'attentionNote'
           : '')
       }
       onClick={() => ui({ dialog: { kind: 'insight', id: item.id } })}
     >
       <Icon name="gem" />
-      {!enabled
-        ? '已关闭 Obsidian 同步'
-        : result
-          ? labels[result.status]
-          : 'Obsidian · 查看同步'}
+      {item.obsidian.target
+        ? (result ? labels[result.status] + ' · ' : '分类笔记 · ') +
+          item.obsidian.target.split('/').at(-1)
+        : !enabled
+          ? '已关闭 Obsidian 同步'
+          : result
+            ? labels[result.status]
+            : 'Obsidian · 查看同步'}
     </button>
   )
 }

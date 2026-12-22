@@ -148,8 +148,7 @@ async function choose(command: DesktopAction) {
           (await confirm(
             '使用此目录',
             '没有发现 .obsidian 配置目录',
-            root +
-              '\n此目录会存放随手记和报告。保存随手记时可以单独关闭同步。',
+            root + '\n此目录会存放随手记和报告。保存随手记时可以单独关闭同步。',
           ))
         )
           storage.chooseVault(root)
@@ -247,6 +246,8 @@ function register() {
   })
   handle('report:export', (name: string) => storage.archive(name))
   handle('obsidian:insight', (request: unknown) => storage.insight(request))
+  handle('obsidian:preview', (input: unknown) => storage.previewAppend(input))
+  handle('obsidian:append', (input: unknown) => storage.append(input))
   handle('obsidian:index', () => storage.indexVault())
   handle('obsidian:open', async (link: string) => {
     await shell.openExternal(safeObsidianUrl(link))

@@ -1,3 +1,68 @@
+.appendAction,
+.appendPath,
+.appendTarget strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.appendAction {
+  flex-wrap: wrap;
+  margin-block: -4px 2px;
+}
+.appendAction button,
+.appendPath button {
+  flex: none;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.appendPath {
+  justify-content: space-between;
+}
+.appendPath b,
+.appendAction small {
+  overflow-wrap: anywhere;
+}
+.appendTarget .vaultFiles {
+  background: var(--panel);
+  border-radius: 10px;
+}
+.appendTarget .noteLeaf strong {
+  display: block;
+}
+.appendPreview {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.appendPreview pre {
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  max-height: 180px;
+  margin: 0;
+  min-width: 0;
+}
+.appendPreview pre:first-of-type {
+  color: var(--mut);
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--line);
+}
+.appendPreview small:last-of-type {
+  color: var(--green);
+}
+.appendTarget [role='alert'] {
+  color: var(--red);
+}
 .thoughtField .titleCaption small {
   font-size: 12px;
   line-height: 1.5;
@@ -235,17 +300,44 @@
   padding: 8px 10px 8px 33px;
   border-radius: 8px;
 }
-.libraryTools select {
-  min-width: 0;
-  max-width: 100%;
-  border: 0;
-  background-color: var(--rail);
-  padding-inline: 0;
-  color: var(--sub);
-  font-size: 12px;
-}
 .libraryTools small {
-  max-width: 110px;
+  min-width: 0;
+}
+.libraryTools button.link {
+  font-size: 12px;
+  min-height: 30px;
+  padding: 0 4px;
+}
+.vaultFiles .libraryList {
+  max-height: min(35vh, 360px);
+}
+.vaultFiles .libraryTools {
+  padding: 6px 6px 0;
+}
+.libraryList .noteBranch strong {
+  font-weight: 650;
+}
+.libraryList .noteBranch .ic:first-child {
+  width: 12px;
+  height: 12px;
+  transition: transform 0.15s;
+}
+.libraryList .noteBranch[aria-expanded='true'] .ic:first-child {
+  transform: rotate(90deg);
+}
+.libraryList .noteBranch .ic:nth-child(2) {
+  color: var(--blue);
+}
+.libraryList .noteBranch:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.libraryList .noteBranch small {
+  font-variant-numeric: tabular-nums;
+}
+.libraryList .noteLeaf {
+  font-size: 14px;
+  text-decoration: none;
 }
 .libraryList {
   overflow: auto;
@@ -253,7 +345,10 @@
   min-height: 0;
   padding: 6px 8px 12px;
 }
+.libraryList a,
 .libraryList button {
+  align-items: center;
+  min-height: 39px;
   display: flex;
   width: 100%;
   justify-content: flex-start;
@@ -266,6 +361,7 @@
   border-radius: 8px;
 }
 .libraryList button[aria-pressed='true'],
+.libraryList a:hover,
 .libraryList button:hover {
   background: var(--pick);
   color: var(--blue);
@@ -274,6 +370,7 @@
   color: var(--blue);
   font-weight: 650;
 }
+.libraryList a span,
 .libraryList button span {
   display: grid;
   flex: 1;

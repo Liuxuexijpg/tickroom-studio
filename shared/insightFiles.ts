@@ -21,12 +21,12 @@ import {
 
 // Node-only file access shared by the desktop main process and personal server.
 // The supplied directory is the *dedicated* insight folder, never a client path.
-const maxBytes = 1024 * 1024
-const digest = (value: string | Buffer) =>
+export const maxBytes = 1024 * 1024
+export const digest = (value: string | Buffer) =>
   createHash('sha256').update(value).digest('hex')
 const normalize = (text: string) => text.replace(/\r\n?/g, '\n')
 const thought = (text: string) => normalize(text).trim()
-const sameFile = (a: Stats, b: Stats) =>
+export const sameFile = (a: Stats, b: Stats) =>
   a.dev === b.dev &&
   a.ino === b.ino &&
   a.ctimeMs === b.ctimeMs &&
@@ -235,8 +235,14 @@ export function insightFile(
   item: Insight,
   write: boolean,
 ): Promise<NoteResult> {
+  return serializeNote(() => processNote(directory, item, write))
+}
+
+export function serializeNote(
+  work: () => Promise<NoteResult>,
+): Promise<NoteResult> {
   const job = queue
-    .then(() => processNote(directory, item, write))
+    .then(work)
     .catch((): NoteResult => ({ status: 'unavailable' }))
   queue = job.then(() => {})
   return job

@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { Icon } from '../../components/Icon'
 import {
   agendaEntries,
+  agendaCompletions,
   agendaOrder,
   effectiveDate,
   onCalendar,
@@ -63,9 +64,10 @@ export function MobileToday({ now }: { now: number }) {
   const upcoming = rows.filter(
     (r) => r.followUp !== today && (!r.due || effectiveDate(r.due) > today),
   )
-  const done = workspace.tasks.filter(
-    (t) => t.completedOn === selected && t.done,
-  ).length
+  const [showDone, setShowDone] = useState(false)
+  const completions = agendaCompletions(workspace)
+  const finished = completions.filter((r) => r.due === selected)
+  const done = finished.length
   const when =
     selected === today
       ? '今天'
@@ -122,10 +124,15 @@ export function MobileToday({ now }: { now: number }) {
           </small>
           <h1>{when}的安排</h1>
         </div>
-        <div className="phoneDone">
+        <button
+          type="button"
+          className="phoneDone"
+          aria-expanded={showDone}
+          onClick={() => setShowDone(!showDone)}
+        >
           <Icon name="check" />
-          已完成 {done}
-        </div>
+          已完成 {done} <Icon name="chev" />
+        </button>
       </header>
       <div className="phoneWeek">
         {days.map((d, i) => (
@@ -138,10 +145,22 @@ export function MobileToday({ now }: { now: number }) {
           >
             <small>{'一二三四五六日'[i]}</small>
             <strong>{Number(d.slice(-2))}</strong>
-            <i className={week.get(d)?.length ? 'marked' : ''} />
+            <i
+              className={
+                week.get(d)?.length || completions.some((r) => r.due === d)
+                  ? 'marked'
+                  : ''
+              }
+            />
           </button>
         ))}
       </div>
+      {showDone &&
+        (done ? (
+          section(when + '完成', finished, done)
+        ) : (
+          <p className="phoneDoneEmpty">这天还没有完成记录</p>
+        ))}
       <InsightReminder today={today} />
       <button
         className="phoneAsk"

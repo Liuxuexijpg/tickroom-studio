@@ -3,6 +3,9 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import {
   insightFolder,
   inspectRequest,
+  previewRequest,
+  appendRequest,
+  matchesAppend,
   type NoteReceipt,
   type NoteConnection,
 } from '../../src/domain/insightArchive.ts'
@@ -79,6 +82,7 @@ export function obsidianApi(
         configured,
         available: !!(access?.canBrowse || access?.canWrite),
         canWrite: !!access?.canWrite,
+        ...(access?.canAppend ? { canAppend: true } : {}),
         canBrowse: !!access?.canBrowse,
         folder: insightFolder,
         vault: vault && validVault(vault) ? vault : undefined,
@@ -98,6 +102,45 @@ export function obsidianApi(
         res.code(404).send({}),
       )
     })
+    scoped.post(
+      '/api/obsidian/preview',
+      { bodyLimit: 8192 },
+      async (req, res) => {
+        const parsed = previewRequest.safeParse(req.body)
+        if (!parsed.success) return res.code(422).send({})
+        if (!configured) return res.code(404).send({})
+        return files({ kind: 'preview', file: parsed.data.file }).catch(() =>
+          res.code(404).send({}),
+        )
+      },
+    )
+    scoped.post(
+      '/api/obsidian/append',
+      { bodyLimit: 8192 },
+      async (req, res) => {
+        const parsed = appendRequest.safeParse(req.body)
+        if (!parsed.success) return res.code(422).send({})
+        if (!configured) return res.code(404).send({})
+        const input = parsed.data
+        const record = (await data.load(1, -1))?.data.insights?.find(
+          (i) => i.id === input.id,
+        )
+        if (!matchesAppend(record, input)) return { status: 'changed' }
+        const item = {
+          ...record,
+          picture: undefined,
+          projectId: undefined,
+          taskId: undefined,
+          note: undefined,
+        }
+        return files({
+          kind: 'append',
+          file: input.file,
+          version: input.version,
+          item,
+        }).catch(() => ({ status: 'unavailable' }))
+      },
+    )
     scoped.post('/api/obsidian/note', { bodyLimit: 4096 }, async (req, res) => {
       const parsed = inspectRequest.safeParse(req.body)
       if (!parsed.success) return res.code(422).send({})

@@ -28,6 +28,7 @@ export function insightMatch(i: Insight, w: Workspace, query: string) {
     !q ||
     [
       i.text,
+      i.obsidian?.target,
       i.polished,
       i.reflection,
       insightKinds[i.kind],

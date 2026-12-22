@@ -238,7 +238,20 @@
     letter-spacing: -0.5px;
     margin-top: 5px;
   }
+  .phoneDoneEmpty {
+    font-size: 14px;
+    color: var(--sub);
+    text-align: center;
+    padding: 12px;
+  }
+  .phoneDone[aria-expanded='true'] .ic:last-child {
+    transform: rotate(90deg);
+  }
   .phoneDone {
+    min-height: 40px;
+    padding: 5px 9px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--green) 9%, var(--panel));
     display: flex;
     gap: 4px;
     align-items: center;

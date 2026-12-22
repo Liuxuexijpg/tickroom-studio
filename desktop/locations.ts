@@ -21,8 +21,12 @@ import { z } from 'zod'
 import {
   insightFolder,
   inspectRequest,
+  previewRequest,
+  appendRequest,
+  matchesAppend,
   type NoteResult,
 } from '../src/domain/insightArchive.ts'
+import { previewNote, appendNote } from '../shared/vaultAccess.ts'
 import { insightFile } from '../shared/insightFiles.ts'
 import { indexNotes, validVault } from '../src/domain/obsidian.ts'
 import type { StorageInfo } from '../src/domain/desktop.ts'
@@ -271,6 +275,21 @@ export class LocalStorage {
             : 'unavailable',
       }
     }
+  }
+  async previewAppend(raw: unknown) {
+    const { file } = previewRequest.parse(raw)
+    const root = this.config.vaultRoot
+    if (!root) throw Error('请先选择仓库目录。')
+    const preview = await previewNote(root, file)
+    if (this.config.vaultRoot !== root) throw Error('仓库已切换。')
+    return preview
+  }
+  async append(raw: unknown): Promise<NoteResult> {
+    const req = appendRequest.parse(raw)
+    const root = this.config.vaultRoot
+    const item = this.db.load().data?.insights?.find((i) => i.id === req.id)
+    if (!root || !matchesAppend(item, req)) return { status: 'changed' }
+    return appendNote(root, req.file, req.version, item)
   }
   // The local study picker only needs names and never opens the documents.
   async indexVault() {

@@ -18,6 +18,7 @@ import {
 } from '../../domain/model'
 import {
   agendaEntries,
+  agendaCompletions,
   followOnly,
   rangeEntries,
   agendaOrder,
@@ -106,7 +107,8 @@ export function AgendaRow({ row, today }: { row: Entry; today: string }) {
   const binding = useWorkspace(
     (s) => task && s.data.topics.find((t) => t.id === task.source)?.obsidian,
   )
-  const late = effectiveDate(due) && effectiveDate(due) < today
+  const done = !!task?.done
+  const late = !done && effectiveDate(due) && effectiveDate(due) < today
   const when = !due
     ? '未排期'
     : due.length === 7
@@ -121,25 +123,28 @@ export function AgendaRow({ row, today }: { row: Entry; today: string }) {
   const details = [
     task?.itemType ? itemTypes[task.itemType] : kindNames[kind],
     row.detail === areas[area] ? '' : row.detail,
-    task?.status === 'waiting' && !row.projected
+    done && task?.due
+      ? '原截止 ' + task.due + (task.time ? ' ' + task.time : '')
+      : '',
+    !done && task?.status === 'waiting' && !row.projected
       ? waitSummary(task, today)
       : '',
     followOnly(row) && task?.due ? '原截止 ' + task.due : '',
-    task?.repeat && repeats[task.repeat],
+    !done && task?.repeat && repeats[task.repeat],
     row.projected ? '重复预览' : '',
     task?.estimateMinutes ? task.estimateMinutes + ' 分钟' : '',
     goal && goal.name,
   ].filter(Boolean)
   return (
     <li
-      className={'agendaRow a-' + area}
+      className={'agendaRow a-' + area + (done ? ' isCompleted' : '')}
       onClick={(e) => openRow(e, () => open(row))}
     >
       {task && !row.projected && !followOnly(row) ? (
         <input
           type="checkbox"
-          checked={false}
-          aria-label={'完成 ' + title}
+          checked={done}
+          aria-label={(done ? '重新打开 ' : '完成 ') + title}
           onChange={() => toggleTask(row.id)}
         />
       ) : (
@@ -186,7 +191,14 @@ export function AgendaRow({ row, today }: { row: Entry; today: string }) {
       </span>
       <div
         className={
-          'agendaDue ' + (late ? 'red' : due === today ? 'dueNow' : '')
+          'agendaDue ' +
+          (done
+            ? 'completedDate'
+            : late
+              ? 'red'
+              : due === today
+                ? 'dueNow'
+                : '')
         }
       >
         <time>
@@ -197,7 +209,17 @@ export function AgendaRow({ row, today }: { row: Entry; today: string }) {
               : row.followUp
                 ? '截止 '
                 : ''}
-          {when} {!followOnly(row) && task?.time}
+          {done ? (
+            due ? (
+              when + '完成'
+            ) : (
+              '完成日未记录'
+            )
+          ) : (
+            <>
+              {when} {!followOnly(row) && task?.time}
+            </>
+          )}
         </time>
         {late && (
           <small className="red">
@@ -221,12 +243,20 @@ export function AgendaPage() {
   const [order, setOrder] = useState<keyof typeof orderLabels>('smart')
   const at = anchor || today,
     ym = at.slice(0, 7)
+  const [status, setStatus] = useState<'all' | 'pending' | 'completed'>('all')
+  const completed = useMemo(
+    () => agendaCompletions(w).filter((r) => !filter || r.area === filter),
+    [w, filter],
+  )
   const entries = useMemo(() => agendaEntries(w), [w])
   const rows = entries
     .filter((row) => !filter || row.area === filter)
     .sort(agendaOrder(order, today))
   const dates = calendarDays(at, month)
-  const grid = onCalendar(rows, dates)
+  const allRows = [...rows, ...completed].sort(agendaOrder(order, today))
+  const grid = onCalendar(allRows, dates)
+  const matches = (r: Entry) =>
+    status === 'all' || !!r.task?.done === (status === 'completed')
   const conflicts = useMemo(
     () => scheduleConflicts(w, dates[0], dates.length),
     [w, dates[0], dates.length],
@@ -241,7 +271,7 @@ export function AgendaPage() {
       r.due.length === 7 &&
       (month ? r.due === ym : r.due >= ym && r.due <= last.slice(0, 7)),
   )
-  const visible = selected
+  const scoped = selected
     ? (grid.get(selected) || []).slice().sort(agendaOrder(order, today))
     : inRange
       ? rangeEntries([
@@ -250,7 +280,9 @@ export function AgendaPage() {
             .filter((d) => !month || d.startsWith(ym))
             .flatMap((d) => grid.get(d) || []),
         ]).sort(agendaOrder(order, today))
-      : rows
+      : allRows
+  const visible = scoped.filter(matches)
+  const doneCount = scoped.filter((r) => r.task?.done).length
   function go(date: string) {
     setInRange(!!date)
     setSelected('')
@@ -453,6 +485,34 @@ export function AgendaPage() {
             </div>
           </div>
         </div>
+        <div className="agendaStatus" role="group" aria-label="日程状态">
+          {(
+            [
+              ['all', '全部日程', scoped.length],
+              ['pending', '待办', scoped.length - doneCount],
+              ['completed', '已完成', doneCount],
+            ] as const
+          ).map(([key, label, n]) => (
+            <button
+              key={key}
+              aria-pressed={status === key}
+              onClick={() => setStatus(key)}
+            >
+              {key === 'completed' && <Icon name="check" />}
+              {label} <b>{n}</b>
+            </button>
+          ))}
+          <small>
+            {selected
+              ? md(selected)
+              : inRange
+                ? month
+                  ? '当月'
+                  : '这 7 天'
+                : '所有日期'}{' '}
+            · 按完成日回看
+          </small>
+        </div>
         <div className={'agendaGrid ' + (month ? 'isMonth' : 'isWeek')}>
           {month &&
             Array.from('一二三四五六日').map((x) => (
@@ -461,8 +521,12 @@ export function AgendaPage() {
               </small>
             ))}
           {dates.map((date) => {
-            const items = grid.get(date) || []
+            const items = (grid.get(date) || []).filter(matches)
+            const finished = items.filter((r) => r.task?.done)
             const limit = month ? 2 : 3
+            const sample = items.slice(0, limit)
+            if (finished.length && !sample.some((r) => r.task?.done))
+              sample[limit - 1] = finished[0]
             const day = asDate(date)
             return (
               <button
@@ -472,7 +536,13 @@ export function AgendaPage() {
                   (today === date ? 'isToday ' : '') +
                   (month && !date.startsWith(ym) ? 'otherMonth' : '')
                 }
-                aria-label={date + '，' + items.length + ' 项'}
+                aria-label={
+                  date +
+                  '，' +
+                  items.length +
+                  ' 项' +
+                  (finished.length ? '，已完成 ' + finished.length + ' 项' : '')
+                }
                 aria-pressed={date === selected}
                 onClick={() => setSelected(selected === date ? '' : date)}
               >
@@ -486,17 +556,28 @@ export function AgendaPage() {
                   {items.length > 0 && <em>{items.length}</em>}
                 </span>
                 <span className="dayItems">
-                  {items.slice(0, limit).map((x) => (
+                  {sample.map((x) => (
                     <span
                       key={x.key}
                       className={
                         'dayItem a-' +
                         x.area +
-                        (x.projected ? ' projection' : '')
+                        (x.task?.done
+                          ? ' isCompleted'
+                          : x.projected
+                            ? ' projection'
+                            : '')
                       }
-                      title={(x.projected ? '重复预览 · ' : '') + x.title}
+                      title={
+                        (x.task?.done
+                          ? '已完成 · '
+                          : x.projected
+                            ? '重复预览 · '
+                            : '') + x.title
+                      }
                     >
                       <i />
+                      {x.task?.done && <Icon name="check" />}
                       {x.kind !== 'task' && (
                         <Icon
                           name={
@@ -514,7 +595,10 @@ export function AgendaPage() {
                           : x.followUp === date
                             ? '跟进与截止 · '
                             : ''}
-                        {!followOnly(x) && x.task?.time && x.task.time + ' '}
+                        {!x.task?.done &&
+                          !followOnly(x) &&
+                          x.task?.time &&
+                          x.task.time + ' '}
                         {x.title}
                       </span>
                     </span>
@@ -527,7 +611,7 @@ export function AgendaPage() {
             )
           })}
         </div>
-        {monthly.length > 0 && (
+        {status !== 'completed' && monthly.length > 0 && (
           <div className="monthGoals">
             <small>按月规划</small>
             {monthly.map((x) => (
@@ -553,7 +637,11 @@ export function AgendaPage() {
                   ? month
                     ? Number(ym.slice(5)) + ' 月安排'
                     : '这 7 天'
-                  : '全部待办'}{' '}
+                  : status === 'completed'
+                    ? '已完成任务'
+                    : status === 'pending'
+                      ? '全部待办'
+                      : '全部日程'}{' '}
               <small>{visible.length}</small>
             </h2>
             {selected || inRange ? (
@@ -587,12 +675,19 @@ export function AgendaPage() {
           </select>
         </div>
         <p className="orderHint">
-          {order === 'smart'
-            ? '逾期 → 今天 → 未来 7 天 → 更远 → 未排期，同组按优先级排列。'
-            : order === 'priority'
-              ? '高优先级在前，同级按日期和提醒时间排列。'
-              : '最近到期的事项排在前面，未排期的放在最后。'}
-          项目交付和验收默认高优先。
+          {status === 'completed' ? (
+            '按实际完成日显示，取消勾选可恢复待办。'
+          ) : (
+            <>
+              {order === 'smart'
+                ? '逾期 → 今天 → 未来 7 天 → 更远 → 未排期，同组按优先级排列。'
+                : order === 'priority'
+                  ? '高优先级在前，同级按日期和提醒时间排列。'
+                  : '最近到期的事项排在前面，未排期的放在最后。'}
+              项目交付和验收默认高优先。
+              {status === 'all' && '已完成的任务按完成日列在最后。'}
+            </>
+          )}
         </p>
         {visible.length ? (
           <ul>
@@ -606,9 +701,11 @@ export function AgendaPage() {
           </ul>
         ) : (
           <Empty>
-            {selected
-              ? '这天没有安排。点击上方「新任务」即可添加。'
-              : '没有未完成的安排。'}
+            {status === 'completed'
+              ? '当前范围没有已完成的任务。'
+              : selected
+                ? '这天没有安排。点击上方「新任务」即可添加。'
+                : '没有未完成的安排。'}
           </Empty>
         )}
       </section>

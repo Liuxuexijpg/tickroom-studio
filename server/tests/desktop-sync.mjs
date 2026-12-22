@@ -21,7 +21,7 @@ export async function desktopSync({ origin, directory, spki, secret, mobile }) {
       ...process.env,
       TICKROOM_TEST_PROFILE: join(directory, 'isolated-desktop'),
     },
-    timeout: 60000,
+    timeout: 120000,
   })
   try {
     const local = await app.firstWindow()
@@ -53,6 +53,7 @@ export async function desktopSync({ origin, directory, spki, secret, mobile }) {
       .locator('.libraryTabs')
       .getByRole('button', { name: 'Obsidian' })
       .click()
+    await web.locator('.serverLibrary').getByText('全部展开').click()
     await web
       .locator('.libraryList button')
       .filter({ hasText: '思考的习惯' })

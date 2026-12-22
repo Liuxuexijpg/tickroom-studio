@@ -78,6 +78,23 @@ export function agendaEntries(w: Workspace) {
   }
   return rows
 }
+// Historical occurrences are separate from pending work used by planning and reminders.
+export function agendaCompletions(w: Workspace): Entry[] {
+  const hidden = new Set(w.projects.filter((p) => p.archived).map((p) => p.id))
+  return w.tasks
+    .filter((task) => task.done && !hidden.has(task.source))
+    .map((task) => ({
+      key: 'task/' + task.id,
+      kind: 'task',
+      id: task.id,
+      task,
+      title: task.title,
+      detail: sourceName(w, task.source),
+      area: task.area,
+      due: task.completedOn || '',
+      priority: task.priority,
+    }))
+}
 export const effectiveDate = (s: string) => (s.length === 7 ? endOfMonth(s) : s)
 export const orderLabels = {
   smart: '建议顺序',
@@ -94,6 +111,11 @@ export function agendaOrder(order: keyof typeof orderLabels, today: string) {
     const d1 = effectiveDate(a.due),
       d2 = effectiveDate(b.due)
     const priority = rank[a.priority] - rank[b.priority]
+    if (!!a.task?.done !== !!b.task?.done) return a.task?.done ? 1 : -1
+    if (a.task?.done && b.task?.done) {
+      const recent = d2.localeCompare(d1)
+      return order === 'priority' ? priority || recent : recent || priority
+    }
     const date =
       (d1 || '9999').localeCompare(d2 || '9999') ||
       (a.task?.time || '24:00').localeCompare(b.task?.time || '24:00')
@@ -140,27 +162,24 @@ export function onCalendar(entries: Entry[], days: string[]) {
   for (const row of entries) {
     buckets.get(row.due)?.push(row)
     const t = row.task
+    if (t?.done) continue
     if (row.followUp && row.followUp !== row.due)
-      buckets
-        .get(row.followUp)
-        ?.push({
-          ...row,
-          key: row.key + '/follow/' + row.followUp,
-          due: row.followUp,
-        })
+      buckets.get(row.followUp)?.push({
+        ...row,
+        key: row.key + '/follow/' + row.followUp,
+        due: row.followUp,
+      })
     if (!t?.repeat || !t.due || t.due >= last) continue
     const anchorDay = t.anchorDay || asDate(t.due).getDate()
     let due = nextDate(t, days[0])
     while (due && due <= last) {
-      buckets
-        .get(due)
-        ?.push({
-          ...row,
-          due,
-          followUp: undefined,
-          key: row.key + '/repeat/' + due,
-          projected: true,
-        })
+      buckets.get(due)?.push({
+        ...row,
+        due,
+        followUp: undefined,
+        key: row.key + '/repeat/' + due,
+        projected: true,
+      })
       due = nextDate({ due, repeat: t.repeat, anchorDay }, due)
     }
   }

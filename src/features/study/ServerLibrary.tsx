@@ -1,11 +1,11 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Icon } from '../../components/Icon'
 import type {
   NoteConnection,
   NoteList,
   NoteText,
 } from '../../domain/insightArchive'
-import { insightFolder } from '../../domain/insightArchive'
+import { VaultTree, group, noteLabel as title } from './VaultTree'
 import { linkedFile } from '../../domain/library'
 import { noteUrl, validVault } from '../../domain/obsidian'
 import { api } from '../../store/cloud'
@@ -13,45 +13,17 @@ import { notify } from '../../store/workspace'
 import { setDeviceVault, useDeviceVault } from '../notes/useObsidian'
 
 const MarkdownReader = lazy(() => import('./MarkdownReader'))
-const group = (file: string) =>
-  file.includes('/') ? file.slice(0, file.lastIndexOf('/')) : ''
-function title(file: string) {
-  const label = file.split('/').at(-1)!.replace(/\.md$/i, '')
-  if (group(file) !== insightFolder) return label
-  return label.replace(/^\d{4}-\d\d-\d\d (.+) · [\da-f]{12}$/, '$1')
-}
-function locationLabel(file: string) {
-  const parent = group(file)
-  return parent === insightFolder &&
-    /^\d{4}-\d\d-\d\d .+ · [\da-f]{12}\.md$/.test(file.split('/').at(-1)!)
-    ? parent + '  ·  ' + file.split('/').at(-1)!.slice(0, 10)
-    : parent || '根目录'
-}
 const empty: string[] = []
 export function ServerLibrary({ connection }: { connection: NoteConnection }) {
   const [data, setData] = useState<NoteList>()
   const [problem, setProblem] = useState('')
-  const [term, setTerm] = useState('')
-  const [folder, setFolder] = useState('*')
   const [stack, setStack] = useState<string[]>([])
-  const [limit, setLimit] = useState(80)
   const [revision, reload] = useState(0)
   const [editing, setEditing] = useState(false)
   const vault = useDeviceVault()
   const [alias, setAlias] = useState(vault || '')
   const files = data?.files || empty
-  const folders = useMemo(() => [...new Set(files.map(group))], [files])
-  const shown = useMemo(
-    () =>
-      files.filter(
-        (f) =>
-          (folder === '*' || group(f) === folder) &&
-          f.toLowerCase().includes(term.trim().toLowerCase()),
-      ),
-    [files, folder, term],
-  )
   const current = stack.at(-1)
-  const list = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let valid = true
     setProblem('')
@@ -59,9 +31,6 @@ export function ServerLibrary({ connection }: { connection: NoteConnection }) {
       .then((value) => {
         if (!valid) return
         setData(value)
-        setFolder((f) =>
-          f === '*' || value.files.some((p) => group(p) === f) ? f : '*',
-        )
       })
       .catch(() => {
         if (valid) {
@@ -73,10 +42,6 @@ export function ServerLibrary({ connection }: { connection: NoteConnection }) {
       valid = false
     }
   }, [revision])
-  useEffect(() => {
-    setLimit(80)
-    list.current?.scrollTo(0, 0)
-  }, [term, folder])
   function follow(href: string) {
     if (!current) return
     const dest = linkedFile(href, current, files)
@@ -139,68 +104,14 @@ export function ServerLibrary({ connection }: { connection: NoteConnection }) {
       )}
       <div className={'libraryColumns' + (current ? ' reading' : '')}>
         <div className="libraryTree">
-          <div className="libraryTools">
-            <div>
-              <Icon name="search" />
-              <input
-                type="search"
-                aria-label="搜索服务器笔记"
-                placeholder="按文件名或目录搜索"
-                value={term}
-                onChange={(e) => setTerm(e.target.value)}
-              />
-            </div>
-            <select
-              aria-label="筛选服务器目录"
-              value={folder}
-              onChange={(e) => setFolder(e.target.value)}
-            >
-              <option value="*">全部目录</option>
-              {folders.map((f) => (
-                <option key={f} value={f}>
-                  {f || '根目录'}
-                </option>
-              ))}
-            </select>
-            <small aria-live="polite">
-              {problem ||
-                (!data
-                  ? '正在读取目录…'
-                  : shown.length +
-                    ' 篇' +
-                    (data.truncated ? ' · 仅展示部分文件' : ''))}
-            </small>
-          </div>
-          <div className="libraryList" ref={list}>
-            {shown.slice(0, limit).map((file) => (
-              <button
-                key={file}
-                type="button"
-                title={file}
-                aria-pressed={file === current}
-                onClick={() => setStack([file])}
-              >
-                <Icon name="note" />
-                <span>
-                  <strong>{title(file)}</strong>
-                  <small>{locationLabel(file)}</small>
-                </span>
-                <Icon name="chev" />
-              </button>
-            ))}
-            {data && !shown.length && (
-              <p className="help">
-                {files.length
-                  ? '没有匹配的笔记'
-                  : '仓库中还没有可见的 Markdown 文件'}
-              </p>
-            )}
-            {limit < shown.length && (
-              <button type="button" onClick={() => setLimit((n) => n + 80)}>
-                显示更多
-              </button>
-            )}
-          </div>
+          <VaultTree
+            files={files}
+            searchLabel="搜索服务器笔记"
+            select={(file) => setStack([file])}
+            current={current}
+            message={problem || (!data ? '正在读取目录…' : '')}
+            truncated={data?.truncated}
+          />
         </div>
         {current ? (
           <LibraryArticle
@@ -216,7 +127,9 @@ export function ServerLibrary({ connection }: { connection: NoteConnection }) {
           <div className="readerEmpty">
             <Icon name="book" />
             <h2>选择一篇笔记阅读</h2>
-            <p>点开时才读取正文。主库只读，正文不会交给 AI。</p>
+            <p>
+              点开文件夹，选择笔记后才读取正文。这里仅供阅读，正文不会交给 AI。
+            </p>
             {connection.canWrite && (
               <small>新建随手记会默认写入「{connection.folder}」</small>
             )}

@@ -20,6 +20,7 @@ async function start() {
     }),
     obsidian: {
       root: process.env.TICKROOM_OBSIDIAN_ROOT,
+      appendRoot: process.env.TICKROOM_OBSIDIAN_APPEND_ROOT,
       directory: process.env.TICKROOM_OBSIDIAN_DIR,
       socket: process.env.TICKROOM_OBSIDIAN_SOCKET,
       vault: process.env.TICKROOM_OBSIDIAN_VAULT,

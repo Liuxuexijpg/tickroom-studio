@@ -204,7 +204,7 @@ export function StoragePanel({ welcome = false }: { welcome?: boolean }) {
           <section>
             <h3>随手记和报告 · Obsidian</h3>
             <p>
-              选择仓库后，本机新建和修改的随手记默认写入「刻间/随手记」，每条可单独关闭。学习中心可列出笔记，报告副本按下方设置保存。切换或解绑仓库会保留已有文件。
+              选择仓库后，本机新建和修改的随手记默认写入「刻间/随手记」，每条可单独关闭，也可选择已有笔记并确认追加到末尾。学习中心可列出笔记，报告副本按下方设置保存。切换或解绑仓库会保留已有文件。
             </p>
             {info.vaultRoot && <code>{info.vaultRoot}</code>}
             <div className="actions">

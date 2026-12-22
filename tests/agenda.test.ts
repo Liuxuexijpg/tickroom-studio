@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { initialWorkspace } from '../src/domain/seed.ts'
 import {
   agendaEntries,
+  agendaCompletions,
   agendaOrder,
   calendarDays,
   onCalendar,
@@ -30,6 +31,48 @@ function blank(): Workspace {
     topics: [],
   }
 }
+test('完成记录归入完成日，不生成重复预览，不影响待办，未记录日期和归档项目分开处理', () => {
+  const w = blank()
+  const base = initialWorkspace()
+  const template = {
+    ...base.tasks[0],
+    done: true,
+    due: '2026-12-03',
+    completedOn: today,
+    repeat: 'daily' as const,
+    source: 'work',
+  }
+  w.tasks = [
+    template,
+    { ...template, id: 'old', completedOn: undefined },
+    { ...template, id: 'archived', source: 'archived' },
+    {
+      ...template,
+      id: 'next',
+      done: false,
+      due: '2026-12-13',
+      completedOn: undefined,
+    },
+  ]
+  w.projects = [{ ...base.projects[0], id: 'archived', archived: true }]
+  const done = agendaCompletions(w)
+  assert.deepEqual(
+    done.map((r) => r.due),
+    [today, ''],
+  )
+  assert.equal(done[0].task?.due, '2026-12-03')
+  assert.equal(agendaEntries(w).length, 1)
+  assert.equal(
+    [...onCalendar(done, calendarDays(today, false)).values()].flat().length,
+    1,
+  )
+  assert.deepEqual(
+    [...done, ...agendaEntries(w)]
+      .sort(agendaOrder('smart', today))
+      .map((r) => r.due),
+    ['2026-12-13', today, ''],
+  )
+})
 test('本地整理保留月目标，区分某月以前和具体日期，中文时间及重复可一起输入', () => {
   const w = blank()
   const plans = localPlans(
