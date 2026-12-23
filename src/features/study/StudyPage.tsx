@@ -1,5 +1,6 @@
 import { openRow } from '../../components/TaskActions'
 import { useState } from 'react'
+import { LearningDigest } from './digest/LearningDigest'
 import { Heading, Panel } from '../../components/Common'
 import { Icon } from '../../components/Icon'
 import type { Topic } from '../../domain/model'
@@ -10,6 +11,8 @@ import { minutesFor } from '../../domain/focus'
 import { duration, dueLabel, dayGap } from '../../domain/dates'
 import {
   navigate,
+  openStudyDigest,
+  useUI,
   ui,
   update,
   toggleFocus,
@@ -270,6 +273,7 @@ function TopicDetails({ topic }: { topic: Topic }) {
 
 export function StudyPage({ compact = false }: { compact?: boolean }) {
   const w = useWorkspace((s) => s.data)
+  const digest = useUI((s) => s.studyDigest) && !compact
   const active = w.topics.find((t) => t.id === w.studyTopic) || currentTopic(w)
   const add = (
     <button
@@ -288,6 +292,10 @@ export function StudyPage({ compact = false }: { compact?: boolean }) {
             进入学习中心
             <Icon name="arrow" />
           </button>
+          <button className="link" onClick={openStudyDigest}>
+            <Icon name="note" />
+            学习日报
+          </button>
           {add}
         </div>
       ) : (
@@ -299,12 +307,34 @@ export function StudyPage({ compact = false }: { compact?: boolean }) {
                 <Icon name="gem" />
                 Obsidian 仓库
               </button>
-              {add}
+              {!digest && add}
             </div>
           }
         />
       )}
-      {!active ? (
+      {!compact && (
+        <div className="studyViewTabs" role="group" aria-label="学习视图">
+          <button
+            type="button"
+            aria-pressed={!digest}
+            onClick={() => ui({ studyDigest: false })}
+          >
+            <Icon name="study" />
+            学习课题
+          </button>
+          <button
+            type="button"
+            aria-pressed={!!digest}
+            onClick={() => ui({ studyDigest: true })}
+          >
+            <Icon name="note" />
+            学习日报
+          </button>
+        </div>
+      )}
+      {digest ? (
+        <LearningDigest />
+      ) : !active ? (
         <div className="surface portfolioEmpty">
           <DeskIllustration />
           <h2>从一个课题开始</h2>

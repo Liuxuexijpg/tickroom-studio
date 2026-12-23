@@ -21,10 +21,12 @@ async function start() {
     obsidian: {
       root: process.env.TICKROOM_OBSIDIAN_ROOT,
       appendRoot: process.env.TICKROOM_OBSIDIAN_APPEND_ROOT,
+      digestDirectory: process.env.TICKROOM_OBSIDIAN_DIGEST_DIR,
       directory: process.env.TICKROOM_OBSIDIAN_DIR,
       socket: process.env.TICKROOM_OBSIDIAN_SOCKET,
       vault: process.env.TICKROOM_OBSIDIAN_VAULT,
     },
+    digests: { zone: process.env.TICKROOM_TIME_ZONE, scheduled: true },
     ai: { master: process.env.TICKROOM_AI_SECRET },
     origin: process.env.PUBLIC_ORIGIN || '',
     root: resolve(process.env.TICKROOM_WEB || 'web'),

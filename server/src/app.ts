@@ -1,5 +1,7 @@
 import { obsidianApi, type ObsidianOptions } from './obsidian.ts'
 import { modelApi } from './ai.ts'
+import { digestApi } from './digests.ts'
+import type { DigestOptions } from './digestJobs.ts'
 import { z } from 'zod'
 import { dailyArchives } from './archives.ts'
 import { migrateFamily, familyApi } from './family.ts'
@@ -28,6 +30,7 @@ interface Options {
   origin: string
   root?: string
   archives?: ReturnType<typeof dailyArchives>
+  digests?: DigestOptions
   ai?: { master?: string; send?: typeof fetch }
   activationHash?: string
   expires?: number
@@ -37,6 +40,7 @@ export async function createApp({
   obsidian,
   origin,
   archives,
+  digests,
   ai,
   root,
   activationHash,
@@ -107,7 +111,7 @@ export async function createApp({
       if (
         res.statusCode >= 200 &&
         res.statusCode < 300 &&
-        /^\/api\/(login|workspace|feedback|family|recovery|snapshots|archives)(?:[/?]|$)/.test(
+        /^\/api\/(login|workspace|feedback|family|recovery|snapshots|archives|digests)(?:[/?]|$)/.test(
           req.url,
         )
       )
@@ -125,7 +129,8 @@ export async function createApp({
     if (user.id !== 1) return res.code(403).send({})
     return archives?.status() ?? { state: 'disabled' }
   })
-  await modelApi(app, db, signedIn, ai)
+  const model = await modelApi(app, db, signedIn, ai)
+  await digestApi(app, db, signedIn, model, obsidian, digests)
   feedbackApi(app, db, signedIn)
   familyApi(app, db, signedIn, limit)
   app.get('/api/session', async (req) => {

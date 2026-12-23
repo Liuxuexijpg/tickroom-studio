@@ -14,6 +14,7 @@ const server = fileServer(
   localFiles({
     root: process.env.TICKROOM_OBSIDIAN_ROOT,
     appendRoot: process.env.TICKROOM_OBSIDIAN_APPEND_ROOT,
+    digestDirectory: process.env.TICKROOM_OBSIDIAN_DIGEST_DIR,
     directory: process.env.TICKROOM_OBSIDIAN_DIR,
   }),
 )

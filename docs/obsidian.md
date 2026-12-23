@@ -39,6 +39,14 @@
 - 单击仓库名旁的设置图标可调整本设备的库名。请先在设备上用 Obsidian 打开对应仓库，确保 [Obsidian URI](https://obsidian.md/help/uri) 可用。修改本机库名只影响打开链接，不会更换服务器目录。
 - 绑定学习课题时也可以选服务器主库。绑定会记住库名和笔记路径。家庭成员使用独立账号，无法访问机主的主库。文件同步工具自身的共享权限独立生效。
 
+## 学习日报归档
+
+[学习日报](learning-digest.md)使用独立目录 `刻间/学习日报`。每个订阅每天最多新建一篇 `日期 · 订阅名.md`，不会覆盖已有文件。笔记末尾可直接续写「我的思考」。服务器将文件交给现有的同步工具，设备上的 Obsidian 需打开相同的已同步仓库。
+
+先以仓库所有者身份创建子目录，使用支持硬链接的文件系统。原生直连部署将 `TICKROOM_OBSIDIAN_DIGEST_DIR` 指向该目录的绝对路径。独立文件服务可把 [60-learning.conf](../server/deploy/60-learning.conf) 放在 `tickroom-obsidian.service.d` 中，改好挂载源后执行 `systemctl daemon-reload` 和 `systemctl try-restart tickroom-obsidian.service`。文件服务的 `info` 响应中应有 `"canDigest":true`。
+
+Compose 部署可以在下方应用覆盖文件的 `environment` 下增加 `TICKROOM_OBSIDIAN_DIGEST_DIR: /mnt/learning`，在 `volumes` 下增加 `- /srv/my-vault/刻间/学习日报:/mnt/learning:rw`。只归档学习日报时，无需挂载主库或随手记目录。不要使用指向其他文件夹的软链接。
+
 ## 部署选项
 
 默认关闭。在仓库外配置下列选项，重启个人云服务后生效。只有首个机主账号能调用文件接口。机主登录会话也因此获得主库的阅读权限，请仅在可信设备上登录并及时退出不用的会话。
@@ -48,6 +56,7 @@
 | `TICKROOM_OBSIDIAN_ROOT`        | 服务器主库的绝对路径，建议使用只读挂载。仅需写随手记时可以省略                     |
 | `TICKROOM_OBSIDIAN_APPEND_ROOT` | 可选。与主库指向同一目录的可写挂载。仅在明确需要向任意已有可见 Markdown 追加时设置 |
 | `TICKROOM_OBSIDIAN_DIR`         | 预先建立的专用可写目录，指向主库内的 `刻间/随手记`。只读实例可以省略               |
+| `TICKROOM_OBSIDIAN_DIGEST_DIR`  | 可选，预先建立的 `刻间/学习日报` 可写子目录，供学习日报单独使用                    |
 | `TICKROOM_OBSIDIAN_VAULT`       | Obsidian 打开链接使用的默认库名，可在每台设备上单独设置                            |
 | `TICKROOM_OBSIDIAN_SOCKET`      | 改由独立的 Unix 套接字处理文件。设置后应用忽略自身的根目录与输出目录变量           |
 

@@ -49,6 +49,7 @@ export function TaskEditor({
   source,
   due: initialDue,
   title: suggestedTitle,
+  description: suggestedDescription,
   milestoneId,
   stageId,
   itemType,
@@ -61,6 +62,7 @@ export function TaskEditor({
   milestoneId?: string
   due?: string
   title?: string
+  description?: string
   stageId?: string
   itemType?: ItemType
 }) {
@@ -84,7 +86,9 @@ export function TaskEditor({
   const [title, setTitle] = useState(t?.title || suggestedTitle || '')
   const titleLimit = Math.max(100, original?.title.length || 0)
   const overLimit = title.trim().length > titleLimit
-  const [description, setDescription] = useState(t?.description || '')
+  const [description, setDescription] = useState(
+    t?.description || suggestedDescription || '',
+  )
   const [priority, setPriority] = useState<Priority>(t?.priority || 'medium')
   const [estimate, setEstimate] = useState(t?.estimateMinutes?.toString() || '')
   const [reminder, setReminder] = useState(t?.time || '')

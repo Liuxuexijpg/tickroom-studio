@@ -1,4 +1,6 @@
 import { lstat, readdir } from 'node:fs/promises'
+import { digestReport } from '../../src/domain/learningDigest.ts'
+import { saveDigest, type ArchiveReceipt } from './digestArchive.ts'
 import { join } from 'node:path'
 import {
   directory,
@@ -27,14 +29,17 @@ export type VaultPaths = {
   root?: string
   directory?: string
   appendRoot?: string
+  digestDirectory?: string
 }
 export type Access = {
   canBrowse: boolean
   canWrite: boolean
   canAppend?: boolean
+  canDigest?: boolean
 }
 export const fileRequest = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('info') }),
+  z.strictObject({ kind: z.literal('digest'), report: digestReport }),
   z.strictObject({ kind: z.literal('list') }),
   z.strictObject({ kind: z.literal('preview'), file: relativeMarkdown }),
   z.strictObject({
@@ -53,6 +58,7 @@ export const fileRequest = z.discriminatedUnion('kind', [
 export type FileRequest = z.infer<typeof fileRequest>
 export type FileResponse = {
   info: Access
+  digest: ArchiveReceipt
   list: NoteList
   read: NoteText
   preview: AppendPreview
@@ -122,11 +128,21 @@ export function localFiles({
   root,
   directory: output,
   appendRoot,
+  digestDirectory,
 }: VaultPaths): FileCall {
   async function call(r: FileRequest) {
     switch (r.kind) {
+      case 'digest':
+        return saveDigest(digestDirectory, r.report)
       case 'info':
         return {
+          ...(digestDirectory &&
+          (await noteDirectory(digestDirectory).then(
+            () => true,
+            () => false,
+          ))
+            ? { canDigest: true }
+            : {}),
           ...(appendRoot &&
           (await appendAccess(root, appendRoot).then(
             () => true,

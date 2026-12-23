@@ -8,6 +8,7 @@ import {
   useWorkspace,
   ui,
   navigate,
+  openStudyDigest,
   notify,
 } from '../../store/workspace'
 import { unwrap } from '../../domain/desktop'
@@ -45,15 +46,18 @@ export function ArchivePage() {
         title="复盘与档案"
         sub="按日期查看保存的复盘和工作报告"
         action={
-          <button
-            className="primary"
-            onClick={() => {
-              navigate('studio')
-              ui({ mode: 'night' })
-            }}
-          >
-            写今日复盘
-          </button>
+          <div className="actions">
+            {!preview && <button onClick={openStudyDigest}>学习日报</button>}
+            <button
+              className="primary"
+              onClick={() => {
+                navigate('studio')
+                ui({ mode: 'night' })
+              }}
+            >
+              写今日复盘
+            </button>
+          </div>
         }
       />
       <Panel title="每日复盘">

@@ -163,6 +163,7 @@ export async function restoreWorkspace(data: Workspace, expected = -1) {
 }
 interface UI {
   timelineProject?: string
+  studyDigest?: boolean
   library: 'internal' | 'obsidian' | 'insights'
   page: Page
   mode: Mode
@@ -197,6 +198,10 @@ export const navigate = (page: Page) =>
     large: false,
     timelineProject: undefined,
   })
+export function openStudyDigest() {
+  navigate('study')
+  ui({ studyDigest: true })
+}
 export function openTimeline(id?: string) {
   ui({
     page: 'timeline',

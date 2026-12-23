@@ -7,6 +7,7 @@ export interface Connection {
   saved?: string
   /** Request-only mode for structured DeepSeek drafts. */
   jsonOutput?: true
+  simpleSummary?: true
 }
 export const defaults: Record<Provider, Connection> = {
   local: { provider: 'local', baseUrl: 'http://127.0.0.1:1234/v1', model: '' },
@@ -117,6 +118,9 @@ export async function chat(
       body: JSON.stringify({
         model: config.model.trim(),
         stream: false,
+        ...(config.provider === 'deepseek' && config.simpleSummary
+          ? { thinking: { type: 'disabled' } }
+          : {}),
         ...(config.provider === 'deepseek' && config.jsonOutput
           ? { response_format: { type: 'json_object' }, max_tokens: 8192 }
           : {}),

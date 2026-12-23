@@ -1,4 +1,5 @@
 import { active, projectOrder } from '../../domain/selectors'
+import { DigestToday } from '../study/digest/DigestToday'
 import { InsightReminder } from '../notes/Insights'
 import { ProjectBrief } from '../work/ProjectBrief'
 import { useState } from 'react'
@@ -162,6 +163,7 @@ export function MobileToday({ now }: { now: number }) {
           <p className="phoneDoneEmpty">这天还没有完成记录</p>
         ))}
       <InsightReminder today={today} />
+      {selected === today && <DigestToday />}
       <button
         className="phoneAsk"
         onClick={() => ui({ dialog: { kind: 'capture' } })}

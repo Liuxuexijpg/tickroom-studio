@@ -1,0 +1,897 @@
+.studyViewTabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.studyViewTabs button {
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 8px 15px 11px;
+  gap: 7px;
+  color: var(--sub);
+  border-bottom: 2px solid transparent;
+  font-size: 14px;
+}
+.studyViewTabs button[aria-pressed='true'] {
+  color: var(--blue);
+  border-color: var(--blue);
+  font-weight: 650;
+}
+.studyViewTabs button:hover {
+  background: var(--pick);
+}
+.digestToday {
+  width: 100%;
+  min-height: 40px;
+  display: flex;
+  padding: 10px 12px;
+  color: var(--blue);
+  gap: 9px;
+  border-color: color-mix(in srgb, var(--blue) 20%, var(--line));
+  border-radius: 10px;
+}
+.digestToday span {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+}
+.digestToday small {
+  font-size: 12px;
+}
+.digestLayout,
+.digestLocal,
+.digestMain,
+.digestRail {
+  display: grid;
+  min-width: 0;
+  align-items: start;
+  gap: 14px;
+}
+.digestLayout {
+  grid-template-columns: minmax(200px, 23%) minmax(0, 1fr);
+  gap: 18px;
+}
+.digestLocal {
+  grid-template-columns: 1fr 1fr;
+}
+.digestMobile {
+  display: none;
+}
+.digestLayout .surface,
+.digestLayout .surface + .surface {
+  margin: 0;
+}
+.digestLayout,
+.digestHistory {
+  scroll-margin-top: 12px;
+}
+.digestWelcome {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 36px;
+  padding: clamp(25px, 4cqw, 48px);
+  align-items: center;
+}
+.digestWelcome h2,
+.digestStandby h2 {
+  font-size: 22px;
+  line-height: 1.4;
+}
+.digestSymbol,
+.digestStandby > .ic,
+.digestWait {
+  width: 52px;
+  height: 52px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--pick);
+  border-radius: 15px;
+  color: var(--blue);
+  margin-bottom: 16px;
+}
+.digestSymbol .ic,
+.digestWait .ic {
+  width: 27px;
+  height: 27px;
+}
+.digestStandby > .ic {
+  padding: 11px;
+}
+.digestWelcome p,
+.digestStandby p {
+  margin: 10px 0;
+  color: var(--sub);
+  font-size: 14px;
+  line-height: 1.85;
+}
+.digestWelcome button {
+  margin: 12px 0;
+  padding: 9px 17px;
+}
+.digestWelcome small,
+.digestCatalog span {
+  display: block;
+  color: var(--mut);
+}
+.digestCatalog {
+  padding: 17px 20px;
+  background: var(--rail);
+  border-radius: 12px;
+}
+.digestCatalog h3 {
+  margin: 0 0 8px;
+  color: var(--sub);
+}
+.digestCatalog div {
+  border-top: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: minmax(95px, 33%) 1fr;
+  gap: 9px;
+  align-items: center;
+  font-size: 13px;
+  padding: 12px 0;
+}
+.digestCatalog span {
+  font-size: 12px;
+}
+.digestStandby {
+  padding: 48px 20px;
+  text-align: center;
+  max-width: 650px;
+  margin: auto;
+}
+.digestStandby .digestChecks {
+  text-align: left;
+}
+.digestWait {
+  animation: dPulse 1.3s infinite alternate;
+}
+@keyframes dPulse {
+  to {
+    opacity: 0.6;
+  }
+}
+.digestLayout .surface,
+.digestForm,
+.digestWelcome {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.digestPlans,
+.digestHistory {
+  padding: 9px;
+}
+.digestRail header,
+.digestPlan > span,
+.digestPlanLine,
+.digestPlanTools small,
+.digestHeadline,
+.digestArchive,
+.digestChecks p,
+.digestForm header,
+.dfTitle,
+.digestForm footer > div,
+.digestLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.digestRail header {
+  padding: 7px 7px 12px;
+}
+.digestRail header h3 {
+  font-size: 13px;
+}
+.digestPlanItems,
+.digestHistoryList {
+  display: grid;
+  gap: 4px;
+}
+.digestHistoryList {
+  max-height: 50vh;
+  overflow: auto;
+}
+.digestRail button:not(.link) {
+  text-align: left;
+  padding: 11px;
+  min-width: 0;
+  display: flex;
+  background: none;
+  border: 1px solid transparent;
+  align-items: center;
+  justify-content: flex-start;
+  border-radius: 8px;
+}
+.digestRail .digestPlanItems button.digestPlan {
+  display: block;
+  min-width: 0;
+}
+.digestPlan b,
+.digestHistoryList b {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.digestPlan small,
+.digestPlan i {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.digestPlan i {
+  color: var(--green);
+  font-weight: 550;
+  font-style: normal;
+}
+.digestPlan > small,
+.digestHistoryList small {
+  display: block;
+  margin-top: 3px;
+}
+.digestRail button:not(.link):hover {
+  background: var(--soft);
+}
+.digestRail button[aria-pressed='true']:not(.link) {
+  background: var(--pick);
+  color: var(--blue);
+}
+.digestRail .digestHistoryList button {
+  gap: 12px;
+}
+.digestHistoryList time {
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.digestHistoryList span {
+  flex: 1;
+  min-width: 0;
+}
+.digestHistory .help {
+  padding: 6px 8px 12px;
+}
+.digestPlanTools {
+  padding: 15px 20px;
+}
+.digestPlanLine,
+.digestHeadline,
+.digestArchive,
+.digestConfirm,
+.digestToolButtons,
+.dfActions,
+.digestPractice > div {
+  flex-wrap: wrap;
+}
+.digestPlanTools small {
+  margin-top: 4px;
+  display: block;
+}
+.digestToolButtons,
+.dfActions,
+.digestConfirm,
+.digestPractice > div,
+.dfChips,
+.dfKeyword,
+.dfTime,
+.dfTime > div,
+.digestDate,
+.digestFilters,
+.digestArchive b,
+.digestLead b,
+.digestPractice b,
+.digestEntry h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.digestConfirm {
+  border-top: 1px solid var(--line);
+  padding: 12px 0 0;
+  margin-top: 13px;
+}
+.digestConfirm p {
+  flex: 1 1 230px;
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.75;
+}
+.digestToolButtons .digestDelete {
+  color: var(--mut);
+  padding: 6px;
+}
+.digestToolButtons .digestDelete:hover {
+  color: var(--red);
+}
+.digestError,
+.digestWarning,
+.digestForm [role='alert'] {
+  color: var(--amber);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.digestError {
+  padding: 12px 15px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.digestPaper .digestStandby {
+  padding: 60px 20px;
+}
+.digestArticle {
+  padding: clamp(14px, 2.5cqw, 30px);
+}
+.digestDate {
+  font-size: 12px;
+  color: var(--mut);
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.digestDate i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--mut);
+}
+.digestHeadline {
+  margin: 6px 0 15px;
+}
+.digestHeadline h2 {
+  font-size: clamp(21px, 2.3cqw, 26px);
+  line-height: 1.38;
+  letter-spacing: -0.03em;
+}
+.digestLead {
+  background: linear-gradient(
+    110deg,
+    var(--pick),
+    color-mix(in srgb, var(--pick) 48%, var(--panel))
+  );
+  border-left: 3px solid var(--blue);
+  border-radius: 4px 10px 10px 4px;
+  padding: 15px 18px;
+}
+.digestLead b {
+  color: var(--blue);
+  font-size: 13.5px;
+}
+.digestArticle p {
+  font-size: 14px;
+  line-height: 1.82;
+  margin: 7px 0 0;
+}
+.digestArticle .digestWarning {
+  margin: 0 0 10px;
+}
+.digestArchive {
+  padding: 11px 0;
+  color: var(--green);
+  font-size: 12px;
+}
+.digestArchive b {
+  font-size: 12px;
+  font-weight: 550;
+  gap: 5px;
+}
+.digestArchive > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 11px;
+}
+.digestArchive .obsLink {
+  font-size: 12px;
+  text-decoration: none;
+  gap: 4px;
+  padding: 0;
+}
+.digestFilters {
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+  padding: 6px 0 14px;
+  gap: 5px;
+}
+.digestFilters button,
+.dfChips button,
+.dfTime button,
+.dfDays button {
+  font-weight: 500;
+  color: var(--sub);
+  font-size: 12px;
+  white-space: normal;
+}
+.digestFilters button {
+  padding: 5px 9px;
+  border-color: transparent;
+  background: var(--rail);
+}
+.digestFilters button:hover,
+.dfChips button:hover {
+  background: var(--soft);
+}
+.digestFilters button[aria-pressed='true'],
+.dfChips button[aria-pressed='true'],
+.dfTime button[aria-pressed='true'],
+.dfDays button[aria-pressed='true'] {
+  background: var(--pick);
+  color: var(--blue);
+  border-color: color-mix(in srgb, var(--blue) 24%, var(--line));
+  font-weight: 600;
+}
+.digestEntry h3 {
+  margin-top: 21px;
+  font-size: 16px;
+  flex-wrap: wrap;
+}
+.digestEntry h3 small {
+  font-weight: 400;
+}
+.feedIcon {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--pick);
+  color: var(--blue);
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+.feedIcon.f-huggingface {
+  color: var(--amber);
+  background: light-dark(#fff1d9, #463222);
+}
+.feedIcon.f-github {
+  color: var(--ink);
+  background: var(--soft);
+}
+.feedIcon.f-arxiv {
+  color: var(--violet);
+  background: var(--lilac);
+}
+.feedIcon.f-openai {
+  color: var(--green);
+  background: light-dark(#def7ee, #1d3a30);
+}
+.digestRecord {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 8px;
+  padding: 15px 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.digestOrdinal {
+  text-align: center;
+  font: 500 12px/24px var(--mono);
+  color: var(--mut);
+}
+.digestLink {
+  align-items: flex-start;
+}
+.digestLink a {
+  color: var(--ink);
+  font-weight: 650;
+  font-size: 15.5px;
+  line-height: 1.53;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.digestLink a:hover {
+  text-decoration: underline;
+  color: var(--blue);
+}
+.digestLink .ic {
+  color: var(--mut);
+  vertical-align: -1px;
+  width: 13px;
+  height: 13px;
+}
+.digestLink .link {
+  padding: 4px 5px;
+}
+.digestMetrics {
+  display: block;
+  margin-top: 3px;
+  line-height: 1.7;
+}
+.digestCopy {
+  width: 100%;
+}
+.digestRecord p {
+  font-size: 13.5px;
+}
+.digestArticle .digestWhy {
+  margin-top: 3px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.digestWhy b {
+  display: inline-block;
+  margin-right: 9px;
+  color: var(--blue);
+  font-size: 12px;
+}
+.digestPractice {
+  margin: 20px 0 12px;
+  border-radius: 12px;
+  background: var(--rail);
+  border: 1px solid var(--line);
+  padding: 15px 17px;
+}
+.digestPractice b {
+  color: var(--green);
+}
+.digestPractice button {
+  margin-top: 10px;
+}
+.digestChecks {
+  font-size: 12px;
+  margin-top: 18px;
+  color: var(--sub);
+}
+.digestChecks summary {
+  cursor: pointer;
+}
+.digestChecks > div {
+  margin-top: 10px;
+}
+.digestChecks p {
+  font-size: 12px;
+  margin: 4px 0;
+}
+.digestPreview > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.digestPreview button {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.previewSources {
+  background: var(--rail);
+  padding: 12px 14px;
+  border-radius: 9px;
+  margin-top: 10px;
+  max-height: 335px;
+  overflow: auto;
+}
+.previewSources section {
+  margin-bottom: 13px;
+}
+.previewSources h4 {
+  color: var(--sub);
+  margin: 0;
+  font-size: 13px;
+}
+.previewSources h4 small {
+  margin-left: 5px;
+}
+.previewSources section div {
+  padding: 5px 0;
+}
+.previewSources b {
+  display: block;
+  font-size: 13px;
+  font-weight: 550;
+}
+.digestForm > header {
+  padding: 19px 24px;
+  border-bottom: 1px solid var(--line);
+}
+.digestForm h2 {
+  font-size: 20px;
+  margin-top: 3px;
+}
+.digestFormGrid {
+  margin: 0;
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(18px, 3cqw, 40px);
+  padding: 19px 24px 23px;
+  border: none;
+}
+.dfCol {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.dfBlock {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.dfBlock input:not([type='checkbox']),
+.dfBlock select {
+  padding: 8px;
+  min-width: 0;
+}
+.dfBlock label {
+  margin: 0;
+}
+.dfBlock small {
+  font-size: 12px;
+  line-height: 1.6;
+  font-weight: 400;
+}
+.dfBlock .amber {
+  color: var(--amber);
+}
+.feedPicker {
+  display: grid;
+  gap: 6px;
+}
+.feedPicker label {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  padding: 10px 12px;
+  border-radius: 9px;
+}
+.feedPicker label.checked {
+  border-color: color-mix(in srgb, var(--blue) 20%, var(--line));
+}
+.feedPicker label:hover {
+  background: var(--rail);
+}
+.feedPicker label span,
+.dfCheck span {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 13px;
+}
+.feedPicker small,
+.dfCheck small {
+  display: block;
+  margin-top: 3px;
+}
+.dfCheck {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  cursor: pointer;
+}
+.dfCheck input {
+  margin-top: 2px;
+}
+.dfCounts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.dfCheck.hintCheck span {
+  font-size: 12px;
+}
+.dfSchedule {
+  border-radius: 10px;
+  background: var(--rail);
+  padding: 13px;
+  display: grid;
+  gap: 11px;
+}
+.dfTime {
+  flex-wrap: wrap;
+}
+.dfTime > div {
+  margin-left: auto;
+  gap: 4px;
+}
+.dfTime input {
+  font-size: 16px;
+  font-family: var(--mono);
+  font-weight: 600;
+}
+.dfTime button {
+  padding: 5px 8px;
+}
+.dfDays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+.dfDays button {
+  padding: 7px 0;
+}
+.dfChips {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dfChips button {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  padding: 5px 10px;
+}
+.dfKeyword input {
+  flex: 1;
+}
+.dfTitle .digestToggle {
+  border: 0;
+  gap: 7px;
+  color: var(--sub);
+  padding: 3px 0;
+}
+.digestToggle i {
+  background: var(--mut);
+  border-radius: 20px;
+  width: 34px;
+  height: 20px;
+  padding: 3px;
+  display: flex;
+}
+.digestToggle i:before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: white;
+}
+.digestToggle[aria-pressed='true'] i {
+  background: var(--blue);
+  justify-content: flex-end;
+}
+.digestToggle[aria-pressed='true'] {
+  color: var(--blue);
+}
+.digestForm footer {
+  padding: 15px 24px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 13px 13px;
+}
+.digestForm footer > div {
+  flex-wrap: wrap;
+}
+.digestForm footer > p {
+  margin-bottom: 9px;
+}
+.dfActions button {
+  padding: 8px 14px;
+}
+@container (max-width:860px) {
+  .digestLayout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .digestReading .digestPlans,
+  .digestReading .digestPlanTools {
+    display: none;
+  }
+  .digestMobile {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 4px 9px;
+  }
+  .digestMobile button.link {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 32px;
+    padding: 0 2px;
+    font-size: 13px;
+  }
+  .digestMobile button:last-child .ic {
+    transform: rotate(90deg);
+  }
+  .digestMobile small {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .digestReading .digestArchive:has(.obsLink) small {
+    display: none;
+  }
+  .digestRail {
+    display: contents;
+  }
+  .digestHistory {
+    order: 3;
+  }
+  .digestPlanItems {
+    display: flex;
+    overflow: auto;
+    gap: 8px;
+  }
+  .digestRail .digestPlanItems button.digestPlan {
+    flex: 1 0 188px;
+    text-align: left;
+  }
+  .digestHistoryList {
+    max-height: 300px;
+  }
+  .digestFormGrid {
+    gap: 18px;
+    padding: 16px;
+  }
+  .digestLocal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .digestWelcome {
+    gap: 17px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container (max-width:720px) {
+  .digestFormGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .digestForm > header,
+  .digestForm footer,
+  .digestPlanTools {
+    padding: 14px;
+  }
+  .digestRecord {
+    grid-template-columns: 22px minmax(0, 1fr);
+    gap: 4px;
+  }
+  .digestLead {
+    padding: 12px 13px;
+  }
+  .digestToolButtons {
+    gap: 5px;
+  }
+  .digestToolButtons button {
+    font-size: 12px;
+    padding: 8px;
+  }
+  .digestArticle p {
+    font-size: 14px;
+  }
+  .digestArchive {
+    gap: 6px;
+  }
+  .digestHeadline h2 {
+    font-size: 20px;
+  }
+  .dfActions {
+    gap: 5px;
+  }
+  .dfActions button {
+    padding: 8px 10px;
+  }
+  .digestPlanItems {
+    scrollbar-width: thin;
+  }
+  .digestForm footer > div {
+    gap: 9px;
+  }
+  .dfBlock input:not([type='checkbox']),
+  .dfBlock select {
+    font-size: 16px;
+  }
+  .dfDays button {
+    min-height: 36px;
+  }
+  .dfTime {
+    gap: 5px;
+  }
+  .digestCatalog {
+    padding: 13px;
+  }
+  .digestWelcome {
+    padding: 19px;
+  }
+  .digestWelcome h2 {
+    font-size: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .digestWait {
+    animation: none;
+  }
+}

@@ -1,3 +1,4 @@
+import { DigestToday } from '../study/digest/DigestToday'
 import { InsightReminder } from '../notes/Insights'
 import { ProjectBrief } from '../work/ProjectBrief'
 import { TodayAgenda } from './TodayAgenda'
@@ -236,6 +237,7 @@ export function RightPanel({ now }: { now: number }) {
       </header>
       {stats}
       <InsightReminder today={day} />
+      <DigestToday />
       <ProjectBrief p={p} today={day} />
       {blocked.length > 1 && (
         <button className="more" onClick={() => navigate('projects')}>

@@ -192,4 +192,42 @@ export async function modelApi(
       active--
     }
   })
+
+  // A timer may use the owner's saved connection. It cannot obtain a key or
+  // override the endpoint. Resolve it once again at the point of use so that
+  // revocation takes effect even for a job already collecting public data.
+  return {
+    model: async (owner: number) => info(owner, await current(owner)).model,
+    summarize: async (
+      owner: number,
+      instruction: string,
+      input: string,
+      signal: AbortSignal,
+    ) => {
+      const saved = await current(owner)
+      const model = saved && read(owner, saved)
+      if (!model) return
+      if (active >= 8) throw new ModelHttpError(429, '正在处理其他请求')
+      active++
+      try {
+        const text = await chat(
+          {
+            ...defaults.deepseek,
+            model: model.model,
+            jsonOutput: true,
+            simpleSummary: true,
+          },
+          model.key,
+          instruction,
+          input,
+          signal,
+          send,
+        )
+        if (text.includes(model.key)) throw Error('Invalid result')
+        return text
+      } finally {
+        active--
+      }
+    },
+  }
 }

@@ -242,6 +242,7 @@ export type Dialog =
       id?: string
       source?: string
       title?: string
+      description?: string
       stageId?: string
       itemType?: ItemType
     }
