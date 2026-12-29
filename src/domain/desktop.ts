@@ -13,6 +13,8 @@ import type { Connection } from '../features/ai/client.ts'
 import type { Workspace } from './model.ts'
 
 export interface StorageInfo {
+  profileDirectory?: string
+  development?: boolean
   database: string
   defaultDatabase: string
   vaultRoot: string
@@ -32,6 +34,7 @@ export type DesktopAction =
   | 'chooseVault'
   | 'forgetVault'
   | 'openDatabaseFolder'
+  | 'openProfileFolder'
   | 'openReportFolder'
   | 'restorePrevious'
 export interface Desktop extends NativeBridge {

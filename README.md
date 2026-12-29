@@ -117,7 +117,7 @@
 
 本文对应主分支源码。已发布安装包的功能以相应版本说明为准。
 
-在 [GitHub Releases](https://github.com/Liuxuexijpg/tickroom-studio/releases/latest) 下载 `Tickroom-Studio-Setup-版本号.exe`，安装到当前 Windows 用户。无需安装 Node.js。当前安装包没有代码签名，运行前请核对来源与发布页中的 SHA-256。首次进入可创建空白工作区、使用示例或导入浏览器备份。
+在 [GitHub Releases](https://github.com/Liuxuexijpg/tickroom-studio/releases/latest) 下载 `Tickroom-Studio-Setup-版本号.exe`，安装到当前 Windows 用户。无需安装 Node.js。当前安装包没有代码签名，运行前请核对来源与发布页中的 SHA-256。安装向导可选择程序目录。首次打开直接进入工作室，添加内容后自动保存。导入备份、连接个人云和体验示例均为可选操作。
 
 「系统设置 → 桌面与更新」可管理托盘、登录后启动、系统通知和更新检查。默认关闭窗口后保留在托盘，通知隐藏任务标题。右键托盘图标选择「退出刻间工作室」可完全退出。发现新版本后，由用户选择下载并确认重启安装。
 
@@ -156,7 +156,9 @@ npm run dev
 
 ### 本机 SQLite 工作区
 
-Windows 安装版与源码开发窗口使用独立的数据目录。开发调试可在安装依赖后运行 `npm run local`。切换到另一个工作区前，先保存正在编辑的表单。
+Windows 安装版与 `npm run local` 共用当前 Windows 用户的日常工作区，包括数据库位置、桌面偏好、已保存的模型连接和 Obsidian 目录。重复打开会唤起正在运行的窗口。要切换运行版本，请先从托盘完全退出。
+
+开发调试使用 `npm run local:dev`，有单独的数据库和设置。这个入口沿用 0.8.0 至 0.15.0 期间源码版的工作区。升级后若找不到之前用源码记录的内容，请从这里打开原数据，参阅[本地存储与迁移](docs/storage.md)。
 
 1. 在原来的浏览器地址打开「系统设置 → 工作区备份」，导出 JSON。
 2. 在桌面窗口检查数据库目录，选择「从备份导入」。也可稍后从「系统设置 → 工作区备份」恢复。核对数量后再点击「确认恢复」。
@@ -198,7 +200,7 @@ Windows 安装版与源码开发窗口使用独立的数据目录。开发调试
 
 ## 数据存储
 
-Windows 安装版的本机窗口使用 SQLite 数据库，默认位置为 `%APPDATA%\Tickroom Studio\data\tickroom.sqlite`。开发窗口默认使用 `%APPDATA%\Tickroom Studio Dev\data\tickroom.sqlite`。本地网页版的项目、任务、目标、内置笔记、已归档报告、专注记录及设置保存在当前浏览器的 `localStorage` 中。工作区按浏览器配置和站点地址隔离，主机名或端口变化时，浏览器会打开另一份工作区。再次访问原地址可继续使用原有记录。
+Windows 安装版与 `npm run local` 使用同一份 SQLite 数据库，默认位置为 `%APPDATA%\Tickroom Studio\data\tickroom.sqlite`。开发测试入口 `npm run local:dev` 默认使用 `%APPDATA%\Tickroom Studio Dev\data\tickroom.sqlite`。本地网页版的项目、任务、目标、内置笔记、已归档报告、专注记录及设置保存在当前浏览器的 `localStorage` 中。工作区按浏览器配置和站点地址隔离，主机名或端口变化时，浏览器会打开另一份工作区。再次访问原地址可继续使用原有记录。
 
 在「系统设置 → 工作区备份」中可导出 JSON 文件，或在另一浏览器选择备份，核对数量后恢复。恢复会替换目标工作区。导出时，进行中的专注会结算到导出时刻，当前页面可继续计时。备份包含内置笔记和报告正文，请妥善保管。工作区 JSON 不包含模型配置和密钥。
 
@@ -214,11 +216,12 @@ Windows 安装版的本机窗口使用 SQLite 数据库，默认位置为 `%APPD
 | `npm run check`          | 执行 TypeScript 类型检查                                     |
 | `npm test`               | 运行项目流程、验收、专注计时与报告的自动化测试               |
 | `npm run build`          | 检查类型并生成可部署的 `dist/` 目录                          |
-| `npm run local`          | 构建并打开本机 SQLite 工作区                                 |
+| `npm run local`          | 打开与安装版共用的日常工作区                                 |
+| `npm run local:dev`      | 打开独立的开发测试工作区                                     |
 | `npm run test:work`      | 使用临时本机会话和模拟 DeepSeek 响应检查工作记录、去重和日报 |
 | `npm run test:local`     | 在隔离临时目录测试桌面程序的迁移、重启和归档                 |
 | `npm run dist:win`       | 在 Windows x64 构建安装包、更新清单、差分信息与校验值        |
-| `npm run test:win`       | 校验打包文件，执行隔离启动和本机更新联测                     |
+| `npm run test:win`       | 校验目录选择、打包内容、隔离启动和本机更新                   |
 | `npm ci --prefix server` | 安装可选的自托管服务依赖                                     |
 | `npm run build:cloud`    | 构建网页和服务端                                             |
 | `npm run test:cloud`     | 使用临时数据库测试认证与多端同步                             |

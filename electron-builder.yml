@@ -39,7 +39,11 @@ win:
   icon: build/icon.ico
   artifactName: Tickroom-Studio-Setup-${version}.${ext}
 nsis:
-  oneClick: true
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  allowElevation: false
+  include: build/installer.nsh
+  runAfterFinish: true
   perMachine: false
   packElevateHelper: false
   deleteAppDataOnUninstall: false

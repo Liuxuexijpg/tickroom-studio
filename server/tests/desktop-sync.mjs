@@ -55,7 +55,7 @@ export async function desktopSync({ origin, directory, spki, secret, mobile }) {
   try {
     const local = await app.firstWindow()
     local.setDefaultTimeout(16000)
-    await local.locator('.localWelcome').waitFor()
+    await local.locator('.app.studio .desktopStart').waitFor()
     const data = () => local.evaluate(() => window.tickroom.load().value.data)
     assert.equal(await data(), null)
     const opened = await local.evaluate(
@@ -200,7 +200,7 @@ export async function desktopSync({ origin, directory, spki, secret, mobile }) {
       null,
       'approved drafts were saved only in the cloud workspace',
     )
-    await local.getByRole('button', { name: '创建空白工作区' }).click()
+    await local.getByRole('button', { name: '关闭快捷操作' }).click()
     const blank = await data()
     assert.equal(blank?.tasks?.length || 0, 0)
     console.log('Journal UI: selecting a local task for handoff')

@@ -9,6 +9,7 @@ import { AgendaPage, Reminder } from '../features/agenda/AgendaPage'
 import { StudyPage } from '../features/study/StudyPage'
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
+  useStorage,
   useWorkspace,
   useUI,
   navigate,
@@ -43,6 +44,7 @@ const FamilyPage = lazy(() =>
 const Sidebar = memo(function Sidebar() {
   const connection = useConnection()
   const inLibrary = useUI((s) => s.page === 'notes' && s.library === 'insights')
+  const development = useStorage((s) => s.info?.development)
   const sample = useWorkspace((s) => !!s.preview)
   const w = useWorkspace((s) => s.data),
     page = useUI((s) => s.page),
@@ -56,7 +58,9 @@ const Sidebar = memo(function Sidebar() {
         </i>
         <div>
           <b>刻间工作室</b>
-          <small>TICKROOM STUDIO</small>
+          <small className={development ? 'devProfileLabel' : undefined}>
+            {development ? '开发测试 · 独立数据' : 'TICKROOM STUDIO'}
+          </small>
         </div>
       </div>
       <nav>

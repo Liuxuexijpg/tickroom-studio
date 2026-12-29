@@ -7,30 +7,54 @@
   overflow: auto;
   max-height: 100dvh;
 }
-.welcomeInner {
-  width: min(700px, 100%);
-  min-width: 0;
+.desktopStart {
+  margin: 0 2px 14px;
+  display: grid;
+  gap: 8px;
 }
-.welcomeInner > header {
+.startRow,
+.readyLocal,
+.startTools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
-  margin-bottom: 22px;
+  gap: 6px;
 }
-.welcomeInner > header > i {
-  background: #365fdc;
-  color: white;
-  border-radius: 14px;
-  padding: 12px;
-  display: inline-flex;
+.startRow {
+  padding: 6px 8px 6px 12px;
+  justify-content: space-between;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
 }
-.welcomeInner > header .ic {
-  width: 25px;
-  height: 25px;
+.readyLocal {
+  font-size: 13px;
+  font-weight: 600;
 }
-.welcomeInner > header p {
-  margin-top: 5px;
-  color: var(--mut);
+.readyLocal .ic {
+  color: var(--green);
+}
+.readyLocal small {
+  color: var(--sub);
+  font-weight: 400;
+}
+.startTools button {
+  padding: 5px 7px;
+  color: var(--sub);
+  font-size: 12px;
+  border-radius: 6px;
+}
+.startTools button:hover,
+.startTools button[aria-expanded='true'] {
+  background: var(--soft);
+  color: var(--blue);
+}
+.startTools .ic {
+  display: block;
+}
+.brand small.devProfileLabel {
+  color: var(--blue);
+  letter-spacing: 0;
 }
 .storageHelp {
   color: var(--sub);
@@ -69,12 +93,6 @@
 .storageHelp .actions {
   margin: 10px 0 6px;
   flex-wrap: wrap;
-}
-.actions.welcomeChoices {
-  margin: 16px 0 24px;
-}
-.welcomeChoices button {
-  padding: 8px 15px;
 }
 .archiveTarget {
   display: block;

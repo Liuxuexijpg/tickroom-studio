@@ -132,10 +132,17 @@ export function writeMarkdown(
   throw Error('同名报告过多，请更换目录。')
 }
 
-function outsideCheckout(folder: string) {
+function checkDataDirectory(folder: string, database = true) {
   let dir = resolve(folder)
   while (true) {
-    if (existsSync(join(dir, '.git')))
+    if (
+      existsSync(join(dir, 'Tickroom Studio.exe')) &&
+      existsSync(join(dir, 'resources', 'app.asar'))
+    )
+      throw Error(
+        '请选择程序安装目录以外的位置，避免升级或卸载时丢失个人数据。',
+      )
+    if (database && existsSync(join(dir, '.git')))
       throw Error('请选择代码仓库以外的数据库目录。')
     if (dirname(dir) === dir) break
     dir = dirname(dir)
@@ -150,7 +157,7 @@ export class LocalStorage {
       lstatSync(file).isSymbolicLink()
     )
       throw Error('请选择已有的 tickroom.sqlite。')
-    outsideCheckout(realpathSync.native(dirname(file)))
+    checkDataDirectory(realpathSync.native(dirname(file)))
     const db = new WorkspaceDatabase(file)
     db.close()
     const configPath = join(profile, 'locations.json')
@@ -225,7 +232,7 @@ export class LocalStorage {
   }
   target(folder: string) {
     const directory = realpathSync.native(folder)
-    outsideCheckout(directory)
+    checkDataDirectory(directory)
     return join(directory, 'tickroom.sqlite')
   }
   changeDatabase(folder: string, existing: boolean) {
@@ -247,6 +254,7 @@ export class LocalStorage {
   }
   chooseVault(path: string) {
     const vaultRoot = path ? safeFolder(path) : ''
+    if (vaultRoot) checkDataDirectory(vaultRoot, false)
     this.configure({ vaultRoot, autoArchive: false })
   }
   setArchive(folder: string, auto: boolean) {

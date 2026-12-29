@@ -5,24 +5,21 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Panel } from '../../components/Common'
 import { Icon } from '../../components/Icon'
 import { unwrap, type DesktopAction } from '../../domain/desktop'
-import { blankWorkspace, initialWorkspace } from '../../domain/seed'
 import {
   desktop,
   notify,
   refreshStorage,
-  restoreWorkspace,
+  enterExample,
+  useWorkspace,
   retrySave,
   useStorage,
 } from '../../store/workspace'
 import { BackupPanel } from './BackupPanel'
 
 export function StorageGate({ children }: { children: ReactNode }) {
-  const { fatal, unsaved, firstRun } = useStorage()
-  const [message, setMessage] = useState('')
+  const { fatal, unsaved } = useStorage()
   useEffect(() => {
-    void refreshStorage().catch(() =>
-      setMessage('未能读取存储位置，请重启应用。'),
-    )
+    void refreshStorage().catch(() => notify('未能读取存储位置，请重启应用。'))
     function protect(event: BeforeUnloadEvent) {
       if (!useStorage.getState().unsaved) return
       event.preventDefault()
@@ -52,42 +49,6 @@ export function StorageGate({ children }: { children: ReactNode }) {
         </div>
       </div>
     )
-  if (firstRun) {
-    const launch = (sample: boolean) =>
-      restoreWorkspace(sample ? initialWorkspace() : blankWorkspace()).catch(
-        () => setMessage('无法创建工作区，请检查所选目录。'),
-      )
-    return (
-      <main className="localWelcome">
-        <div className="welcomeInner">
-          <header>
-            <i>
-              <Icon name="glass" />
-            </i>
-            <div>
-              <h1>欢迎使用刻间工作室</h1>
-              <p>在这台电脑上开始，或接续浏览器里的工作。</p>
-            </div>
-          </header>
-          <StoragePanel welcome />
-          <div className="actions welcomeChoices">
-            <button className="primary" onClick={() => launch(false)}>
-              <Icon name="plus" />
-              创建空白工作区
-            </button>
-            <button onClick={() => launch(true)}>使用示例数据</button>
-          </div>
-          <CloudLauncher />
-          <BackupPanel welcome />
-          {message && (
-            <p className="red" role="alert">
-              {message}
-            </p>
-          )}
-        </div>
-      </main>
-    )
-  }
   return (
     <>
       {children}
@@ -102,7 +63,49 @@ export function StorageGate({ children }: { children: ReactNode }) {
   )
 }
 
-export function StoragePanel({ welcome = false }: { welcome?: boolean }) {
+// The empty workspace is usable immediately. These shortcuts never create data.
+export function DesktopStart() {
+  const { firstRun, info } = useStorage()
+  const preview = useWorkspace((s) => !!s.preview)
+  const [view, setView] = useState<'cloud' | 'backup' | ''>('')
+  if (!desktop || !firstRun || preview) return null
+  return (
+    <aside className="desktopStart" aria-label="工作区快捷操作">
+      <div className="startRow">
+        <span className="readyLocal">
+          <Icon name="check" />
+          {info?.development ? '开发测试工作区' : '本机工作区已就绪'}
+          <small>更改自动保存</small>
+        </span>
+        <div className="startTools">
+          <button
+            aria-expanded={view === 'backup'}
+            onClick={() => setView(view === 'backup' ? '' : 'backup')}
+          >
+            导入备份
+          </button>
+          <button
+            aria-expanded={view === 'cloud'}
+            onClick={() => setView(view === 'cloud' ? '' : 'cloud')}
+          >
+            连接个人云
+          </button>
+          <button onClick={enterExample}>体验示例</button>
+          <button
+            aria-label="关闭快捷操作"
+            onClick={() => useStorage.setState({ firstRun: false })}
+          >
+            <Icon name="close" />
+          </button>
+        </div>
+      </div>
+      {view === 'cloud' && <CloudLauncher />}
+      {view === 'backup' && <BackupPanel welcome />}
+    </aside>
+  )
+}
+
+export function StoragePanel() {
   const { info, unsaved } = useStorage()
   const [folder, setFolder] = useState<string | null>(null)
   const [auto, setAuto] = useState<boolean | null>(null)
@@ -158,6 +161,24 @@ export function StoragePanel({ welcome = false }: { welcome?: boolean }) {
     <Panel title="本机存储" action={<small>SQLite · v{info.version}</small>}>
       <div className="storageHelp">
         <section>
+          <h3>{info.development ? '开发测试工作区' : '日常工作区'}</h3>
+          <p>
+            {info.development
+              ? '此窗口使用独立的测试数据和设置。运行 npm run local 或打开安装版可回到日常工作区。'
+              : '安装版与 npm run local 共用这里的本机数据和设置。程序可以安装在其他位置，升级和卸载时会保留工作区。'}
+          </p>
+          <p>
+            配置目录保存数据库位置、Obsidian 授权目录、桌面偏好和本机连接设置。
+          </p>
+          <code>{info.profileDirectory}</code>
+          <div className="actions">
+            <button onClick={() => apply('openProfileFolder')}>
+              <Icon name="folder" />
+              打开配置目录
+            </button>
+          </div>
+        </section>
+        <section>
           <h3>工作区数据库</h3>
           <code>{info.database}</code>
           <p>
@@ -172,11 +193,9 @@ export function StoragePanel({ welcome = false }: { welcome?: boolean }) {
               <Icon name="folder" />
               更改数据库目录
             </button>
-            {!welcome && (
-              <button onClick={() => apply('openDatabaseFolder')}>
-                打开目录
-              </button>
-            )}
+            <button onClick={() => apply('openDatabaseFolder')}>
+              打开数据库目录
+            </button>
             {info.database !== info.defaultDatabase && (
               <button
                 disabled={busy || !!unsaved}
@@ -194,69 +213,65 @@ export function StoragePanel({ welcome = false }: { welcome?: boolean }) {
               </button>
             )}
           </div>
-          {!welcome && (
-            <small>
-              切换到空目录时复制当前库，原库保留。选择已有库时，确认后切换，不合并。
-            </small>
-          )}
+          <small>
+            切换到空目录时复制当前库，原库保留。选择已有库时，确认后切换，不合并。
+          </small>
         </section>
-        {!welcome && (
-          <section>
-            <h3>随手记和报告 · Obsidian</h3>
-            <p>
-              选择仓库后，本机新建和修改的随手记默认写入「刻间/随手记」，每条可单独关闭，也可选择已有笔记并确认追加到末尾。学习中心可列出笔记，报告副本按下方设置保存。切换或解绑仓库会保留已有文件。
-            </p>
-            {info.vaultRoot && <code>{info.vaultRoot}</code>}
-            <div className="actions">
-              <button onClick={() => apply('chooseVault')} disabled={busy}>
-                <Icon name="folder" />
-                {info.vaultRoot ? '更换仓库目录' : '选择仓库根目录'}
-              </button>
-              {info.vaultRoot && (
-                <>
-                  <button onClick={() => apply('forgetVault')} disabled={busy}>
-                    解除授权
-                  </button>
-                </>
-              )}
-            </div>
+        <section>
+          <h3>随手记和报告 · Obsidian</h3>
+          <p>
+            选择仓库后，本机新建和修改的随手记默认写入「刻间/随手记」，每条可单独关闭，也可选择已有笔记并确认追加到末尾。学习中心可列出笔记，报告副本按下方设置保存。切换或解绑仓库会保留已有文件。
+          </p>
+          {info.vaultRoot && <code>{info.vaultRoot}</code>}
+          <div className="actions">
+            <button onClick={() => apply('chooseVault')} disabled={busy}>
+              <Icon name="folder" />
+              {info.vaultRoot ? '更换仓库目录' : '选择仓库根目录'}
+            </button>
             {info.vaultRoot && (
               <>
-                <label>
-                  仓库中的报告子目录
-                  <input
-                    maxLength={160}
-                    value={folder ?? info.reportFolder}
-                    onChange={(e) => setFolder(e.target.value)}
-                  />
-                </label>
-                <label className="storageToggle">
-                  <input
-                    type="checkbox"
-                    checked={auto ?? info.autoArchive}
-                    onChange={(e) => setAuto(e.target.checked)}
-                  />
-                  点击「存入档案」时同时写入 Markdown 副本
-                </label>
-                <div className="actions">
-                  <button
-                    className="primary"
-                    disabled={busy || (folder === null && auto === null)}
-                    onClick={() => apply('save')}
-                  >
-                    保存归档设置
-                  </button>
-                  <button onClick={() => apply('openReportFolder')}>
-                    打开报告目录
-                  </button>
-                </div>
-                <small>
-                  首次写入时创建子目录。内容有改动时另存新稿，不覆盖同名文件。
-                </small>
+                <button onClick={() => apply('forgetVault')} disabled={busy}>
+                  解除授权
+                </button>
               </>
             )}
-          </section>
-        )}
+          </div>
+          {info.vaultRoot && (
+            <>
+              <label>
+                仓库中的报告子目录
+                <input
+                  maxLength={160}
+                  value={folder ?? info.reportFolder}
+                  onChange={(e) => setFolder(e.target.value)}
+                />
+              </label>
+              <label className="storageToggle">
+                <input
+                  type="checkbox"
+                  checked={auto ?? info.autoArchive}
+                  onChange={(e) => setAuto(e.target.checked)}
+                />
+                点击「存入档案」时同时写入 Markdown 副本
+              </label>
+              <div className="actions">
+                <button
+                  className="primary"
+                  disabled={busy || (folder === null && auto === null)}
+                  onClick={() => apply('save')}
+                >
+                  保存归档设置
+                </button>
+                <button onClick={() => apply('openReportFolder')}>
+                  打开报告目录
+                </button>
+              </div>
+              <small>
+                首次写入时创建子目录。内容有改动时另存新稿，不覆盖同名文件。
+              </small>
+            </>
+          )}
+        </section>
         {error && (
           <p role="alert" className="red pad">
             {error}

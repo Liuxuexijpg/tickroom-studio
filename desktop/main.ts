@@ -15,7 +15,7 @@ import {
   type IpcMainEvent,
   type IpcMainInvokeEvent,
 } from 'electron'
-import { dirname, join, relative, resolve } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -24,6 +24,7 @@ import { blankWorkspace } from '../src/domain/seed.ts'
 import type { Desktop, DesktopAction, Result } from '../src/domain/desktop.ts'
 import { safeObsidianUrl } from './links.ts'
 import { LocalStorage } from './locations.ts'
+import { desktopProfile } from './profile.ts'
 
 const origin = 'tickroom://app/'
 // The packaged self-test can only use a freshly allocated, empty profile.
@@ -31,18 +32,17 @@ const selfTest = process.argv.includes('--tickroom-self-test')
 const temporary = selfTest
   ? mkdtempSync(join(tmpdir(), 'tickroom-check-'))
   : undefined
-const devProfile = !app.isPackaged
-  ? process.env.TICKROOM_TEST_PROFILE
-  : undefined
-const isolated = !!temporary || !!devProfile
-const profile =
-  temporary ||
-  (devProfile
-    ? resolve(devProfile)
-    : join(
-        app.getPath('appData'),
-        app.isPackaged ? 'Tickroom Studio' : 'Tickroom Studio Dev',
-      ))
+const {
+  directory: profile,
+  development,
+  isolated,
+} = desktopProfile({
+  appData: app.getPath('appData'),
+  packaged: app.isPackaged,
+  argv: process.argv,
+  testProfile: process.env.TICKROOM_TEST_PROFILE,
+  selfTestDirectory: temporary,
+})
 if (temporary)
   process.once('exit', () => {
     try {
@@ -52,7 +52,8 @@ if (temporary)
     }
   })
 app.setPath('userData', profile)
-app.setAppUserModelId(app.isPackaged ? appId : appId + '.dev')
+app.setPath('sessionData', profile)
+app.setAppUserModelId(development || isolated ? appId + '.dev' : appId)
 app.setName('Tickroom Studio')
 protocol.registerSchemesAsPrivileged([
   {
@@ -62,9 +63,14 @@ protocol.registerSchemesAsPrivileged([
 ])
 
 let runtime: ReturnType<typeof attachDesktop>
+let activationRequested = false
 let main: BrowserWindow
 let storage: LocalStorage
-const info = () => storage.info(app.getVersion())
+const info = () => ({
+  ...storage.info(app.getVersion()),
+  profileDirectory: profile,
+  development,
+})
 function failure(err: unknown): Result<never> {
   const code = (err as NodeJS.ErrnoException)?.code
   const text =
@@ -157,12 +163,15 @@ async function choose(command: DesktopAction) {
     } else if (command === 'forgetVault') storage.chooseVault('')
     else if (
       command === 'openReportFolder' ||
+      command === 'openProfileFolder' ||
       command === 'openDatabaseFolder'
     ) {
       const path =
-        command === 'openReportFolder'
-          ? storage.reportPath
-          : dirname(storage.db.file)
+        command === 'openProfileFolder'
+          ? profile
+          : command === 'openReportFolder'
+            ? storage.reportPath
+            : dirname(storage.db.file)
       if (await shell.openPath(path)) throw Error('暂时无法打开此目录。')
     } else if (command === 'restorePrevious') {
       if (
@@ -331,7 +340,7 @@ async function start() {
     autoHideMenuBar: true,
     backgroundColor: '#f5f7fb',
     icon: join(app.getAppPath(), 'build', 'icon.ico'),
-    title: app.isPackaged ? '刻间工作室' : '刻间工作室 · 开发版',
+    title: development ? '刻间工作室 · 开发测试' : '刻间工作室',
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),
       backgroundThrottling: !isolated,
@@ -344,12 +353,13 @@ async function start() {
     },
   })
   main.removeMenu()
+  if (development) main.on('page-title-updated', (e) => e.preventDefault())
   main.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   main.webContents.on('will-navigate', (e) => e.preventDefault())
   main.webContents.on('will-redirect', (e) => e.preventDefault())
   runtime = attachDesktop(main, storage, profile, isolated, confirm)
   register()
-  if (!isolated && !runtime.silentStart)
+  if (!isolated && (!runtime.silentStart || activationRequested))
     main.once('ready-to-show', () => main.show())
   await main.loadURL(origin)
   if (selfTest) {
@@ -361,7 +371,7 @@ async function start() {
       const journal=await api.scanWork({day,sources:['codex','workbuddy','dsh']})
       if(!journal.ok||journal.value.clips.length||journal.value.reports.some(r=>r.state!=='missing'))return false
       for(let i=0;i<60;i++){
-        if(document.querySelector('.localWelcome')&&document.querySelector('button'))return true
+        if(document.querySelector('.app.studio .space')&&document.querySelector('.desktopStart'))return true
         await new Promise(resolve=>setTimeout(resolve,100))
       }
       return false
@@ -380,7 +390,11 @@ async function start() {
 }
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
-  app.on('second-instance', () => runtime?.open())
+  app.on('second-instance', () => {
+    if (isolated) return
+    activationRequested = true
+    runtime?.open()
+  })
   app.on('window-all-closed', () => app.quit())
   app.on('will-quit', () => {
     runtime?.dispose()

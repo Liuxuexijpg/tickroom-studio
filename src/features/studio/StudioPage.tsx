@@ -1,3 +1,4 @@
+import { DesktopStart } from '../notes/StoragePanel'
 import { FloorPlan } from './FloorPlan'
 import { useWorkspace, useUI, ui } from '../../store/workspace'
 import { projectOrder } from '../../domain/selectors'
@@ -46,6 +47,7 @@ export function StudioPage({ now }: { now: number }) {
             <span>{large ? '收起' : '放大'}</span>
           </button>
         </div>
+        {!large && <DesktopStart />}
         <div className="sceneScroll">
           <FloorPlan now={now} />
         </div>

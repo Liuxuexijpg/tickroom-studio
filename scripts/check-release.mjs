@@ -161,6 +161,6 @@ if (process.argv.includes('--launch')) {
     'Windows self-test failed, code ' + result.status,
   )
   console.log(
-    'Windows isolated startup, preload, SQLite and onboarding passed.',
+    'Windows isolated startup, preload, SQLite and direct workspace startup passed.',
   )
 }

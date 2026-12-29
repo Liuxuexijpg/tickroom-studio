@@ -1,5 +1,7 @@
 import { createServer } from 'node:http'
 import { once } from 'node:events'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import assert from 'node:assert/strict'
 import {
   mkdirSync,
@@ -70,6 +72,95 @@ async function select(folder) {
     })
   }, folder)
 }
+async function verifyProfileIsolation() {
+  const home = await page.evaluate(
+    async () => (await window.tickroom.info()).value,
+  )
+  assert.equal(home.profileDirectory, profile)
+  assert.equal(home.development, false)
+  assert.deepEqual(
+    await app.evaluate(({ app }) => [
+      app.getPath('userData'),
+      app.getPath('sessionData'),
+    ]),
+    [profile, profile],
+  )
+  // A second daily launch should release its process and reuse the first window.
+  const env = { ...process.env, TICKROOM_TEST_PROFILE: profile }
+  await app.evaluate(({ app }) => {
+    globalThis.secondLaunch = false
+    app.once('second-instance', () => {
+      globalThis.secondLaunch = true
+    })
+  })
+  await promisify(execFile)(executablePath, ['.', '--disable-gpu'], {
+    env,
+    timeout: 15000,
+    windowsHide: true,
+  })
+  for (
+    let i = 0;
+    i < 40 && !(await app.evaluate(() => globalThis.secondLaunch));
+    i++
+  )
+    await page.waitForTimeout(50)
+  assert.equal(await app.evaluate(() => globalThis.secondLaunch), true)
+  assert.equal(app.windows().length, 1)
+  await page.evaluate(() =>
+    localStorage.setItem('tickroom.server.url', 'https://daily.invalid'),
+  )
+  const dev = await _electron.launch({
+    executablePath,
+    args: [
+      '.',
+      '--tickroom-dev',
+      '--disable-gpu',
+      '--disable-renderer-backgrounding',
+    ],
+    env,
+    timeout: 30000,
+  })
+  try {
+    const scratch = await dev.firstWindow({ timeout: 18000 })
+    await scratch.locator('.devProfileLabel').waitFor({ timeout: 8000 })
+    assert.match(
+      await dev.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0].getTitle(),
+      ),
+      /开发测试/,
+    )
+    const info = await scratch.evaluate(
+      async () => (await window.tickroom.info()).value,
+    )
+    assert.equal(info.development, true)
+    assert.equal(info.profileDirectory, join(profile, 'dev'))
+    assert.notEqual(info.database, home.database)
+    assert.equal(
+      await scratch.evaluate(() => window.tickroom.load().value.data),
+      null,
+    )
+    assert.equal(
+      await scratch.evaluate(() => localStorage.getItem('tickroom.server.url')),
+      null,
+    )
+    await scratch.evaluate(() =>
+      localStorage.setItem('tickroom.server.url', 'https://dev.invalid'),
+    )
+    assert.equal(
+      await scratch.evaluate(
+        async () =>
+          (await window.tickroom.runtime()).value.preferences.autoCheck,
+      ),
+      true,
+    )
+  } finally {
+    await dev.close()
+  }
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem('tickroom.server.url')),
+    'https://daily.invalid',
+  )
+}
 const read = () => page.evaluate(() => window.tickroom.load().value)
 const snap = async (name) => {
   if (!process.env.TICKROOM_SCREENSHOTS) return
@@ -102,11 +193,19 @@ try {
   mkdirSync(join(vault, '.obsidian'), { recursive: true })
   mkdirSync(folder)
   await launch()
-  await button('创建空白工作区').waitFor()
-  await snap('onboarding')
+  await page.locator('.app.studio .space .desktopStart').waitFor()
+  assert.equal(await page.locator('.localWelcome').count(), 0)
+  await snap('direct-start')
   assert.equal((await read()).data, null)
   assert.equal(await page.evaluate(() => typeof window.require), 'undefined')
-  await click('创建空白工作区')
+  await click('导入备份')
+  await page.locator('.desktopStart input[type=file]').waitFor()
+  await click('连接个人云')
+  await page.locator('.desktopStart input[type=url]').waitFor()
+  await click('体验示例')
+  await click('退出示例')
+  assert.equal((await read()).data, null)
+  await click('关闭快捷操作')
   await nav('总日程')
   await page
     .locator('.captureLine textarea')
@@ -212,6 +311,7 @@ try {
     async () => (await window.tickroom.info()).value?.autoArchive,
   )
   await snap('storage')
+  await verifyProfileIsolation()
   await nav('复盘与档案')
   await click('写周报')
   await page.locator('dialog .aiReport').fill('# 独立测试报告\n\n工作进度')
@@ -369,6 +469,11 @@ try {
   }
   await app.close()
   await launch()
+  assert.equal(await page.locator('.desktopStart').count(), 0)
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem('tickroom.server.url')),
+    'https://daily.invalid',
+  )
   if (process.platform === 'win32') {
     await page.locator('.local .connected').waitFor({ state: 'attached' })
     const saved = await page.evaluate(
