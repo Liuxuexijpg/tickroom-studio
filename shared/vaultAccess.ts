@@ -1,3 +1,8 @@
+import {
+  vaultLines,
+  markText,
+  type CheckReply,
+} from '../src/domain/checkLines.ts'
 import { constants } from 'node:fs'
 import { access, lstat, open, realpath } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve } from 'node:path'
@@ -9,6 +14,7 @@ import {
   type NoteResult,
 } from '../src/domain/insightArchive.ts'
 import {
+  serializeVault,
   readExisting,
   serializeNote,
   maxBytes,
@@ -150,4 +156,69 @@ export function appendNote(
       return { status: 'appended', file }
     }),
   )
+}
+
+// The browser can only request the checkbox belonging to a previously saved
+// task. Check the document, then revalidate the exact same bytes on the held
+// file handle. Never create, replace or truncate an Obsidian note here.
+export function vaultCheckbox(
+  root: string,
+  file: string,
+  title: string,
+  done: boolean,
+  version?: string,
+): Promise<CheckReply> {
+  return serializeVault(() =>
+    withNote<CheckReply>(root, file, async (path, source) => {
+      const original = source.raw
+      const row = vaultLines(original).find(
+        (x) => x.unique && x.title === title,
+      )
+      if (!row) return { status: 'missing' }
+      const token = versionFor(file, source)
+      if (!version) return { status: 'ready', done: row.done, version: token }
+      if (token !== version) return { status: 'changed' }
+      if (row.done === done) return { status: 'written' }
+      const offset = Buffer.byteLength(original.slice(0, row.offset), 'utf8')
+      const fd = await open(
+        path,
+        constants.O_RDWR |
+          (constants.O_NOFOLLOW || 0) |
+          (constants.O_NONBLOCK || 0),
+      )
+      try {
+        const held = await fd.stat()
+        if (
+          !sameFile(source.stat, held) ||
+          !held.isFile() ||
+          held.nlink !== 1 ||
+          !sameFile(held, await lstat(path))
+        )
+          return { status: 'changed' }
+        const current = Buffer.alloc(3)
+        const read = await fd.read(current, 0, 3, offset - 1)
+        if (
+          read.bytesRead !== 3 ||
+          current.toString() !==
+            original.slice(row.offset - 1, row.offset + 2) ||
+          !sameFile(held, await fd.stat())
+        )
+          return { status: 'changed' }
+        const answer = await fd.write(
+          Buffer.from(done ? 'x' : ' '),
+          0,
+          1,
+          offset,
+        )
+        await fd.sync()
+        if (answer.bytesWritten !== 1) return { status: 'unavailable' }
+      } finally {
+        await fd.close()
+      }
+      const actual = await readExisting(path)
+      return actual?.raw === markText(original, row.offset, done)
+        ? { status: 'written' }
+        : { status: 'changed' }
+    }),
+  ).catch((): CheckReply => ({ status: 'unavailable' }))
 }

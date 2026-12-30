@@ -1,3 +1,4 @@
+import { dateKey } from './dates.ts'
 import { receipt, nodeDate } from './delivery.ts'
 import type { Project, Workspace } from './model.ts'
 
@@ -78,6 +79,12 @@ export function saveProject(
         ? {
             ...p,
             ...project,
+            advancedOn:
+              project.progress !== p.progress ||
+              project.stage !== p.stage ||
+              p.block !== project.block
+                ? dateKey()
+                : p.advancedOn,
             stagePlans:
               p.stagePlans &&
               Object.fromEntries(

@@ -11,13 +11,21 @@ function display(field: string, value: string | boolean) {
   if (typeof value === 'boolean') return value ? '是' : '否'
   return value || '—'
 }
-export function Versions({ project, node }: { project: string; node: string }) {
+export function Versions({
+  project,
+  node,
+  version,
+}: {
+  project: string
+  node: string
+  version?: string
+}) {
   const data = useWorkspace((s) => s.data)
   const p = data.projects.find((x) => x.id === project)
   const m = p?.milestones?.find((x) => x.id === node)
   const list = m?.versions || []
   const [a, first] = useState(list.at(-2)?.id || '')
-  const [b, second] = useState(list.at(-1)?.id || '')
+  const [b, second] = useState(version || list.at(-1)?.id || '')
   const [editing, edit] = useState(false)
   const [base, remember] = useState(p)
   const [result, select] = useState<DeliveryVersion['result']>('pending')
@@ -264,7 +272,7 @@ export function Versions({ project, node }: { project: string; node: string }) {
         .map((v) => (
           <details
             key={v.id}
-            open={list.length === 1 || undefined}
+            open={list.length === 1 || version === v.id || undefined}
             className="versionItem"
           >
             <summary>

@@ -141,6 +141,8 @@ export interface ReturnPoint {
   by?: 'codex' | 'workbuddy' | 'model'
 }
 export interface Project {
+  remindAfter?: string
+  advancedOn?: string
   pinned?: boolean
   handovers?: {
     day: string
@@ -203,6 +205,7 @@ export interface WorkStamp {
   origin: 'manual' | 'codex' | 'workbuddy' | 'assistant'
 }
 export interface Task {
+  vaultCheck?: import('./checkLines.ts').VaultBinding
   dependsOn?: string[]
   dependencyHold?: 'todo' | 'doing'
   plannedEnd?: string
@@ -274,6 +277,7 @@ export interface Timer {
   phase: 'idle' | 'running' | 'paused' | 'done'
 }
 export interface Workspace {
+  knowledge?: Record<string, import('./knowledgeSchema.ts').NoteRecord>
   templates?: Record<string, { name: string; stages: string[] }>
   operations?: Record<string, import('./operation.ts').Operation>
   inbox?: Record<string, import('./inbox.ts').Thought>
@@ -312,7 +316,7 @@ export type Dialog =
   | { kind: 'assistantInbox' }
   | { kind: 'inbox' }
   | { kind: 'scheduleTask'; task: Task; day: string }
-  | { kind: 'version'; project: string; node: string }
+  | { kind: 'version'; project: string; node: string; version?: string }
   | { kind: 'handover'; project: string }
   | { kind: 'wrapUp' }
   | {
@@ -334,6 +338,7 @@ export type Dialog =
   | { kind: 'search' }
   | {
       kind: 'task'
+      split?: boolean
       enterWaiting?: boolean
       quick?: boolean
       practice?: Task['practice']
@@ -364,7 +369,7 @@ export type Dialog =
     }
   | { kind: 'note'; topic?: string }
   | { kind: 'focus'; ai?: boolean; prompt?: string }
-export type Drawer = { kind: 'project' | 'room'; id: string }
+export type Drawer = { kind: 'project' | 'room'; id: string; stage?: string }
 export const priorityLabels = { high: '高', medium: '中', low: '低' },
   statusLabels = { todo: '待处理', doing: '进行中', waiting: '等待中' }
 export const areas = { work: '工作', study: '学习', life: '生活' },

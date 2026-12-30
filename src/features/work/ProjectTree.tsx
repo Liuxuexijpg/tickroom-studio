@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Project, Task } from '../../domain/model'
 import { acceptanceStates } from '../../domain/model'
 import { receipt } from '../../domain/delivery'
@@ -135,15 +135,21 @@ export function TemplateMaker({ p }: { p: Project }) {
     </details>
   )
 }
-export function PlanTree({ p }: { p: Project }) {
+export function PlanTree({ p, focus }: { p: Project; focus?: string }) {
+  const aim = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (focus) aim.current?.scrollIntoView({ block: 'nearest' })
+  }, [focus])
   const w = useWorkspace((s) => s.data)
   const stages = projectStages(p)
   const all = w.tasks.filter((t) => t.source === p.id)
   const nodes = p.milestones || []
   const stageIds = new Set(stages.map((s) => s.id))
-  const [opened, toggle] = useState(() => new Set([stages[p.stage].id]))
+  const [opened, toggle] = useState(
+    () => new Set([focus || stages[p.stage].id]),
+  )
   const [unresolved, only] = useState(false)
-  const [prior, showPrior] = useState(false)
+  const [prior, showPrior] = useState(!!focus)
   const [q, search] = useState('')
   const query = q.trim().toLowerCase()
   const matches = (s: string) => s.toLowerCase().includes(query)
@@ -253,7 +259,11 @@ export function PlanTree({ p }: { p: Project }) {
           const current = i === p.stage
           const show = opened.has(stage.id) || !!query
           return (
-            <article key={stage.id} className={current ? 'liveStage' : ''}>
+            <article
+              ref={stage.id === focus ? aim : null}
+              key={stage.id}
+              className={current ? 'liveStage' : ''}
+            >
               <button
                 className="treeHead"
                 aria-expanded={show}

@@ -15,6 +15,7 @@ const schema = z
     closeToTray: z.boolean().default(true),
     notifications: z.boolean().default(true),
     hideDetails: z.boolean().default(true),
+    reviewIdle: z.boolean().default(false),
     autoCheck: z.boolean().default(true),
   })
   .strict()

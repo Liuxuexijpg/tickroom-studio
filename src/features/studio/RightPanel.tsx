@@ -1,7 +1,9 @@
+import { nextNoteName } from '../../domain/knowledge'
 import { DayMenu } from '../worklog/DayDesk'
 import { FocusHints } from '../worklog/Continuity'
 import { useState } from 'react'
 import { same } from '../../domain/cloud'
+import { Moment } from './Moment'
 import { PracticeLead } from '../study/practice/PracticeLead'
 import { DigestToday } from '../study/digest/DigestToday'
 import { InsightReminder } from '../notes/Insights'
@@ -259,7 +261,7 @@ export function RightPanel({ now }: { now: number }) {
               onClick={async () => {
                 if (!Object.values(rv).some((t) => t.trim()))
                   return notify('先写下一条复盘内容')
-                const key = '复盘 ' + day
+                let key = '复盘 ' + day
                 const body = [
                   '# ' + day,
                   '## 进展\n' + rv.best,
@@ -268,15 +270,18 @@ export function RightPanel({ now }: { now: number }) {
                 ].join('\n\n')
                 setSavingReview(true)
                 try {
-                  update((w) => ({
-                    ...w,
-                    reviews: { ...w.reviews, [day]: rv },
-                    notes: { ...w.notes, [key]: body },
-                  }))
+                  update((w) => {
+                    key = nextNoteName(w, '复盘 ' + day, body)
+                    return {
+                      ...w,
+                      reviews: { ...w.reviews, [day]: rv },
+                      notes: { ...w.notes, [key]: body },
+                    }
+                  })
                   await confirmWrite(
                     (w) => w.notes[key] === body && same(w.reviews[day], rv),
                   )
-                  notify('已存入笔记和复盘档案')
+                  notify('已存入笔记「' + key + '」和复盘档案')
                 } catch (error) {
                   notify(
                     error instanceof Error
@@ -321,6 +326,7 @@ export function RightPanel({ now }: { now: number }) {
       {stats}
       <DayMenu />
       <PracticeLead today={day} />
+      <Moment now={now} />
       <DayGuide today={day} />
       <EndDay now={now} />
       <InsightReminder today={day} />

@@ -1,3 +1,5 @@
+import { noteRecord } from './knowledgeSchema.ts'
+import { vaultBinding } from './checkLines.ts'
 import { dependencyIssue, reconcile } from './dependencies.ts'
 import { z } from 'zod'
 import { operation } from './operation.ts'
@@ -125,6 +127,8 @@ const project = z
     color: text,
     experience: experience.optional(),
     pinned: z.boolean().optional(),
+    advancedOn: day.optional(),
+    remindAfter: day.optional(),
     handovers: z
       .array(
         z.strictObject({
@@ -217,6 +221,7 @@ const task = z.object({
   dependsOn: z.array(id).max(40).optional(),
   dependencyHold: z.enum(['doing', 'todo']).optional(),
   plannedEnd: hhmm.optional(),
+  vaultCheck: vaultBinding.optional(),
   parentId: id.optional(),
   plannedFor: day.optional(),
   plannedTime: hhmm.optional(),
@@ -290,6 +295,7 @@ const timer = z
 export const workspaceSchema = z
   .object({
     practice: practiceSchema.optional(),
+    knowledge: record(noteRecord).optional(),
     templates: record(
       z.strictObject({
         name: text.trim().min(1).max(60),
@@ -369,6 +375,19 @@ export const workspaceSchema = z
     (w) =>
       w.projects.filter((p) => !p.archived && p.pinned).length <= 3 &&
       !dependencyIssue(w.tasks) &&
+      Object.entries(w.knowledge || {}).every(
+        ([name, r]) => !r.deleted || !Object.hasOwn(w.notes, name),
+      ) &&
+      new Set(w.tasks.flatMap((t) => (t.vaultCheck ? [t.vaultCheck.key] : [])))
+        .size === w.tasks.filter((t) => t.vaultCheck).length &&
+      w.tasks.every((t) => !t.vaultCheck || !t.repeat) &&
+      new Set(
+        w.tasks.flatMap((t) =>
+          t.vaultCheck
+            ? [JSON.stringify([t.vaultCheck.file, t.vaultCheck.title])]
+            : [],
+        ),
+      ).size === w.tasks.filter((t) => t.vaultCheck).length &&
       w.tasks.every(
         (t) =>
           !t.plannedEnd ||

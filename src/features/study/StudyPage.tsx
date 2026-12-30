@@ -1,7 +1,7 @@
-import { PracticePage } from './practice/PracticePage'
+import { lazy, Suspense } from 'react'
 import { openRow } from '../../components/TaskActions'
 import { useState } from 'react'
-import { LearningDigest } from './digest/LearningDigest'
+
 import { Heading, Panel } from '../../components/Common'
 import { Icon } from '../../components/Icon'
 import type { Topic } from '../../domain/model'
@@ -272,6 +272,14 @@ function TopicDetails({ topic }: { topic: Topic }) {
   )
 }
 
+const PracticePage = lazy(() =>
+  import('./practice/PracticePage').then((m) => ({ default: m.PracticePage })),
+)
+const LearningDigest = lazy(() =>
+  import('./digest/LearningDigest').then((m) => ({
+    default: m.LearningDigest,
+  })),
+)
 export function StudyPage({ compact = false }: { compact?: boolean }) {
   const w = useWorkspace((s) => s.data)
   const section = useUI((s) => s.studyView)
@@ -349,10 +357,16 @@ export function StudyPage({ compact = false }: { compact?: boolean }) {
           </button>
         </div>
       )}
-      {practice ? (
-        <PracticePage />
-      ) : digest ? (
-        <LearningDigest />
+      {practice || digest ? (
+        <Suspense
+          fallback={
+            <p className="help" role="status">
+              正在打开{practice ? '练习' : '学习日报'}…
+            </p>
+          }
+        >
+          {practice ? <PracticePage /> : <LearningDigest />}
+        </Suspense>
       ) : !active ? (
         <div className="surface portfolioEmpty">
           <DeskIllustration />

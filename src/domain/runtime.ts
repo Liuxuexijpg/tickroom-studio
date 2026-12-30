@@ -5,6 +5,7 @@ export interface Preferences {
   startOnLogin: boolean
   notifications: boolean
   hideDetails: boolean
+  reviewIdle: boolean
   autoCheck: boolean
 }
 export type Phase =

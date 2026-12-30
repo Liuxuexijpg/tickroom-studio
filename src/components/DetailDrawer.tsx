@@ -39,7 +39,11 @@ export function DetailDrawer() {
       </div>
       <div className="drawerBody">
         {drawer.kind === 'project' && p ? (
-          <ProjectDetails key={p.id} p={p} />
+          <ProjectDetails
+            key={p.id + (drawer.stage || '')}
+            p={p}
+            stage={drawer.stage}
+          />
         ) : room === 'work' ? (
           <>
             {active(w).map((p) => (

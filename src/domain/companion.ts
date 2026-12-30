@@ -11,6 +11,8 @@ export interface WidgetSummary {
   pending: number
 }
 export type DeskQuery =
+  | { kind: 'focusSegments' }
+  | { kind: 'idle'; range: import('./idle.ts').IdleRange }
   | { kind: 'dock'; hideDetails: boolean }
   | { kind: 'dockChange'; change: import('./dock.ts').DockChange }
   | { kind: 'summary'; hideDetails: boolean }

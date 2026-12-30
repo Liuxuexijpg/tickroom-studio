@@ -12,6 +12,7 @@ import { create } from 'zustand'
 import { unwrap, type StorageInfo } from '../domain/desktop'
 import { initialWorkspace, blankWorkspace } from '../domain/seed'
 import { setVaultIndex } from './vault'
+import { projectCheckmarks } from '../domain/knowledge'
 import { reconcile, canComplete } from '../domain/dependencies'
 import { trackDates } from '../domain/scheduling'
 import { replaceTask } from '../domain/taskList'
@@ -112,7 +113,11 @@ export const useWorkspace = create<Store>()((set, get) => ({
   data: start(),
   update: (change) => {
     const current = get().data
-    const next = reconcile(trackDates(current, change(current)))
+    const projected = reconcile(trackDates(current, change(current)))
+    const next =
+      projected.tasks !== current.tasks || projected.notes !== current.notes
+        ? projectCheckmarks(projected)
+        : projected
     if (next === current) return
     const data =
       next.tasks !== current.tasks || next.goals !== current.goals
@@ -368,7 +373,7 @@ export function setFocus(source: string, minutes: number) {
       : w,
   )
 }
-export function toggleFocus(source?: string, taskId?: string) {
+export function toggleFocus(source?: string, taskId?: string, budget?: number) {
   const w = useWorkspace.getState().data,
     t = w.timer
   const target = taskId || (t.phase === 'paused' ? t.taskId : undefined)
@@ -405,7 +410,9 @@ export function toggleFocus(source?: string, taskId?: string) {
       taskId: t.phase === 'paused' ? t.taskId : taskId,
       phase: 'running',
       started: Date.now(),
-      remaining: t.phase === 'paused' ? t.remaining : t.minutes * 60,
+      minutes: t.phase === 'paused' ? t.minutes : budget || t.minutes,
+      remaining:
+        t.phase === 'paused' ? t.remaining : (budget || t.minutes) * 60,
     },
   }))
   ui({ mode: 'today', drawer: null, dialog: null })

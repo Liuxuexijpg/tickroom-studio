@@ -160,9 +160,11 @@ export type StepChoice = Step & { selected: boolean }
 export function SplitDraft({
   task,
   choices,
+  expanded,
   edit,
 }: {
   task: Task
+  expanded?: boolean
   choices: StepChoice[]
   edit: (steps: StepChoice[]) => void
 }) {
@@ -177,7 +179,7 @@ export function SplitDraft({
     postponed: count,
   }
   return (
-    <details className="draftSteps">
+    <details className="draftSteps" open={expanded || undefined}>
       <summary>
         AI 拆小步{count >= 3 ? ' · 已顺延 ' + count + ' 次' : ''}
         {choices.some((x) => x.selected)

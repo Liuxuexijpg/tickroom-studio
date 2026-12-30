@@ -1,3 +1,4 @@
+import { LinkedChecks } from '../notes/VaultTodos'
 import { InboxButton } from '../worklog/DayDesk'
 import { Received } from './Waiting'
 import { byFollowDate, isWaiting, waitSummary } from '../../domain/waiting'
@@ -104,6 +105,7 @@ export function TaskPage() {
           </div>
         }
       />
+      <LinkedChecks />
       <section className="portfolioList" aria-label="我的任务">
         <div
           className="portfolioFilters"

@@ -1,3 +1,8 @@
+import {
+  checkLabel,
+  checkVersion,
+  type CheckReply,
+} from '../../src/domain/checkLines.ts'
 import { lstat, readdir } from 'node:fs/promises'
 import { digestReport } from '../../src/domain/learningDigest.ts'
 import { saveDigest, type ArchiveReceipt } from './digestArchive.ts'
@@ -6,6 +11,7 @@ import {
   directory,
   rootPath,
   withNote,
+  vaultCheckbox,
   previewNote,
   appendNote,
 } from '../../shared/vaultAccess.ts'
@@ -50,6 +56,13 @@ export const fileRequest = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ kind: z.literal('read'), file: relativeMarkdown }),
   z.strictObject({
+    kind: z.literal('checkbox'),
+    file: relativeMarkdown,
+    title: checkLabel,
+    done: z.boolean(),
+    version: checkVersion.optional(),
+  }),
+  z.strictObject({
     kind: z.literal('note'),
     item: insightSchema,
     write: z.boolean(),
@@ -61,6 +74,7 @@ export type FileResponse = {
   digest: ArchiveReceipt
   list: NoteList
   read: NoteText
+  checkbox: CheckReply
   preview: AppendPreview
   append: NoteResult
   note: NoteResult
@@ -168,6 +182,14 @@ export function localFiles({
           body: result.raw.replace(/^\uFEFF/, ''),
           modified: result.stat.mtimeMs,
         }))
+      case 'checkbox':
+        return vaultCheckbox(
+          await appendAccess(root, appendRoot),
+          r.file,
+          r.title,
+          r.done,
+          r.version,
+        )
       case 'preview':
         return previewNote(await appendAccess(root, appendRoot), r.file)
       case 'append':

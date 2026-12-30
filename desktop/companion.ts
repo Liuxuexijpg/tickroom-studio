@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
-import type { BrowserWindow } from 'electron'
+import { powerMonitor, type BrowserWindow } from 'electron'
+import { IdleDetector, idleLimit, type IdleRange } from '../src/domain/idle.ts'
 import { cloudTarget, matchesCloudWindow } from './cloud.ts'
 import { AssistantServer } from './assistantServer.ts'
 import { UsageCollector } from './usage.ts'
@@ -23,6 +24,7 @@ export function createCompanion(
   storage: LocalStorage,
   days: DaySettings,
   hidden: () => boolean,
+  idleEnabled: () => boolean,
   resume: (action: DayAction) => void,
   capture: () => void,
 ) {
@@ -114,6 +116,71 @@ export function createCompanion(
       web.send('companion:offer', ticket)
     })
   }
+
+  const detector = new IdleDetector()
+  let checking = false
+  let sleepAt = 0
+  const locked = () => {
+    if (idleEnabled() && !sleepAt) sleepAt = Date.now()
+  }
+  const resumed = () => {
+    if (!sleepAt) return
+    const start = sleepAt
+    sleepAt = 0
+    if (!idleEnabled()) return
+    const to = Date.now()
+    detector.reset()
+    if (to - start >= idleLimit) void checkRange({ from: start, to })
+  }
+  async function checkRange(range: IdleRange) {
+    const expected = scope()
+    if (stopped || checking || !idleEnabled()) return
+    checking = true
+    try {
+      // The renderer returns only time ranges; no titles or paths are needed.
+      const answer = await ask({ kind: 'focusSegments' })
+      if (
+        !answer.ok ||
+        !Array.isArray(answer.value) ||
+        scope() !== expected ||
+        !idleEnabled()
+      )
+        return
+      if (
+        !answer.value.some(
+          (row) =>
+            Array.isArray(row) && row[0] < range.to && row[1] > range.from,
+        )
+      )
+        return
+      await ask({ kind: 'idle', range })
+    } finally {
+      checking = false
+    }
+  }
+  function sample() {
+    if (stopped || sleepAt || !idleEnabled()) {
+      detector.reset()
+      return
+    }
+    try {
+      const range = detector.observe(
+        scope(),
+        Date.now(),
+        powerMonitor.getSystemIdleTime(),
+      )
+      if (range) void checkRange(range)
+    } catch {
+      detector.reset()
+    }
+  }
+  const monitor = setInterval(sample, 10000)
+  powerMonitor.on('suspend', locked)
+  powerMonitor.on('lock-screen', locked)
+  powerMonitor.on('resume', resumed)
+  powerMonitor.on('unlock-screen', resumed)
+  sample()
+
   const usage = new UsageCollector(profile, isolated)
   const agents = new AssistantServer(profile, scope, async (call) => {
     const reply = await ask({ kind: 'assistant', call })
@@ -157,6 +224,10 @@ export function createCompanion(
   void agents.start()
   function invalidate() {
     const changed = current !== scope()
+    if (changed || !idleEnabled()) {
+      detector.reset()
+      sleepAt = 0
+    }
     if (changed) {
       reset(lastHome)
       current = scope()
@@ -210,6 +281,11 @@ export function createCompanion(
     },
     dispose() {
       stopped = true
+      clearInterval(monitor)
+      powerMonitor.off('suspend', locked)
+      powerMonitor.off('lock-screen', locked)
+      powerMonitor.off('resume', resumed)
+      powerMonitor.off('unlock-screen', resumed)
       for (const cancel of requests) cancel()
       agents.dispose()
       trayDesk.dispose()

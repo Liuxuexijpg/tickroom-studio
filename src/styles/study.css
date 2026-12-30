@@ -498,3 +498,122 @@
     flex-basis: 100%;
   }
 }
+
+/* The home shortcut renders before the practice page is loaded. */
+.practiceLead {
+  width: 100%;
+  display: flex;
+  padding: 11px 13px;
+  border-radius: 12px;
+  gap: 11px;
+  text-align: left;
+  justify-content: flex-start;
+  background: light-dark(#f4f6ff, #1e2438);
+  color: var(--ink);
+  border: 1px solid light-dark(#dce2ff, #344060);
+  min-width: 0;
+}
+.practiceLead > i,
+.practiceFinish > span {
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: white;
+  background: #4661ca;
+  width: 35px;
+  height: 35px;
+  flex: none;
+}
+.practiceLead i .ic {
+  width: 22px;
+  height: 22px;
+}
+.practiceLead.learned > i {
+  background: var(--green);
+  color: var(--panel);
+}
+.practiceLead span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+}
+.practiceLead strong {
+  font-weight: 650;
+  font-size: 14px;
+}
+.practiceLead small {
+  font-size: 12px;
+  color: var(--sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.practiceLead > .ic {
+  color: var(--blue);
+}
+
+.studyViewTabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.studyViewTabs button {
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 8px 15px 11px;
+  gap: 7px;
+  color: var(--sub);
+  border-bottom: 2px solid transparent;
+  font-size: 14px;
+}
+.studyViewTabs button[aria-pressed='true'] {
+  color: var(--blue);
+  border-color: var(--blue);
+  font-weight: 650;
+}
+.studyViewTabs button:hover {
+  background: var(--pick);
+}
+.digestToday {
+  width: 100%;
+  min-height: 40px;
+  display: flex;
+  padding: 10px 12px;
+  color: var(--blue);
+  gap: 9px;
+  border-color: color-mix(in srgb, var(--blue) 20%, var(--line));
+  border-radius: 10px;
+}
+.digestToday span {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+}
+.digestToday small {
+  font-size: 12px;
+}
+@container (max-width:640px) {
+  .studyViewTabs {
+    margin-bottom: 12px;
+    gap: 3px;
+  }
+  .studyViewTabs button {
+    flex: 1;
+    white-space: nowrap;
+    font-size: 13px;
+    padding: 8px 3px;
+    gap: 4px;
+  }
+}
+@container (max-width:370px) {
+  .studyViewTabs button .ic {
+    display: none;
+  }
+}

@@ -106,7 +106,13 @@ function ReportEditor({
           </button>
         ))}
       </div>
-      <ReportDraft key={draftId} guard={guard} draftId={draftId} {...r} />
+      <ReportDraft
+        key={draftId}
+        guard={guard}
+        draftId={draftId}
+        project={type === 'stage' ? project : undefined}
+        {...r}
+      />
       {type !== 'stage' && (
         <details className="planAppendix">
           <summary>查看完整计划 · 不写入正文，不发送给模型</summary>
@@ -335,7 +341,11 @@ export function DialogHost() {
         ) : modal.kind === 'scheduleTask' ? (
           <ScheduleTask task={modal.task} day={modal.day} />
         ) : modal.kind === 'version' ? (
-          <Versions project={modal.project} node={modal.node} />
+          <Versions
+            project={modal.project}
+            node={modal.node}
+            version={modal.version}
+          />
         ) : modal.kind === 'handover' ? (
           <CloseStage project={modal.project} />
         ) : modal.kind === 'stagePlan' ? (

@@ -1,3 +1,4 @@
+import { offerIdle, resetIdle } from './IdleReview'
 import { applyDock, dockSummary, type DockChange } from '../../domain/dock'
 import { same } from '../../domain/cloud'
 import { currentValues } from '../../domain/operations'
@@ -75,6 +76,16 @@ function reply(q: DeskQuery): Answer | Promise<Answer> {
   const w = useWorkspace.getState().data
   const { rows } = useSuggestions.getState()
   const now = Date.now()
+  if (q.kind === 'focusSegments') {
+    const recent = w.sessions.slice(-64).map((s) => [s.start, s.end])
+    if (w.timer.started !== null)
+      recent.push([w.timer.started, w.timer.started + w.timer.remaining * 1000])
+    return { ok: true, value: recent }
+  }
+  if (q.kind === 'idle') {
+    offerIdle(q.range)
+    return { ok: true, value: true }
+  }
   if (q.kind === 'dock')
     return { ok: true, value: dockSummary(w, q.hideDetails) }
   if (q.kind === 'dockChange') return changeFromDock(q.change)
@@ -142,6 +153,7 @@ export function useCompanion() {
     }, 30000)
     return () => {
       off()
+      resetIdle()
       clearInterval(timer)
       remove()
     }

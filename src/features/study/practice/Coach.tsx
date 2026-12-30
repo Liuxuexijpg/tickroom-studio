@@ -1,3 +1,4 @@
+import { nextNoteName } from '../../../domain/knowledge'
 import { useState } from 'react'
 import { Icon } from '../../../components/Icon'
 import {
@@ -152,9 +153,7 @@ export function CoachView({
   function toNote() {
     let name = '学习 · ' + data.title
     update((w) => {
-      let n = 1
-      while (Object.hasOwn(w.notes, name))
-        name = '学习 · ' + data.title + ' (' + ++n + ')'
+      name = nextNoteName(w, '学习 · ' + data.title)
       return {
         ...w,
         notes: {

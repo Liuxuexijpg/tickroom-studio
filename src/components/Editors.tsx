@@ -16,6 +16,7 @@ import { workMarks } from '../domain/workCapture'
 import { TitleInput } from './TitleInput'
 import { splitHeading } from '../domain/heading'
 import { WaitingFields } from '../features/work/Waiting'
+import { referringNotes, templates, type Template } from '../domain/knowledge'
 import { waitingFor } from '../domain/waiting'
 import { same } from '../domain/cloud'
 import type { Waiting } from '../domain/model'
@@ -60,6 +61,7 @@ export function TaskEditor({
   practice: initialPractice,
   ai,
   enterWaiting,
+  split,
   insightId,
   fromInbox,
   id,
@@ -74,6 +76,7 @@ export function TaskEditor({
   quick?: boolean
   practice?: Task['practice']
   ai?: boolean
+  split?: boolean
   enterWaiting?: boolean
   insightId?: string
   fromInbox?: { id: string; expected: import('../domain/inbox').Thought }
@@ -157,6 +160,15 @@ export function TaskEditor({
           ? 'study'
           : 'work'
     const repeat = t?.followingId ? '' : (value(f, 'repeat') as Repeat | '')
+    if (
+      repeat &&
+      t &&
+      (t.vaultCheck ||
+        Object.values(w.knowledge || {}).some((n) =>
+          n.checks?.some((x) => x.task === t.id),
+        ))
+    )
+      return notify('请先解除笔记待办联动，再设为重复。')
     const keepSchedule = t?.repeat && repeat === t.repeat && onlyThis
     if (t?.repeat && !repeat && !confirm('停止后续重复？已完成的记录会保留。'))
       return
@@ -178,6 +190,7 @@ export function TaskEditor({
     )
       return notify('收件已在别处修改或移除，请关闭后核对。')
     const task: Task = {
+      vaultCheck: t?.vaultCheck,
       dependsOn: deps.length ? deps : undefined,
       plannedEnd:
         plan && value(f, 'plannedTime')
@@ -354,7 +367,12 @@ export function TaskEditor({
         !t.done &&
         !t.repeat &&
         t.status !== 'waiting' && (
-          <SplitDraft task={t} choices={steps} edit={pickSteps} />
+          <SplitDraft
+            task={t}
+            choices={steps}
+            edit={pickSteps}
+            expanded={split}
+          />
         )}
       {!!t?.workLog?.length && (
         <details className="workHistory">
@@ -399,15 +417,11 @@ export function TaskEditor({
       )}
       {t && (
         <div className="linkedItems">
-          {Object.entries(w.noteLinks || {})
-            .filter(
-              ([, link]) => link.taskId === t.id && link.projectId === t.source,
-            )
-            .map(([name]) => (
-              <button type="button" key={name} onClick={() => openNote(name)}>
-                {name}
-              </button>
-            ))}
+          {referringNotes(w, t.source, t.id).map((name) => (
+            <button type="button" key={name} onClick={() => openNote(name)}>
+              {name}
+            </button>
+          ))}
         </div>
       )}
       {!id && details && (
@@ -852,8 +866,17 @@ export function NoteEditor({ topic }: { topic?: string }) {
     e.preventDefault()
     const el = e.currentTarget.elements.namedItem('name') as HTMLInputElement,
       n = el.value.trim()
-    if (!n || n in Object.prototype || Object.hasOwn(w.notes, n)) {
-      el.setCustomValidity('请使用一个新的笔记名称')
+    if (
+      !n ||
+      n in Object.prototype ||
+      Object.hasOwn(w.notes, n) ||
+      w.knowledge?.[n]?.deleted
+    ) {
+      el.setCustomValidity(
+        w.knowledge?.[n]?.deleted
+          ? '同名笔记在回收站，请先恢复或换一个名称。'
+          : '请使用一个新的笔记名称',
+      )
       el.reportValidity()
       return
     }
@@ -864,7 +887,10 @@ export function NoteEditor({ topic }: { topic?: string }) {
           t.id === topic ? { ...t, notes: [...t.notes, n] } : t,
         ),
       }))
-    openNote(n)
+    openNote(
+      n,
+      String(new FormData(e.currentTarget).get('template')) as Template,
+    )
   }
   return (
     <form onSubmit={create}>
@@ -877,6 +903,16 @@ export function NoteEditor({ topic }: { topic?: string }) {
           onInput={(e) => e.currentTarget.setCustomValidity('')}
           autoFocus
         />
+      </label>
+      <label>
+        笔记模板
+        <select name="template" defaultValue="blank">
+          {Object.entries(templates).map(([key, row]) => (
+            <option key={key} value={key}>
+              {row.title}
+            </option>
+          ))}
+        </select>
       </label>
       <Actions />
     </form>

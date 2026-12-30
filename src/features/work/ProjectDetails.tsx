@@ -1,10 +1,12 @@
 import { FilesPanel } from './FilesPanel'
 import { PinProject, PlanTree } from './ProjectTree'
+import { PausedProject } from '../studio/Moment'
 import { ContinueProject } from '../worklog/Continuity'
 import { ExperienceSummary } from './Experience'
 import { insightTitle } from '../../domain/learning'
 import { ProgressSources, StepLink } from './ProjectBrief'
 import { waitSummary } from '../../domain/waiting'
+import { referringNotes } from '../../domain/knowledge'
 import { openNote } from '../notes/NotesPage'
 import { useState } from 'react'
 import { TaskFocus } from '../../components/TaskFocus'
@@ -30,11 +32,12 @@ import {
   ProjectCheckpoint,
 } from './ProjectActions'
 
-export function ProjectDetails({ p }: { p: Project }) {
+export function ProjectDetails({ p, stage }: { p: Project; stage?: string }) {
   const w = useWorkspace((s) => s.data)
   const [tab, setTab] = useState<
     'overview' | 'tasks' | 'acceptance' | 'structure' | 'files'
-  >('overview')
+  >(stage ? 'structure' : 'overview')
+  const linked = referringNotes(w, p.id)
   const stages = projectStages(p)
   const current = stages[p.stage]
   const stageIds = new Set(stages.map((s) => s.id))
@@ -59,6 +62,7 @@ export function ProjectDetails({ p }: { p: Project }) {
         <PinProject p={p} />
         <small>本周专注 {duration(minutesFor(w, p.id, true))}</small>
       </div>
+      <PausedProject p={p} />
       <div className="detailSwitcher" aria-label="项目详情视图">
         <button
           aria-pressed={tab === 'overview'}
@@ -94,7 +98,7 @@ export function ProjectDetails({ p }: { p: Project }) {
         </button>
       </div>
       {tab === 'files' && <FilesPanel p={p} key={p.id} />}
-      {tab === 'structure' && <PlanTree p={p} />}
+      {tab === 'structure' && <PlanTree p={p} focus={stage} />}
       {tab === 'overview' && (
         <>
           <ContinueProject project={p} />
@@ -250,27 +254,18 @@ export function ProjectDetails({ p }: { p: Project }) {
           <DeliveryHistory key={p.id} p={p} />
         </>
       )}
-      {tab === 'overview' &&
-        Object.entries(w.noteLinks || {}).some(
-          ([name, link]) =>
-            link.projectId === p.id && Object.hasOwn(w.notes, name),
-        ) && (
-          <section className="detailSection">
-            <h3>项目资料</h3>
-            <div className="linkedItems">
-              {Object.entries(w.noteLinks || {})
-                .filter(
-                  ([name, link]) =>
-                    link.projectId === p.id && Object.hasOwn(w.notes, name),
-                )
-                .map(([name]) => (
-                  <button key={name} onClick={() => openNote(name)}>
-                    {name}
-                  </button>
-                ))}
-            </div>
-          </section>
-        )}
+      {(tab === 'overview' || tab === 'files') && linked.length > 0 && (
+        <section className="detailSection">
+          <h3>关联笔记 · {linked.length}</h3>
+          <div className="linkedItems">
+            {linked.map((name) => (
+              <button key={name} onClick={() => openNote(name)}>
+                {name}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       <footer className="detailFooter">
         {p.archived ? (
           <button

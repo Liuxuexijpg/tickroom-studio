@@ -62,6 +62,7 @@ export function followUp(task: Task, today: string): Task | undefined {
     workLog: undefined,
     workStamps: undefined,
     practice: undefined,
+    vaultCheck: undefined,
     scheduledDue: undefined,
     dependsOn: undefined,
     dependencyHold: undefined,

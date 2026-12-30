@@ -8,6 +8,7 @@ export interface Snapshot {
 }
 const lists = ['tasks', 'goals', 'projects', 'topics', 'insights'] as const
 const maps = [
+  'knowledge',
   'templates',
   'operations',
   'inbox',
@@ -171,12 +172,37 @@ export function merge(
 ): Workspace | null {
   const local = changes(base, mine),
     other = changes(base, remote)
+  if (local.length && other.length && same(mine, remote)) return mine
   const lookup = new Map(other.map((c) => [ref(c), c]))
   // A note linked concurrently to a deleted or reassigned task needs review.
   for (const [links, rows] of [
     [local, other],
     [other, local],
   ]) {
+    for (const c of links) {
+      if (c.type !== 'map' || (c.field !== 'knowledge' && c.field !== 'notes'))
+        continue
+      if (
+        c.field === 'knowledge' &&
+        rows.some(
+          (o) =>
+            o.type === 'map' &&
+            (o.field === 'notes' || o.field === 'noteLinks') &&
+            o.id === c.id,
+        )
+      )
+        return null
+      const tasks = new Set(
+        mine.knowledge?.[c.id]?.checks?.map((row) => row.task) || [],
+      )
+      for (const r of remote.knowledge?.[c.id]?.checks || []) tasks.add(r.task)
+      if (
+        rows.some(
+          (o) => o.type === 'row' && o.field === 'tasks' && tasks.has(o.id),
+        )
+      )
+        return null
+    }
     // A new insight may be associated with a task that was concurrently moved or removed.
     for (const c of links) {
       if (c.type !== 'row' || c.field !== 'insights' || !c.value?.taskId)

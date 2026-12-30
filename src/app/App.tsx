@@ -2,12 +2,14 @@ import {
   SuggestionButton,
   useCompanion,
 } from '../features/worklog/AssistantInbox'
+import { useVaultSync } from '../features/notes/vaultSync'
 import { useObsidianConnection } from '../features/notes/useObsidian'
 import { lazy, Suspense } from 'react'
 import { cloud, useCloud } from '../store/cloud'
 import { openLocal } from '../domain/desktop'
 import { workBatch } from '../domain/workCapture'
 import { CloudBadge, OfflineNotice } from '../features/cloud/CloudGate'
+import { IdleReview } from '../features/worklog/IdleReview'
 import { NowDesk } from '../features/worklog/DayDesk'
 import { MobileToday, MobileTabs } from '../features/cloud/MobileToday'
 import { useDesktop, VersionBadge } from '../features/notes/DesktopSettings'
@@ -316,6 +318,7 @@ const WorkspaceView = memo(function WorkspaceView({
 })
 export default function App() {
   useObsidianConnection()
+  useVaultSync()
   // Only handle a fixed, local command after CloudGate has allowed access.
   // Never take note text, target accounts or submission instructions from a URL.
   useEffect(() => {
@@ -505,6 +508,7 @@ export default function App() {
       <main className="main">
         <div className="scroll" key={page + String(preview)}>
           {cloud && <OfflineNotice />}
+          {!preview && <IdleReview />}
           {preview && (page === 'settings' || page === 'family') ? (
             <section className="surface pad">
               <h2>联调示例</h2>

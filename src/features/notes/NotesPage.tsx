@@ -1,3 +1,6 @@
+import { NoteBody } from './NoteBody'
+import { Trash } from './NoteHistory'
+import { noteBody, type Template } from '../../domain/knowledge'
 import { useNoteAccess } from './useObsidian'
 import { Insights } from './Insights'
 import { CloudLauncher } from '../cloud/CloudLauncher'
@@ -11,6 +14,7 @@ import { useState } from 'react'
 import { ModelSettings } from '../ai/ModelSettings'
 import {
   openPractice,
+  notify,
   useWorkspace,
   useUI,
   ui,
@@ -18,12 +22,19 @@ import {
   navigate,
 } from '../../store/workspace'
 import { Panel, Heading } from '../../components/Common'
-export function openNote(name: string) {
+export function openNote(name: string, choice: Template = 'blank') {
   if (!name.trim() || name in Object.prototype || name.length > 110) return
+  const data = useWorkspace.getState().data
+  if (!Object.hasOwn(data.notes, name) && data.knowledge?.[name]?.deleted) {
+    navigate('notes')
+    ui({ library: 'internal' })
+    notify('这篇笔记在回收站中，可在笔记列表恢复。')
+    return
+  }
   update((w) =>
     Object.hasOwn(w.notes, name)
       ? w
-      : { ...w, notes: { ...w.notes, [name]: '# ' + name + '\n' } },
+      : { ...w, notes: { ...w.notes, [name]: noteBody(name, choice) } },
   )
   navigate('notes')
   ui({ note: name, library: 'internal' })
@@ -130,7 +141,7 @@ export function NotesPage() {
         <VaultSettings browse />
       ) : (
         <div className="noteLayout">
-          <Panel title="工作室笔记">
+          <Panel title="工作室笔记" className="noteFiles">
             <div className="pad">
               <input
                 aria-label="搜索笔记"
@@ -138,19 +149,22 @@ export function NotesPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
-              {Object.entries(notes)
-                .filter(([n, v]) =>
-                  (n + v).toLowerCase().includes(search.toLowerCase()),
-                )
-                .map(([n]) => (
-                  <button
-                    key={n}
-                    className={'file ' + (name === n ? 'on' : '')}
-                    onClick={() => ui({ note: n })}
-                  >
-                    {n}.md
-                  </button>
-                ))}
+              <div className="noteList">
+                {Object.entries(notes)
+                  .filter(([n, v]) =>
+                    (n + v).toLowerCase().includes(search.toLowerCase()),
+                  )
+                  .map(([n]) => (
+                    <button
+                      key={n}
+                      className={'file ' + (name === n ? 'on' : '')}
+                      onClick={() => ui({ note: n })}
+                    >
+                      {n}.md
+                    </button>
+                  ))}
+              </div>
+              <Trash />
             </div>
           </Panel>
           <Panel
@@ -172,76 +186,79 @@ export function NotesPage() {
             <div className="pad">
               {name && (
                 <>
-                  <div className="two">
-                    <label>
-                      关联项目
-                      <select
-                        value={project?.id || ''}
-                        onChange={(e) => bind(e.target.value)}
-                      >
-                        <option value="">无</option>
-                        {w.projects.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    {project && (
+                  <details className="notePrimary noteBlock">
+                    <summary>
+                      {project
+                        ? '主要归属 · ' +
+                          project.name +
+                          (task ? ' / ' + task.title : '')
+                        : '设置主要归属'}
+                    </summary>
+                    <div className="two">
                       <label>
-                        关联任务
+                        关联项目
                         <select
-                          value={task?.id || ''}
-                          onChange={(e) =>
-                            bind(project.id, e.target.value || undefined)
-                          }
+                          value={project?.id || ''}
+                          onChange={(e) => bind(e.target.value)}
                         >
-                          <option value="">项目资料</option>
-                          {w.tasks
-                            .filter((t) => t.source === project.id)
-                            .map((t) => (
-                              <option key={t.id} value={t.id}>
-                                {t.title}
-                              </option>
-                            ))}
+                          <option value="">无</option>
+                          {w.projects.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name}
+                            </option>
+                          ))}
                         </select>
                       </label>
-                    )}
-                  </div>
-                  <div className="actions">
-                    {project && (
-                      <button
-                        onClick={() =>
-                          ui({ drawer: { kind: 'project', id: project.id } })
-                        }
-                      >
-                        打开项目
-                      </button>
-                    )}
-                    {task && (
-                      <button
-                        onClick={() =>
-                          ui({ dialog: { kind: 'task', id: task.id } })
-                        }
-                      >
-                        打开任务
-                      </button>
-                    )}
-                  </div>
+                      {project && (
+                        <label>
+                          关联任务
+                          <select
+                            value={task?.id || ''}
+                            onChange={(e) =>
+                              bind(project.id, e.target.value || undefined)
+                            }
+                          >
+                            <option value="">项目资料</option>
+                            {w.tasks
+                              .filter((t) => t.source === project.id)
+                              .map((t) => (
+                                <option key={t.id} value={t.id}>
+                                  {t.title}
+                                </option>
+                              ))}
+                          </select>
+                        </label>
+                      )}
+                    </div>
+                    <div className="actions">
+                      {project && (
+                        <button
+                          onClick={() =>
+                            ui({ drawer: { kind: 'project', id: project.id } })
+                          }
+                        >
+                          打开项目
+                        </button>
+                      )}
+                      {task && (
+                        <button
+                          onClick={() =>
+                            ui({ dialog: { kind: 'task', id: task.id } })
+                          }
+                        >
+                          打开任务
+                        </button>
+                      )}
+                    </div>
+                  </details>
+                  <NoteBody name={name} key={name} />
                 </>
               )}
-              <textarea
-                disabled={!name}
-                className="editor"
-                aria-label="Markdown 正文"
-                value={text}
-                onChange={(e) =>
-                  update((w) => ({
-                    ...w,
-                    notes: { ...w.notes, [name]: e.target.value },
-                  }))
-                }
-              />
+              {!name && (
+                <div className="empty">
+                  新建一篇会议纪要、工作记录或学习笔记。也可以从回收站恢复。
+                </div>
+              )}
               {[
                 ['双链', links],
                 ['反向链接', back],

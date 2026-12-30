@@ -1,5 +1,6 @@
 import { EndDay } from '../studio/RightPanel'
 import { DayMenu } from '../worklog/DayDesk'
+import { Moment } from '../studio/Moment'
 import { PracticeLead } from '../study/practice/PracticeLead'
 import { DigestToday } from '../study/digest/DigestToday'
 import { InsightReminder } from '../notes/Insights'
@@ -194,6 +195,7 @@ export function MobileToday({ now }: { now: number }) {
         ))}
       {selected === today && <DayMenu phone />}
       {selected === today && <PracticeLead today={today} />}
+      {selected === today && <Moment now={now} />}
       {selected === today && <DayGuide today={today} />}
       {selected === today && <InsightReminder today={today} quickPlan />}
       {selected === today && finishFirst && <EndDay now={now} />}

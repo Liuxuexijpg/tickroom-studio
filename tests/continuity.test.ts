@@ -69,7 +69,7 @@ test('补记的工作按实际日归档，专注不叠加，避免重复项目�
   assert.equal(journalLines(old, day, day).length, 0)
   const copy = readBackup(JSON.stringify(exportBackup(after)))
   assert.equal(copy.tasks[0].workStamps?.[ref].minutes, 18)
-  assert.equal(format, '7')
+  assert.equal(format, '8')
   assert.ok(legacyLoss(copy, w))
 })
 test('补记已有任务保留截止日，重复任务仅本次有记录，停表只结算正在计时的片段', () => {

@@ -267,6 +267,11 @@ export function DesktopSettings() {
               </small>
             </div>
             <div>
+              <b>专注用时</b>
+              {toggle('reviewIdle', '离开电脑满 5 分钟，回来时核对用时')}
+              <small>
+                仅在此设备检测系统空闲时长。常用工作区有重叠的专注记录时才询问，确认后再扣除。
+              </small>
               <b>系统通知</b>
               {toggle(
                 'notifications',

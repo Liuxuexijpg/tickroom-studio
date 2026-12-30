@@ -241,9 +241,15 @@ export function insightFile(
 export function serializeNote(
   work: () => Promise<NoteResult>,
 ): Promise<NoteResult> {
-  const job = queue
-    .then(work)
-    .catch((): NoteResult => ({ status: 'unavailable' }))
-  queue = job.then(() => {})
+  return serializeVault(work).catch((): NoteResult => ({
+    status: 'unavailable',
+  }))
+}
+export function serializeVault<T>(work: () => Promise<T>): Promise<T> {
+  const job = queue.then(work)
+  queue = job.then(
+    () => {},
+    () => {},
+  )
   return job
 }

@@ -1,3 +1,4 @@
+import { nextNoteName } from '../../domain/knowledge'
 import { useState } from 'react'
 import { Icon } from '../../components/Icon'
 import { TaskFocus } from '../../components/TaskFocus'
@@ -32,6 +33,7 @@ import {
   toggleFocus,
   endFocus,
 } from '../../store/workspace'
+import { Moment } from '../studio/Moment'
 import { PracticeLead } from '../study/practice/PracticeLead'
 import { useConfirmedAction } from './commit'
 
@@ -141,10 +143,10 @@ function InboxLine({ id, entry }: { id: string; entry: Thought }) {
     void job.submit(
       (w) => {
         const data = amend(w, id, entry, action === 'edit' ? draft : undefined)
-        let title = '收件 · ' + entry.text.split('\n')[0].trim().slice(0, 60)
-        const base = title
-        let i = 1
-        while (Object.hasOwn(w.notes, title)) title = base + ' (' + ++i + ')'
+        const title = nextNoteName(
+          w,
+          '收件 · ' + entry.text.split('\n')[0].trim().slice(0, 60),
+        )
         if (action === 'note')
           data.notes = { ...data.notes, [title]: entry.text }
         return {
@@ -410,6 +412,7 @@ export function NowDesk({ now }: { now: number }) {
       <PocketInput />
       <DayMenu />
       {!active && <PracticeLead today={day} />}
+      {!active && <Moment now={now} />}
     </section>
   )
 }

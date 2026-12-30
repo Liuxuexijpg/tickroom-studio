@@ -1,3 +1,4 @@
+import { checkRequest, type CheckReply } from '../../src/domain/checkLines.ts'
 import { z } from 'zod'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import {
@@ -139,6 +140,38 @@ export function obsidianApi(
           version: input.version,
           item,
         }).catch(() => ({ status: 'unavailable' }))
+      },
+    )
+    scoped.post(
+      '/api/obsidian/check',
+      { bodyLimit: 4096 },
+      async (req, res): Promise<CheckReply | unknown> => {
+        const parsed = checkRequest.safeParse(req.body)
+        if (!parsed.success) return res.code(422).send({})
+        if (!configured) return res.code(404).send({})
+        const input = parsed.data
+        const workspace = (await data.load(1, -1))?.data
+        const task = workspace?.tasks.find((t) => t.id === input.taskId)
+        const ref = task?.vaultCheck
+        if (
+          !task ||
+          !ref ||
+          ref.key !== input.key ||
+          input.expected !== task.done ||
+          input.synced !== ref.synced ||
+          task.repeat ||
+          workspace?.projects.some((p) => p.id === task.source && p.archived)
+        )
+          return { status: 'changed' }
+        if (input.version && task.done === ref.synced)
+          return { status: 'changed' }
+        return files({
+          kind: 'checkbox',
+          file: ref.file,
+          title: ref.title,
+          done: task.done,
+          version: input.version,
+        }).catch((): CheckReply => ({ status: 'unavailable' }))
       },
     )
     scoped.post('/api/obsidian/note', { bodyLimit: 4096 }, async (req, res) => {

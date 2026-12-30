@@ -46,6 +46,7 @@ test('桌面偏好单独保存，不写密钥、绝对路径或 Windows 自启�
     closeToTray: true,
     notifications: true,
     hideDetails: true,
+    reviewIdle: false,
     autoCheck: true,
   })
   settings.change('notifications', false)

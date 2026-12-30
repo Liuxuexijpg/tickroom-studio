@@ -21,6 +21,15 @@ export function taskConflicts(
     if (
       !before ||
       !other ||
+      before.vaultCheck ||
+      other.vaultCheck ||
+      t.vaultCheck ||
+      Object.values(mine.knowledge || {}).some((n) =>
+        n.checks?.some((x) => x.task === t.id),
+      ) ||
+      Object.values(theirs.knowledge || {}).some((n) =>
+        n.checks?.some((x) => x.task === t.id),
+      ) ||
       before.followingId ||
       other.followingId ||
       t.followingId ||
@@ -64,6 +73,7 @@ export function taskConflicts(
 }
 
 const changesLabel = {
+  knowledge: '笔记引用与历史',
   templates: '项目流程模板',
   operations: '助手操作记录',
   inbox: '临时收件箱',

@@ -188,6 +188,51 @@ export async function obsidian({ desktop, android: p, snapshot, vault }) {
     await body.getByText('保留原有约定，逐项验证。').waitFor()
     await click(view, '上一篇')
     await body.locator('h1').filter({ hasText: '思考的习惯' }).waitFor()
+    if (page === desktop) {
+      const card = view.locator('.vaultTodos')
+      await card.locator('summary').first().click()
+      const link = '重新阅读 [[联调笔记]]'
+      const path = join(vault.root, '读书', '思考的习惯.md')
+      const original = readFileSync(path, 'utf8')
+      await card.getByLabel('选择笔记待办').selectOption(link)
+      await card.getByLabel('任务归属').selectOption('study')
+      await card.getByLabel('在本机自动核对这一行').check()
+      await click(card, '新建任务并联动')
+      await card.locator('.vaultLink').waitFor()
+      await saved(page)
+      await card.getByText('本机自动核对中', { exact: true }).waitFor()
+      await snapshot(page, 'v22-笔记待办')
+      await nav('任务清单')
+      const row = page.locator('.inboxRow').filter({ hasText: link })
+      await row.getByRole('checkbox').click()
+      await saved(page)
+      const synced = original.replace('- [ ] ' + link, '- [x] ' + link)
+      const until = Date.now() + 16000
+      while (readFileSync(path, 'utf8') !== synced && Date.now() < until)
+        await page.waitForTimeout(220)
+      assert.equal(readFileSync(path, 'utf8'), synced)
+      await saved(page)
+      const changed = original + '\n我的感悟，保持原文。'
+      writeFileSync(path, changed)
+      const controls = page.locator('.linkedChecks')
+      await controls.locator('summary').first().click()
+      await click(controls, '核对勾选')
+      await row.waitFor()
+      await controls.getByText(/已按笔记更新任务/).waitFor()
+      assert.equal(readFileSync(path, 'utf8'), changed)
+      await click(controls, '解除')
+      await click(controls, '确认解除，保留两端')
+      await controls.waitFor({ state: 'hidden' })
+      await saved(page)
+      assert.ok(
+        !(await page.evaluate(() =>
+          JSON.stringify([localStorage, sessionStorage]).includes(
+            '我的感悟，保持原文',
+          ),
+        )),
+      )
+      await nav('知识库')
+    }
     if (page === p) {
       await click(view, '目录')
       await target.waitFor()

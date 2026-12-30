@@ -12,6 +12,7 @@ export function PracticeLead({ today }: { today: string }) {
   const next = nextLesson(stats)
   if (!stats.settings.home || !next) return null
   const done = stats.todayDone
+  const review = stats.due.some((l) => l.id === next.id)
   return (
     <button
       className={'practiceLead' + (done ? ' learned' : '')}
@@ -21,7 +22,15 @@ export function PracticeLead({ today }: { today: string }) {
         <Icon name={done ? 'check' : 'study'} />
       </i>
       <span>
-        <strong>{done ? '今天学过了' : '只答一道 · 约 1 分钟'}</strong>
+        <strong>
+          {done
+            ? '今天学过了'
+            : stats.returning
+              ? '回来答一道 · 约 1 分钟'
+              : review
+                ? '回忆一道 · 约 1 分钟'
+                : '只答一道 · 约 1 分钟'}
+        </strong>
         <small>
           {done
             ? '回看今天的练习'

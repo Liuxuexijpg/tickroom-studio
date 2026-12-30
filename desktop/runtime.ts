@@ -137,6 +137,7 @@ export function attachDesktop(
     storage,
     days,
     () => preferences.value.hideDetails,
+    () => preferences.value.reviewIdle,
     (action) => void resume(action),
     () => open({ kind: 'workCapture', target: days.home }),
   )

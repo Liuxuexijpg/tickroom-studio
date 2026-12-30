@@ -2,6 +2,8 @@ import { useEffect, useState, useRef } from 'react'
 import { Icon } from '../../../components/Icon'
 import {
   coachContext,
+  previousAttempt,
+  recallMessage,
   courseNames,
   recordAnswer,
   resultNames,
@@ -141,6 +143,7 @@ export function Question({
   const [shown, show] = useState(false)
   const [draft, write] = useState('')
   const [ask, explore] = useState(false)
+  const [compare, include] = useState('')
   const [map, openMap] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -151,6 +154,10 @@ export function Question({
   const starKey = 'star:' + lesson.id
   const star = useWorkspace((s) => s.data.practice?.[starKey])
   const result = answered?.[1]
+  const previous = result ? previousAttempt(stats, result) : undefined
+  const key = previous
+    ? JSON.stringify([previous.at, previous.response, previous.result])
+    : undefined
   const wrong = result?.result === 'again'
   const recorded = result && result.date !== dateKey()
   const label = result
@@ -159,9 +166,11 @@ export function Question({
       : wrong
         ? '今天已完成 · 下次再练'
         : '今天已完成'
-    : prior && prior.next <= dateKey()
-      ? '到时候了，试着回忆'
-      : '只答一道 · 约 1 分钟'
+    : stats.returning
+      ? '不用补课 · 只答一道'
+      : prior && prior.next <= dateKey()
+        ? '回忆一道 · 约 1 分钟'
+        : '只答一道 · 约 1 分钟'
   const duration = result ? dayGap(result.next) : 0
   function submit(response: string, value: Outcome = 'good') {
     if (locked || result) return
@@ -318,6 +327,16 @@ export function Question({
                 : '对照要点'}
             </h3>
             <p>{lesson.explanation}</p>
+            {previous && (
+              <details className="recallCompare">
+                <summary>{recallMessage(lesson, previous, result)}</summary>
+                <p>
+                  {previous.date}　{previous.response || '口头作答'} ·{' '}
+                  {resultNames[previous.result]}
+                </p>
+                {previous.note && <p>上次的心得　{previous.note}</p>}
+              </details>
+            )}
             <small>
               {recorded
                 ? '作答于 ' + result.date
@@ -342,6 +361,7 @@ export function Question({
               aria-expanded={ask}
               onClick={() => {
                 explore(!ask)
+                include('')
                 if (!ask) openMap(false)
                 requestAnimationFrame(() =>
                   panel.current?.scrollIntoView({ block: 'start' }),
@@ -367,14 +387,31 @@ export function Question({
           </div>
           {map && <LogicMap title={lesson.title} branches={lesson.branches} />}
           {ask && (
-            <Coach
-              value={coachContext(stats.settings, lesson, result)}
-              origin={lesson.title}
-              subject={lesson.course}
-              attempt={answered}
-              track={activeTrack}
-              onDrill={onDrill}
-            />
+            <>
+              {previous?.response && key && (
+                <label className="comparePrompt">
+                  <input
+                    type="checkbox"
+                    checked={compare === key}
+                    onChange={(e) => include(e.target.checked ? key : '')}
+                  />
+                  对比上次作答（额外发送上次回答与结果，不含心得）
+                </label>
+              )}
+              <Coach
+                value={coachContext(
+                  stats.settings,
+                  lesson,
+                  result,
+                  compare === key ? previous : undefined,
+                )}
+                origin={lesson.title}
+                subject={lesson.course}
+                attempt={answered}
+                track={activeTrack}
+                onDrill={onDrill}
+              />
+            </>
           )}
         </>
       )}

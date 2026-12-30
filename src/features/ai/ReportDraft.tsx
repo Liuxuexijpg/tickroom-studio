@@ -27,18 +27,21 @@ export function downloadReport(title: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 30000)
 }
 
+import { ReportQuotes } from '../notes/NoteHistory'
 export type ReportGuard = RefObject<((go: () => void) => void) | null>
 export function ReportDraft({
   title,
   body,
   guard,
   draftId,
+  project,
   history = false,
 }: {
   title: string
   body: string
   guard: ReportGuard
   draftId: string
+  project?: string
   history?: boolean
 }) {
   const previous = useWorkspace((s) => s.data.reportDrafts?.[draftId])
@@ -243,6 +246,15 @@ export function ReportDraft({
                 ? title
                 : '根据工作区记录生成，可直接修改'}
       </div>
+      {project && !saving && (
+        <ReportQuotes
+          project={project}
+          insert={(value) => {
+            request.cancel()
+            setDraft(text.trimEnd() + '\n\n' + value + '\n')
+          }}
+        />
+      )}
       <label>
         报告正文
         <textarea

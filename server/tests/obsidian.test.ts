@@ -119,6 +119,7 @@ test('主库只向机主返回可见 Markdown，目录隔离和单条归档经�
     ['obsidian/note', {}],
     ['obsidian/preview', { file: example }],
     ['obsidian/append', {}],
+    ['obsidian/check', {}],
   ] as const) {
     assert.equal((await req(path, '', request)).statusCode, 401)
     assert.equal((await req(path, guest, request)).statusCode, 403)
@@ -334,4 +335,97 @@ test('主库只向机主返回可见 Markdown，目录隔离和单条归档经�
   assert.equal(final.split('先做一件小事').length, 2)
   assert.equal(await readFile(join(root, 'read.MD'), 'utf8'), 'another')
   assert.equal((await readdir(directory)).length, 1)
+
+  const label = '复习关键路径 🌿'
+  const binding = {
+    file: example,
+    key: randomUUID(),
+    synced: false,
+    title: label,
+  }
+  const sample =
+    '\uFEFF---\r\ntags: 复盘\r\n---\r\n感悟与标点 🧭\r\n- [ ] ' +
+    label +
+    '\r\n- [ ] 另一件事\r\n'
+  await writeFile(join(root, example), sample)
+  const box = {
+    taskId: randomUUID(),
+    key: binding.key,
+    expected: true,
+    synced: false,
+  }
+  const check = async (changes = {}) =>
+    (await req('obsidian/check', owner, { ...box, ...changes })).json()
+  assert.equal((await check()).status, 'changed')
+  const row = {
+    id: box.taskId,
+    title: '复习',
+    area: 'study',
+    source: 'study',
+    status: 'todo',
+    done: true,
+    due: '',
+    priority: 'medium',
+    vaultCheck: binding,
+  }
+  const result = await req(
+    'workspace',
+    owner,
+    {
+      revision: 7,
+      operation: randomUUID(),
+      patch: [{ type: 'row', field: 'tasks', id: box.taskId, value: row }],
+    },
+    'PATCH',
+  )
+  assert.equal(result.statusCode, 200, result.body)
+  assert.equal((await check({ expected: false })).status, 'changed')
+  assert.equal((await check({ key: randomUUID() })).status, 'changed')
+  assert.equal(
+    (await req('obsidian/check', owner, { ...box, file: 'else.md' }))
+      .statusCode,
+    422,
+  )
+  const read = await check()
+  assert.equal(read.status, 'ready')
+  assert.equal(read.done, false)
+  assert.ok(!JSON.stringify(read).includes('感悟'))
+  await appendFile(join(root, example), '移动端续写')
+  assert.equal((await check({ version: read.version })).status, 'changed')
+  assert.equal(
+    await readFile(join(root, example), 'utf8'),
+    sample + '移动端续写',
+  )
+  const write = { version: (await check()).version }
+  assert.equal((await check(write)).status, 'written')
+  assert.equal(
+    await readFile(join(root, example), 'utf8'),
+    sample.replace('- [ ]', '- [x]') + '移动端续写',
+  )
+  assert.equal((await check(write)).status, 'changed')
+  assert.equal((await check()).done, true)
+  await appendFile(join(root, example), '\r\n- [ ] ' + label)
+  assert.equal((await check()).status, 'missing')
+  await writeFile(join(root, example), '新标题')
+  assert.equal((await check()).status, 'missing')
+  const request = {
+    kind: 'checkbox' as const,
+    file: example,
+    title: label,
+    done: true,
+  }
+  await assert.rejects(localFiles({ root })(request))
+  await assert.rejects(localFiles({ root, appendRoot: temp })(request))
+  for (const file of [
+    'alias/other.md',
+    'hard.md',
+    '../outside.md',
+    '.obsidian/private.md',
+  ]) {
+    const reply = await localFiles({ root, appendRoot: root })({
+      ...request,
+      file,
+    })
+    assert.equal(reply.status, 'unavailable')
+  }
 })

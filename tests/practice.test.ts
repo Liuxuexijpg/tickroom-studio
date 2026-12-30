@@ -13,6 +13,8 @@ import {
   additions,
   cardsFromCoach,
   coachContext,
+  previousAttempt,
+  recallMessage,
   importStudy,
   nextLesson,
   practiceDays,
@@ -103,6 +105,37 @@ test('跨月间隔、连续刷题不跳级、错误优先复习以及中断后�
   )
   assert.equal(nextLesson(repeated)?.course, 'en')
   assert.equal(st.latest.get(first.id)?.result, 'again')
+})
+test('重练能看到真实变化，发送上次回答需显式选择且排除心得和其它练习', () => {
+  const earlier = {
+    ...attempt,
+    at: attempt.at - 86400000,
+    date: '2027-01-30',
+    response: '旧回答',
+    result: 'again' as const,
+    note: '旧心得',
+  }
+  const later = { ...attempt, at: attempt.at + 1 }
+  const stats = practiceStats(
+    { a: earlier, b: attempt, c: later },
+    '2027-02-20',
+  )
+  assert.equal(stats.returning, true)
+  assert.equal(previousAttempt(stats, attempt)?.response, '旧回答')
+  assert.equal(previousAttempt(stats, earlier), undefined)
+  assert.ok(recallMessage(first, earlier, attempt).includes('这次答对了'))
+  assert.ok(
+    recallMessage(first, { ...earlier, result: 'good' }, attempt).includes(
+      '隔了 1 天',
+    ),
+  )
+  const shot = (v?: typeof attempt) =>
+    JSON.stringify(coachContext(preferences(), first, attempt, v))
+  assert.ok(!shot().includes('旧回答'))
+  assert.ok(shot(earlier).includes('旧回答'))
+  assert.ok(!shot(earlier).includes('旧心得'))
+  assert.ok(!shot({ ...earlier, lesson: '不同题目' }).includes('旧回答'))
+  assert.ok(!shot({ ...earlier, at: attempt.at + 1 }).includes('旧回答'))
 })
 test('AI 只使用本题材料，不含心得。严格解析总结与回忆题，异常格式不写入', () => {
   const context = coachContext(preferences(), first, {

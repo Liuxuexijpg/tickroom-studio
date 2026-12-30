@@ -5,6 +5,7 @@ import type {
   NoteList,
   NoteText,
 } from '../../domain/insightArchive'
+import { VaultTodos } from '../notes/VaultTodos'
 import { VaultTree, group, noteLabel as title } from './VaultTree'
 import { linkedFile } from '../../domain/library'
 import { noteUrl, validVault } from '../../domain/obsidian'
@@ -117,6 +118,7 @@ export function ServerLibrary({ connection }: { connection: NoteConnection }) {
         {current ? (
           <LibraryArticle
             key={current}
+            checks={!!connection.canAppend}
             file={current}
             vault={vault}
             follow={follow}
@@ -129,7 +131,8 @@ export function ServerLibrary({ connection }: { connection: NoteConnection }) {
             <Icon name="book" />
             <h2>选择一篇笔记阅读</h2>
             <p>
-              点开文件夹，选择笔记后才读取正文。这里仅供阅读，正文不会交给 AI。
+              选择一篇笔记阅读。已授权的待办可核对勾选，提炼练习前可选择发送给
+              AI 的片段。
             </p>
             {connection.canWrite && (
               <small>新建随手记会默认写入「{connection.folder}」</small>
@@ -143,6 +146,7 @@ export function ServerLibrary({ connection }: { connection: NoteConnection }) {
 
 function LibraryArticle({
   file,
+  checks,
   vault,
   follow,
   back,
@@ -150,6 +154,7 @@ function LibraryArticle({
   close,
 }: {
   file: string
+  checks: boolean
   vault?: string
   follow: (href: string) => void
   back: () => void
@@ -164,21 +169,30 @@ function LibraryArticle({
   useEffect(() => {
     let active = true
     setProblem('')
-    load(undefined)
+    // Keep the selected note and its disclosure state while refreshing.
     void api<NoteText>('obsidian/read', 'POST', { file })
       .then((value) => {
         if (active) load(value)
       })
       .catch(() => {
-        if (active)
+        if (active) {
+          load(undefined)
           setProblem(
             '未能读取正文。请检查网络、文件是否移动，以及是否为 1 MB 以内的 UTF-8 Markdown。',
           )
+        }
       })
     return () => {
       active = false
     }
   }, [file, revision])
+  useEffect(() => {
+    const refresh = (e: Event) => {
+      if ((e as CustomEvent).detail === file) reload((r) => r + 1)
+    }
+    window.addEventListener('tickroom:checkbox', refresh)
+    return () => window.removeEventListener('tickroom:checkbox', refresh)
+  }, [file])
   const large = (note?.body.length || 0) > 160000
   return (
     <div className="libraryArticle">
@@ -232,9 +246,10 @@ function LibraryArticle({
               new Date(note.modified).toLocaleString('zh-CN', {
                 hour12: false,
               })}
-          　·　只读
+          　·　正文只读
         </small>
       </div>
+      {note && checks && !large && <VaultTodos file={file} body={note.body} />}
       {problem ? (
         <p className="help readerWarning" role="alert">
           {problem}

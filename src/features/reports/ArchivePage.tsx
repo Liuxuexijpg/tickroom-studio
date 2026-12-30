@@ -1,3 +1,4 @@
+import { Heatmap } from './Heatmap'
 import { cloud } from '../../store/cloud'
 import { vaultName, noteUrl } from '../../domain/obsidian'
 import { downloadReport } from '../ai/ReportDraft'
@@ -62,6 +63,7 @@ export function ArchivePage() {
           </div>
         }
       />
+      <Heatmap />
       {!!Object.keys(w.reportDrafts || {}).length && (
         <Panel title="继续写报告">
           {Object.entries(w.reportDrafts || {})

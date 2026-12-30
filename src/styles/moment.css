@@ -1,0 +1,367 @@
+.moment {
+  margin: 9px 0 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  min-width: 0;
+  font-size: 13px;
+  text-align: left;
+}
+.momentRail,
+.momentRail b,
+.momentActions,
+.hintToggle,
+.snoozed {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.momentRail {
+  padding: 8px 9px;
+  flex-wrap: wrap;
+}
+.momentRail b {
+  font-size: 13px;
+  margin-right: auto;
+  white-space: nowrap;
+}
+.momentRail .ic {
+  height: 15px;
+  width: 15px;
+  color: var(--blue);
+}
+.momentRail button,
+.hintToggle {
+  padding: 5px 7px;
+  font-size: 12px;
+  border: 0;
+  background: var(--soft);
+  border-radius: 6px;
+  color: var(--sub);
+  box-shadow: none;
+  min-height: 28px;
+}
+.momentRail button {
+  min-width: 32px;
+  font: 600 12px var(--mono);
+}
+.momentRail button[aria-pressed='true'],
+.momentRail button:hover {
+  background: var(--pick);
+  color: var(--blue);
+}
+.moment small {
+  font-size: 12px;
+  color: var(--mut);
+  display: block;
+  overflow-wrap: anywhere;
+}
+.momentPick,
+.momentHint {
+  border-top: 1px solid var(--line);
+  padding: 12px 13px;
+  line-height: 1.65;
+}
+.momentPick {
+  background: var(--rail);
+  border-radius: 0 0 10px 10px;
+}
+.momentPick > .link,
+.momentHint > .link {
+  display: block;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  padding: 3px 0;
+}
+.momentPick > .link.blue,
+.momentHint > .link.blue {
+  font-size: 13px;
+}
+.momentPick p {
+  margin: 0 0 3px;
+  color: var(--sub);
+}
+.hintToggle {
+  width: 100%;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 11px 11px;
+  background: transparent;
+  text-align: left;
+  padding: 8px 12px;
+  justify-content: space-between;
+  color: var(--amber);
+}
+.hintToggle .ic {
+  width: 14px;
+  height: 14px;
+}
+.hintToggle[aria-expanded='true'] .ic {
+  transform: rotate(90deg);
+}
+.momentActions {
+  flex-wrap: wrap;
+  margin: 5px 0 0;
+  gap: 10px;
+}
+.momentActions button {
+  font-size: 13px;
+  padding: 6px 9px;
+}
+.momentActions .link {
+  padding: 2px;
+}
+.momentActions input {
+  max-width: 100%;
+  min-width: 0;
+}
+.snoozed {
+  font-size: 13px;
+  color: var(--sub);
+  margin: 6px 0;
+  flex-wrap: wrap;
+}
+.nowDesk .moment {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+}
+.nowDesk .momentRail {
+  justify-content: center;
+  gap: 12px;
+}
+.nowDesk .momentRail b {
+  margin-right: 8px;
+}
+.heatLayout {
+  display: grid;
+  grid-template-columns: minmax(270px, 1fr) minmax(230px, 1.15fr);
+  align-items: start;
+  gap: clamp(18px, 4vw, 58px);
+  padding: 18px 22px;
+}
+.heatLayout section {
+  min-width: 0;
+}
+.heatLayout section:first-child {
+  max-width: 490px;
+}
+.heatTotals,
+.heatLegend,
+.heatDetail header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.heatTotals strong {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.4px;
+}
+.heatLayout small {
+  font-size: 12px;
+  color: var(--mut);
+}
+.heatAxis {
+  margin: 12px 0 7px;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  grid-template-rows: 22px auto;
+}
+.heatDays {
+  grid-column: 1;
+  grid-row: 2;
+  display: grid;
+  grid-template-rows: repeat(7, 1fr);
+  align-items: center;
+  gap: 3px;
+}
+.heatDays small {
+  font-size: 10px;
+  line-height: 1;
+}
+.heatMonths,
+.heatGrid {
+  display: grid;
+  grid-column: 2;
+  gap: clamp(2px, 0.5vw, 5px);
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+}
+.heatMonths {
+  grid-row: 1;
+  font-size: 11px;
+  color: var(--mut);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.heatMonths span {
+  overflow: visible;
+}
+.heatGrid {
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, 1fr);
+  grid-row: 2;
+}
+.heatGrid button,
+.heatLegend i {
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 1;
+  display: block;
+  box-shadow: none;
+  padding: 0;
+  border-radius: clamp(2px, 0.35vw, 5px);
+  border: none;
+}
+.heatGrid button[aria-pressed='true'] {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.heatGrid button:hover {
+  box-shadow: inset 0 0 0 2px var(--blue);
+}
+.heatLegend {
+  justify-content: flex-end;
+  gap: 4px;
+}
+.heatLegend i {
+  width: 11px;
+  border-radius: 2px;
+}
+.heatmap [data-shade='0'] {
+  background: var(--soft);
+}
+.heatmap [data-shade='1'] {
+  background: #cce3ff;
+}
+.heatmap [data-shade='2'] {
+  background: #86b6fa;
+}
+.heatmap [data-shade='3'] {
+  background: #477de3;
+}
+.heatmap [data-shade='4'] {
+  background: #234ab4;
+}
+[data-theme='dark'] .heatmap [data-shade='1'] {
+  background: #233962;
+}
+[data-theme='dark'] .heatmap [data-shade='2'] {
+  background: #335692;
+}
+[data-theme='dark'] .heatmap [data-shade='3'] {
+  background: #517cce;
+}
+[data-theme='dark'] .heatmap [data-shade='4'] {
+  background: #99baff;
+}
+.heatStats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 15px 0 10px;
+}
+.heatStats span {
+  color: var(--sub);
+  font-size: 12px;
+}
+.heatStats b {
+  display: block;
+  color: var(--ink);
+  font-size: 18px;
+  margin-bottom: 3px;
+}
+.heatList {
+  display: grid;
+  gap: 7px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  max-height: 130px;
+  overflow: auto;
+}
+.heatList .link {
+  display: flex;
+  gap: 8px;
+  text-align: left;
+  white-space: normal;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.heatList .link i {
+  font-style: normal;
+  color: var(--green);
+}
+.heatDetail > .link {
+  margin-top: 10px;
+  display: block;
+}
+.heatDetail p {
+  color: var(--mut);
+}
+@media (max-width: 735px) {
+  .heatLayout {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 14px;
+  }
+  .heatLayout section:first-child {
+    width: 100%;
+    max-width: none;
+  }
+  .heatmap .panelTop {
+    flex-wrap: wrap;
+  }
+  .heatmap .seg button {
+    font-size: 13px;
+    min-height: 32px;
+  }
+  .heatDetail {
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .momentRail button {
+    min-width: 37px;
+    min-height: 33px;
+    font-size: 13px;
+  }
+  .nowDesk .momentRail {
+    gap: 6px;
+  }
+}
+
+.idleReview {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--amber);
+  background: var(--panel);
+  box-shadow: var(--sh);
+  border-radius: 10px;
+  margin: 0 0 14px;
+}
+.idleReview > div:first-child {
+  flex: 1;
+  min-width: min(240px, 100%);
+}
+.idleReview small {
+  display: block;
+  margin-top: 3px;
+  color: var(--sub);
+  line-height: 1.55;
+}
