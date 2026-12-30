@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>刻间 · 悬浮工作台</title>
+    <link rel="stylesheet" href="./assets/capsule.css" />
+    <script defer src="./assets/capsule.js"></script>
+  </head>
+  <body>
+    <header>
+      <img alt="" src="./hourglass.svg" width="20" height="20" />
+      <div>
+        <strong id="line">刻间工作室</strong
+        ><span id="detail">正在连接工作区</span>
+      </div>
+      <button type="button" data-act="focus" title="打开专注计时" id="focus">
+        专注
+      </button>
+      <button
+        type="button"
+        data-act="dismiss"
+        aria-label="关闭悬浮工作台"
+        title="关闭，可从托盘和本机设置重新开启"
+      >
+        ×
+      </button>
+    </header>
+    <nav>
+      <button data-act="studio" title="进入常用工作区">今日</button>
+      <button data-act="insight">随手记</button>
+      <button data-act="extraWork">补记</button>
+      <button data-act="workCapture" title="打开本机工作记录，整理到常用工作区">
+        整理
+      </button>
+      <button data-act="assistantInbox" id="inbox">建议</button>
+    </nav>
+  </body>
+</html>

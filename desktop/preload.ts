@@ -1,9 +1,16 @@
 import type { RuntimeState, RuntimeIntent } from '../src/domain/runtime.ts'
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import { deskReceiver } from './deskPreload.ts'
 import type { Desktop } from '../src/domain/desktop.ts'
 
 // The page gets a fixed set of operations. Paths are selected by native dialogs in main.
 const bridge: Desktop = {
+  onDeskRequest: deskReceiver(() => 'local'),
+  companion: () => ipcRenderer.invoke('companion:info'),
+  widget: (v) => ipcRenderer.invoke('companion:widget', v),
+  assistant: (client, allow) =>
+    ipcRenderer.invoke('companion:assistant', client, allow),
+  usage: (change) => ipcRenderer.invoke('companion:usage', change),
   scanWork: (query) => ipcRenderer.invoke('work:scan', query),
   workDestinations: () => ipcRenderer.invoke('work:destinations'),
   sendWork: (origin, batch) => ipcRenderer.invoke('work:send', origin, batch),

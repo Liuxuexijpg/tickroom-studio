@@ -3,9 +3,10 @@ import { reviewProblem, changedDecision, receipt } from './delivery.ts'
 import { same } from './cloud.ts'
 
 export const workspaceLimit = 8 * 1024 * 1024
-export const format = '2'
+export const format = '3'
 function extendedProject(p: Project) {
   return !!(
+    p.returnPoint ||
     p.receipts?.length ||
     p.dueChanges?.length ||
     p.milestones?.some(
@@ -27,6 +28,7 @@ export function extendedWorkspace(w: Workspace) {
 }
 function extendedTask(t: Task) {
   return !!(
+    t.workStamps ||
     t.practice ||
     t.mutedInFamily ||
     t.followingId ||

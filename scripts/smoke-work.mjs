@@ -11,6 +11,28 @@ const home = join(root, 'agent-fixtures')
 const at = new Date()
 at.setHours(10, 30, 0, 0)
 const timestamp = at.toISOString()
+const day = [
+  at.getFullYear(),
+  String(at.getMonth() + 1).padStart(2, '0'),
+  String(at.getDate()).padStart(2, '0'),
+].join('-')
+writeFileSync(
+  join(root, 'app-time.json'),
+  JSON.stringify({
+    enabled: false,
+    paused: false,
+    hidden: [],
+    days: [
+      {
+        day,
+        apps: [
+          { app: 'code', seconds: 1500 },
+          { app: 'obsidian', seconds: 480 },
+        ],
+      },
+    ],
+  }),
+)
 const fixture = (file, ...events) => {
   const path = join(home, file)
   mkdirSync(dirname(path), { recursive: true })
@@ -217,11 +239,26 @@ try {
   assert.equal(await read(), null)
   assert.equal((await calls()).length, 1)
   assert.equal(await panel.locator('.workClip input:checked').count(), 2)
+  await panel.locator('.usageClues summary').click()
+  await panel.getByLabel('给 DeepSeek 附带 VS Code 用时').check()
+  await panel.locator('.usageClues summary').click()
+  assert.ok(
+    (await panel.locator('.chosenApps').innerText()).includes(
+      'VS Code 25 分钟',
+    ),
+  )
   await click('发送给 DeepSeek')
   await panel.locator('.workChoice').first().waitFor()
   const payload = (await calls())[1][1].content
-  assert.equal(payload, (await calls())[0][1].content)
-  assert.equal(JSON.parse(payload).length, 2)
+  const first = JSON.parse((await calls())[0][1].content)
+  assert.ok(Array.isArray(first))
+  assert.equal(first.length, 2)
+  assert.ok(!JSON.stringify(first).includes('VS Code'))
+  assert.deepEqual(JSON.parse(payload).工作片段, first)
+  assert.deepEqual(JSON.parse(payload).软件用时, [
+    { 应用: 'VS Code', 当天分钟: 25 },
+  ])
+  assert.ok(!payload.includes('Obsidian'))
   assert.ok(
     !/demoShouldNotAppear|周末|internal-only|备选路线|codex|only-used-in/.test(
       payload,

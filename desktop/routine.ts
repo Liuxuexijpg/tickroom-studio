@@ -48,6 +48,9 @@ export class DaySettings {
       this.warning = '无法读取原启动偏好，请重新选择工作区和开工提醒。'
     }
   }
+  get owner() {
+    return this.saved.home?.owner
+  }
   get home() {
     return this.saved.home?.origin
   }

@@ -458,7 +458,7 @@ function CloudDesktop() {
         )}
         <button onClick={() => void openLocal('studio')}>打开本机工作区</button>
         <button onClick={() => void openLocal('settings')}>
-          开工与收工提醒
+          桌面提醒与助手设置
         </button>
       </div>
       {error && <span className="red">{error}</span>}

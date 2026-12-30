@@ -1,0 +1,494 @@
+.continuityForm,
+.continuityForm fieldset,
+.continuityForm details[open] {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  color: var(--sub);
+}
+.continuityForm label,
+.continuityPair {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+.continuityForm label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.continuityForm :is(textarea, input, select) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  color: var(--ink);
+  font-weight: 400;
+  resize: vertical;
+  line-height: 1.55;
+}
+.continuityForm :is(small, summary),
+.returnStrip small,
+.handoffNote small {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--mut);
+}
+.continuityForm details,
+.continuityForm details[open] {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.continuityForm details label {
+  margin-top: 9px;
+}
+.continuityForm summary {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--blue);
+}
+.continuityForm summary,
+.returnStrip summary,
+.companionOptions summary,
+.assistantInbox summary,
+.usageClues summary,
+.focusHints summary {
+  cursor: pointer;
+}
+.continuityPair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.workChips,
+.usagePeriods,
+.emptyHandoff,
+.usagePick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+}
+.workChips button,
+.usagePeriods button {
+  padding: 6px 13px;
+  font-size: 13px;
+  min-height: 30px;
+}
+.workChips [aria-pressed='true'],
+.usagePeriods [aria-pressed='true'] {
+  background: var(--pick);
+  color: var(--blue);
+  border-color: transparent;
+  font-weight: 600;
+}
+.emptyHandoff {
+  margin: 12px 0 0;
+  justify-content: space-between;
+}
+.returnStrip,
+.handoffNote {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  color: var(--sub);
+  line-height: 1.6;
+}
+.returnStrip {
+  background: var(--panel);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  margin: 10px 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.returnStrip summary {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 9px 11px;
+  color: var(--ink);
+}
+.returnStrip summary:hover {
+  background: var(--soft);
+}
+.returnStrip summary span {
+  flex: 1;
+  min-width: 0;
+}
+.returnStrip summary :is(small, b) {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.returnStrip summary svg:first-child {
+  color: var(--blue);
+}
+.returnStrip[open] summary svg:last-child {
+  transform: rotate(90deg);
+}
+.returnStrip > div {
+  padding: 0 12px 12px;
+}
+.returnStrip :is(p, small),
+.handoffNote :is(p, small) {
+  display: block;
+  margin: 3px 0;
+}
+.returnStrip p,
+.handoffNote p {
+  white-space: pre-line;
+}
+.returnStrip .actions,
+.handoffNote .actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 6px;
+  margin: 9px 0 0;
+}
+.returnStrip .actions button,
+.handoffNote .actions button {
+  padding: 5px 9px;
+  font-size: 12px;
+  min-height: 30px;
+}
+.endDay {
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.endDay span {
+  min-width: 92px;
+}
+.endDay button.link {
+  padding: 3px 2px;
+}
+.focusHints {
+  margin: 8px 0;
+  font-size: 12px;
+  color: var(--sub);
+}
+.focusHints summary {
+  color: var(--blue);
+  font-weight: 600;
+}
+.focusHints button {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: 100%;
+  margin-top: 5px;
+  padding: 7px 10px;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.focusHints button span {
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.assistantCount {
+  gap: 6px;
+  background: var(--pick);
+  color: var(--blue);
+  font-weight: 600;
+}
+.assistantCount b {
+  border-radius: 9px;
+  padding: 1px 5px;
+  min-width: 18px;
+  background: #365fdc;
+  color: white;
+  font: 600 11px/16px var(--mono);
+}
+.assistantInbox {
+  color: var(--sub);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+  display: grid;
+  gap: 12px;
+}
+.assistantCard {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+}
+.assistantCard small {
+  color: var(--blue);
+}
+.assistantCard h3 {
+  font-size: 15px;
+  margin: 4px 0;
+  color: var(--ink);
+}
+.assistantCard p,
+.assistantInbox > p {
+  margin: 2px 0;
+}
+.assistantCard .actions {
+  margin-top: 10px;
+}
+.companionOptions {
+  padding: 0 18px 14px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.companionOptions > section {
+  padding: 15px 0 8px;
+  min-width: 0;
+}
+.companionOptions > section + section {
+  border-top: 1px solid var(--line);
+}
+.companionOptions b {
+  color: var(--ink);
+  font-size: 14px;
+}
+.companionOptions p {
+  margin: 7px 0;
+}
+.companionOptions small {
+  display: block;
+  font-size: 12px;
+  color: var(--mut);
+}
+.companionOptions :is(button, input) {
+  font-size: 13px;
+}
+.bridgeSwitch {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.bridgeClient {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 10px 0;
+}
+.bridgeClient details,
+.excludeApps {
+  margin: 10px 0 5px;
+}
+.bridgeClient summary,
+.excludeApps summary {
+  font-weight: 600;
+  color: var(--blue);
+}
+.bridgeClient textarea {
+  width: 100%;
+  resize: vertical;
+  padding: 9px;
+  color: var(--sub);
+  background: var(--panel);
+  font: 12px/1.65 var(--mono);
+  overflow-wrap: anywhere;
+}
+.bridgeClient .actions,
+.excludeApps .actions {
+  flex-wrap: wrap;
+  margin: 6px 0;
+}
+.excludeApps input {
+  max-width: 290px;
+  flex: 1;
+  min-width: 170px;
+}
+.usagePeriods {
+  margin: 12px 0;
+}
+.appRows {
+  max-height: 270px;
+  overflow: auto;
+  margin-top: 6px;
+}
+.appRows > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(80px, 1fr) minmax(32px, 2fr) 100px 36px;
+  gap: 10px;
+  min-height: 36px;
+}
+.appRows > div > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.usageBar {
+  display: block;
+  height: 6px;
+  border-radius: 4px;
+  background: var(--soft);
+  overflow: hidden;
+}
+.usageBar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--blue);
+}
+@media (max-width: 520px) {
+  .continuityPair {
+    grid-template-columns: 1fr;
+  }
+  .returnStrip .actions button,
+  .handoffNote .actions button {
+    min-height: 36px;
+  }
+  .continuityForm :is(textarea, input, select) {
+    font-size: 16px;
+  }
+  .returnStrip summary {
+    min-height: 54px;
+  }
+  .continuityForm .actions {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
+
+.usageClues,
+.workSuggestions {
+  font-size: 13px;
+  color: var(--sub);
+  line-height: 1.65;
+  margin: 10px 0;
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.usageClues summary {
+  font-weight: 600;
+  color: var(--ink);
+}
+.usageClues small,
+.workSuggestions small {
+  font-size: 12px;
+  color: var(--mut);
+  display: block;
+}
+.usageList {
+  max-height: 185px;
+  overflow: auto;
+}
+.usageList > div,
+.usageList label,
+.workSuggestions,
+.appRecollection,
+.workChoice .journalMinutes {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.usageList > div {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+}
+.usageList label {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+}
+.usageList b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.appRecollection {
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.appRecollection small {
+  width: 100%;
+}
+.appRecollection input {
+  flex: 1;
+  min-width: 130px;
+}
+.workChoice .journalMinutes {
+  font-size: 12px;
+  color: var(--sub);
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.workChoice .journalMinutes input[type='number'] {
+  width: 83px;
+  min-width: 0;
+  padding: 5px 8px;
+  font-size: 13px;
+}
+.workSuggestions {
+  background: var(--pick);
+  justify-content: space-between;
+  border-color: transparent;
+  flex-wrap: wrap;
+}
+.workSuggestions b {
+  color: var(--blue);
+}
+.workSuggestions button {
+  font-size: 13px;
+  color: var(--blue);
+}
+
+.appRows > div small {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.companionOptions {
+  container-type: inline-size;
+  min-width: 0;
+}
+@media (min-width: 1220px) {
+  .companionOptions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 24px;
+  }
+  .companionOptions > section:nth-child(2) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .companionOptions > section.appUsageSettings {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    border-top: none;
+    border-left: 1px solid var(--line);
+    padding-left: 24px;
+  }
+  .companionOptions > p {
+    grid-column: 1/-1;
+  }
+}
+@container (max-width:445px) {
+  .appRows > div {
+    grid-template-columns: minmax(65px, 1fr) minmax(20px, 1fr) 90px 34px;
+    gap: 5px;
+  }
+}
+.chosenApps {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 5px 0;
+  max-height: 85px;
+  overflow: auto;
+  font-size: 12px;
+  color: var(--sub);
+}
+.chosenApps .link {
+  font-size: 12px;
+  color: var(--blue);
+}

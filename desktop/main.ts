@@ -186,6 +186,7 @@ async function choose(command: DesktopAction) {
       }
     } else throw Error('未识别的操作。')
     if (reload) {
+      runtime.companion.invalidate()
       runtime.clearNotifications()
       main.reload()
     }
@@ -239,6 +240,10 @@ function register() {
     sendWork(target, batch),
   )
   handle('cloud:open', (input: string) => openCloudWindow(input, !isolated))
+  handle('companion:info', runtime.companion.info)
+  handle('companion:widget', runtime.companion.widget)
+  handle('companion:usage', runtime.companion.usage)
+  handle('companion:assistant', runtime.companion.assistant)
   handle('runtime:info', runtime.state)
   handle('runtime:routine', runtime.setRoutine)
   handle('runtime:local', runtime.useLocal)
@@ -309,7 +314,9 @@ async function start() {
     if (
       url.host !== 'app' ||
       request.method !== 'GET' ||
-      !/^\/(?:assets\/[a-z0-9._-]+|hourglass\.svg)?$/i.test(url.pathname)
+      !/^\/(?:assets\/[a-z0-9._-]+|hourglass\.svg|capsule\.html)?$/i.test(
+        url.pathname,
+      )
     )
       return new Response('Not found', { status: 404 })
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1)
@@ -380,6 +387,25 @@ async function start() {
     })()`)
     if (!result || !runtime.iconReady || storage.db.load().data !== null)
       return app.exit(12)
+    // The packaged bridge must be readable from ASAR and copied into the
+    // disposable profile. Do not run a client, sample foreground apps or
+    // touch a person's configured assistant during the release check.
+    const initial = runtime.companion.info()
+    if (
+      initial.widget ||
+      initial.clients.length ||
+      runtime.companion.usage().enabled
+    )
+      return app.exit(15)
+    const connected = await runtime.companion.assistant('codex', true)
+    if (
+      !existsSync(connected.path) ||
+      !connected.clients.includes('codex') ||
+      !existsSync(join(profile, 'tickroom-codex.json'))
+    )
+      return app.exit(16)
+    await runtime.companion.assistant('codex', false)
+    if (existsSync(join(profile, 'tickroom-codex.json'))) return app.exit(17)
     storage.db.save(0, blankWorkspace())
     if (storage.db.load().revision !== 1) return app.exit(13)
     if (process.argv.includes('--check-release')) {

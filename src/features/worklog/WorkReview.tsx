@@ -291,7 +291,7 @@ export function WorkReview({ batch, clips, back, target }: Props) {
             </button>
           </div>
           <small>
-            只把勾选的标题、摘要、状态、日期和防重复编号送到该个人云窗口。请核对地址，并在那里选择项目、任务和确认写入。不会发送原始片段。
+            只把勾选的标题、摘要、状态、手填用时、日期和防重复编号送到该个人云窗口。请核对地址，并在那里选择项目、任务和确认写入。不会发送原始片段。
           </small>
         </div>
       ) : (
@@ -354,6 +354,27 @@ export function WorkReview({ batch, clips, back, target }: Props) {
                 value={row.summary}
                 onChange={(e) => change(n, { summary: e.target.value })}
               />
+              {!prior && (
+                <label className="journalMinutes">
+                  实际用时
+                  <input
+                    aria-label={'实际用时 ' + (n + 1)}
+                    type="number"
+                    min="1"
+                    max="1440"
+                    placeholder="选填"
+                    value={row.minutes ?? ''}
+                    onChange={(e) =>
+                      change(n, {
+                        minutes: e.target.value
+                          ? Number(e.target.value)
+                          : undefined,
+                      })
+                    }
+                  />
+                  分钟 · 不增加专注时长
+                </label>
+              )}
               {overlap && (
                 <small>
                   这项归纳包含已记录的片段。请把摘要改为本次新增进展，已记录的编号不会重复保存。
@@ -478,6 +499,7 @@ export function WorkReview({ batch, clips, back, target }: Props) {
                 <p key={n}>
                   【{workMarks[r.mark]}】{sourceName(w, r.source)} /{' '}
                   {r.task?.title || r.title}　{r.summary}
+                  {r.minutes ? ' · ' + r.minutes + ' 分钟' : ''}
                 </p>
               ))}
               {!included.length && !doneBefore.length && (

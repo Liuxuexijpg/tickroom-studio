@@ -118,7 +118,17 @@ export interface Insight {
   reviewOn?: string
   reviews: { day: string; reflection: string; next?: string }[]
 }
+export interface ReturnPoint {
+  at: number
+  text: string
+  next: string
+  taskId?: string
+  milestoneId?: string
+  note?: string
+  by?: 'codex' | 'workbuddy'
+}
 export interface Project {
+  returnPoint?: ReturnPoint
   experience?: Experience
   stagePlans?: Record<string, StagePlanDates>
   id: string
@@ -166,7 +176,13 @@ export interface Waiting {
   // null explicitly disables reminders. Missing dates on older records stay unknown.
   followUp?: string | null
 }
+export interface WorkStamp {
+  at: number
+  minutes?: number
+  origin: 'manual' | 'codex' | 'workbuddy' | 'assistant'
+}
 export interface Task {
+  workStamps?: Record<string, WorkStamp>
   practice?: { run: string; day: string; result?: string }
   mutedInFamily?: boolean
   followingId?: string
@@ -246,6 +262,16 @@ export interface Workspace {
   shirt: string
 }
 export type Dialog =
+  | {
+      kind: 'extraWork'
+      session?: string
+      projectId?: string
+      title?: string
+      minutes?: number
+      day?: string
+    }
+  | { kind: 'returnPoint'; projectId: string; taskId?: string }
+  | { kind: 'assistantInbox' }
   | {
       kind: 'workCapture'
       target?: string

@@ -1,6 +1,7 @@
 // Narrow, main-frame-only actions for a desktop cloud window. No access to
 // filesystem, scanner, local data or arbitrary IPC. Native side checks sender,
 // exact origin and focus. Changing the startup destination requires a native prompt.
+import { deskReceiver } from './deskPreload.ts'
 import type { DayAction } from '../src/domain/runtime.ts'
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 let currentIdentity = () => ''
@@ -13,6 +14,7 @@ if (process.isMainFrame)
   })
 if (process.isMainFrame)
   contextBridge.exposeInMainWorld('tickroomInbox', {
+    onDeskRequest: deskReceiver(() => currentIdentity()),
     status: (identity: string) => ipcRenderer.invoke('desk:status', identity),
     remember: (identity: string) =>
       navigator.userActivation.isActive

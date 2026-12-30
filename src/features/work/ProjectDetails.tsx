@@ -1,3 +1,4 @@
+import { ContinueProject } from '../worklog/Continuity'
 import { ExperienceSummary } from './Experience'
 import { insightTitle } from '../../domain/learning'
 import { ProgressSources, StepLink } from './ProjectBrief'
@@ -82,6 +83,7 @@ export function ProjectDetails({ p }: { p: Project }) {
       </div>
       {tab === 'overview' && (
         <>
+          <ContinueProject project={p} />
           <StagePlan p={p} />
           <ProgressSources p={p} show={setTab} />
           <DeliveryHistory key={p.id} p={p} />

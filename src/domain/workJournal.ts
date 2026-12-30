@@ -88,14 +88,18 @@ export function choicesFor(w: Workspace, batch: WorkBatch): JournalChoice[] {
 export function selectedWork(day: string, rows: JournalChoice[]) {
   const items = rows
     .filter((r) => r.selected)
-    .map(({ refs, title, summary, mark }) => ({
+    .map(({ refs, title, summary, mark, minutes }) => ({
+      ...(minutes !== undefined ? { minutes } : {}),
       title: title.trim(),
       summary: summary.trim(),
       mark,
       refs,
     }))
   const parsed = workBatch.safeParse({ day, items })
-  if (!parsed.success) throw Error('请勾选工作记录，并检查标题和摘要。')
+  if (!parsed.success)
+    throw Error(
+      '请勾选工作记录，并检查标题、摘要和用时。用时填写 1 到 1440 的整数。',
+    )
   return parsed.data
 }
 const plain = (s: string) =>
@@ -110,6 +114,7 @@ export function journalLines(w: Workspace, from: string, through: string) {
     if (t.area !== 'work' || !sources.has(t.source)) continue
     for (const log of t.workLog || []) {
       if (log.day < from || log.day > through) continue
+      const stamp = t.workStamps?.[log.refs[0]]
       lines.push(
         '- ' +
           (from === through ? '' : log.day + ' · ') +
@@ -122,8 +127,9 @@ export function journalLines(w: Workspace, from: string, through: string) {
             : '') +
           ' / ' +
           plain(t.title) +
-          '　' +
-          plain(log.text),
+          (log.text === t.title ? '' : '　' + plain(log.text)) +
+          (stamp?.origin === 'manual' ? ' · 补记' : '') +
+          (stamp?.minutes ? ' · ' + stamp.minutes + ' 分钟' : ''),
       )
     }
   }
@@ -173,6 +179,14 @@ function writeTask(
     done,
     completedOn: done ? day : undefined,
     status: proposal.mark === 'done' ? prior?.status || 'todo' : proposal.mark,
+    workStamps: {
+      ...prior?.workStamps,
+      [proposal.refs[0]]: {
+        origin: 'assistant',
+        at: now,
+        minutes: proposal.minutes,
+      },
+    },
     workLog: [
       ...(prior?.workLog || []),
       { day, refs: proposal.refs, text: proposal.summary, mark: proposal.mark },

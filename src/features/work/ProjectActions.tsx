@@ -47,6 +47,15 @@ export function CreateMenu() {
       </button>
       <button
         onClick={() =>
+          ui({ dialog: { kind: 'extraWork', projectId: project } })
+        }
+      >
+        <Icon name="clock" />
+        <b>补记工作</b>
+        <small>记下临时工作和实际用时</small>
+      </button>
+      <button
+        onClick={() =>
           ui({
             dialog: { kind: 'task', source: project, itemType: 'requirement' },
           })

@@ -1,3 +1,4 @@
+import { ContinueProject } from '../worklog/Continuity'
 import { dateKey, dayGap, dueLabel } from '../../domain/dates'
 import { nodeDate, receipt } from '../../domain/delivery'
 import { acceptanceStates, type Project } from '../../domain/model'
@@ -100,6 +101,7 @@ export function DayGuide({ today }: { today: string }) {
         </section>
       ) : null}
       <ProjectBrief p={p} today={today} focus={focus} />
+      <ContinueProject />
       {risk && (
         <button
           className="dayRisk"

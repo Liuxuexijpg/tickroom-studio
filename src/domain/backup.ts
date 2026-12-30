@@ -87,6 +87,17 @@ const project = z
     name: text,
     color: text,
     experience: experience.optional(),
+    returnPoint: z
+      .strictObject({
+        at: z.int().positive().max(8640000000000000),
+        text: text.trim().min(1).max(500),
+        next: text.trim().max(280),
+        taskId: id.optional(),
+        milestoneId: id.optional(),
+        note: id.optional(),
+        by: z.enum(['codex', 'workbuddy']).optional(),
+      })
+      .optional(),
     stages: z.array(text).min(1),
     stageIds: z.array(id).optional(),
     stage: z.int().min(0),
@@ -157,6 +168,16 @@ const task = z.object({
   scheduledDue: day.optional(),
   skippedDates: z.array(day).max(30).optional(),
   workLog: z.array(logEntry).max(1000).optional(),
+  workStamps: z
+    .record(
+      z.string().regex(/^[0-9a-f]{32}$/),
+      z.strictObject({
+        minutes: z.int().min(1).max(1440).optional(),
+        origin: z.enum(['manual', 'codex', 'workbuddy', 'assistant']),
+        at: z.int().positive().max(8640000000000000),
+      }),
+    )
+    .optional(),
   estimateMinutes: z.int().min(5).max(720).optional(),
   repeat: z.enum(['daily', 'weekly', 'monthly', 'weekdays']).optional(),
   anchorDay: z.int().min(1).max(31).optional(),

@@ -201,6 +201,88 @@
   font-size: 12px;
   padding: 3px 7px;
 }
+.top .focuspill :is(button, b),
+.top .iconBtn {
+  flex: none;
+  white-space: nowrap;
+}
+.top .searchTrigger span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (min-width: 761px) {
+  .top .focuspill {
+    min-width: 172px;
+  }
+  .top .searchTrigger {
+    min-width: 115px;
+    overflow: hidden;
+  }
+  .top .searchTrigger kbd {
+    flex: none;
+  }
+  .top > button:not(.searchTrigger) {
+    flex-shrink: 0;
+  }
+  .top .cloudWhere b {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 7em;
+  }
+}
+@media (min-width: 761px) and (max-width: 1260px) {
+  .top.busy .searchTrigger {
+    width: 36px;
+    min-width: 36px;
+    justify-content: center;
+    height: 35px;
+    padding: 0;
+    flex: none;
+  }
+  .top.busy .searchTrigger :is(span, kbd) {
+    display: none;
+  }
+  .top.busy .focuspill span {
+    max-width: 9vw;
+  }
+  .top.busy > button:not(.iconBtn, .searchTrigger) {
+    padding-inline: 9px;
+  }
+  .top.busy .topIdea span,
+  .top.busy .topWork span {
+    display: none;
+  }
+  .top.busy {
+    gap: 7px;
+  }
+}
+@media (min-width: 761px) and (max-width: 980px) {
+  .top.busy {
+    gap: 6px;
+    padding-inline: 11px;
+  }
+  .top.busy > button:not(.iconBtn, .searchTrigger) {
+    padding-inline: 8px;
+  }
+  .top.busy .cloudWhere b {
+    max-width: 4em;
+  }
+  .top.busy .focuspill {
+    gap: 5px;
+    min-width: 158px;
+  }
+  .top.busy .reportBtn {
+    font-size: 0;
+    gap: 0;
+    padding-block: 8px;
+  }
+  .top:not(.busy) .searchTrigger kbd {
+    display: none;
+  }
+}
+
 .mobileMenu {
   display: none;
 }

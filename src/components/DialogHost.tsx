@@ -1,3 +1,5 @@
+import { AssistantInbox } from '../features/worklog/AssistantInbox'
+import { ExtraWork, HandoffEditor } from '../features/worklog/Continuity'
 import { WorkCapture } from '../features/worklog/WorkCapture'
 import { Feedback } from '../features/feedback/Feedback'
 import { InsightEditor } from '../features/notes/Insights'
@@ -207,6 +209,9 @@ export function DialogHost() {
         : {
             goal: modal.kind === 'goal' && modal.id ? '编辑目标' : '新建目标',
             workCapture: '今日工作记录',
+            extraWork: '补记工作',
+            returnPoint: '记下工作现场',
+            assistantInbox: '助手建议',
             capture: 'AI 安排',
             planner: '智能规划',
             waiting: '等待跟进',
@@ -280,7 +285,13 @@ export function DialogHost() {
         </button>
       </div>
       <div className="dialogBody">
-        {modal.kind === 'workCapture' ? (
+        {modal.kind === 'extraWork' ? (
+          <ExtraWork {...modal} />
+        ) : modal.kind === 'returnPoint' ? (
+          <HandoffEditor {...modal} />
+        ) : modal.kind === 'assistantInbox' ? (
+          <AssistantInbox />
+        ) : modal.kind === 'workCapture' ? (
           <WorkCapture incoming={modal.incoming} target={modal.target} />
         ) : modal.kind === 'feedback' ? (
           <Feedback />

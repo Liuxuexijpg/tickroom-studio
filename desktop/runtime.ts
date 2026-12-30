@@ -12,6 +12,7 @@ import {
 } from 'electron'
 import { join } from 'node:path'
 import { NsisUpdater } from 'electron-updater'
+import { createCompanion } from './companion.ts'
 import { DaySettings, dayNotices } from './routine.ts'
 import { openCloudWindow, registerWindowActions, showToday } from './cloud.ts'
 import { DevicePreferences } from './preferences.ts'
@@ -54,6 +55,7 @@ export function attachDesktop(
   let closeWarning = ''
   let startOnLogin =
     startupAvailable && app.getLoginItemSettings(loginOptions).openAtLogin
+  let companion: ReturnType<typeof createCompanion>
   const updates = new WindowsUpdates(
     app.getVersion(),
     installed
@@ -84,6 +86,7 @@ export function attachDesktop(
     }
   }
   function publish() {
+    companion?.invalidate()
     if (!quitting && !main.isDestroyed() && !main.webContents.isDestroyed())
       main.webContents.send('runtime:changed', state())
   }
@@ -127,6 +130,16 @@ export function attachDesktop(
       opening = false
     }
   }
+  companion = createCompanion(
+    main,
+    profile,
+    isolated,
+    storage,
+    days,
+    () => preferences.value.hideDetails,
+    (action) => void resume(action),
+    () => open({ kind: 'workCapture', target: days.home }),
+  )
   registerWindowActions(days, open, publish, () => {
     if (
       !main.isDestroyed() &&
@@ -270,6 +283,9 @@ export function attachDesktop(
         Menu.buildFromTemplate([
           { label: '打开刻间工作室', click: () => void resume() },
           { label: '本机工作区', click: () => open() },
+          { label: '显示 / 隐藏悬浮工作台', click: () => companion.toggle() },
+          { label: '补记工作', click: () => void resume('extraWork') },
+          { label: '助手建议', click: () => void resume('assistantInbox') },
           { label: '随手记', click: () => void resume('insight') },
           { label: '一句话安排', click: () => void resume('capture') },
           {
@@ -345,8 +361,10 @@ export function attachDesktop(
     clearNotifications()
     powerMonitor.off('resume', reminders)
     tray?.destroy()
+    companion.dispose()
   }
   return {
+    companion,
     state,
     open,
     resume,

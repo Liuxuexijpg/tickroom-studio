@@ -14,7 +14,7 @@ import { dateKey } from '../src/domain/dates.ts'
 import { createHash, randomUUID } from 'node:crypto'
 import { cloudAddress } from '../src/domain/cloudAddress.ts'
 
-// The isolated cloud window only accepts manually selected work summaries.
+// The isolated cloud window accepts selected summaries and scoped assistant requests.
 // It never receives the local profile or the local workspace IPC bridge.
 const windows = new Map<string, BrowserWindow>()
 // Keep an in-memory recipient for the lifetime of the target window, including
@@ -102,6 +102,29 @@ export function registerWindowActions(
   lastClosed = onEmpty
 }
 let lastClosed: (() => void) | undefined
+export function cloudTarget(host: string) {
+  const target = windows.get(host)
+  if (
+    target &&
+    !target.isDestroyed() &&
+    target.webContents.getURL() === host + '/'
+  )
+    return target
+}
+export function matchesCloudWindow(
+  host: string,
+  target: BrowserWindow,
+  identity: unknown,
+) {
+  return (
+    cloudTarget(host) === target &&
+    typeof identity === 'string' &&
+    !!identity &&
+    identity.length <= 512 &&
+    currentHome?.status(host, identity) === 'current' &&
+    recipients.get(target) === accountTag(identity)
+  )
+}
 export function showToday(host: string, action: DayAction) {
   const win = windows.get(host)
   if (win && !win.isDestroyed() && win.webContents.getURL() === host + '/')

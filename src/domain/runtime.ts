@@ -25,7 +25,14 @@ export interface UpdateStatus {
   percent?: number
   message?: string
 }
-export type DayAction = 'studio' | 'agenda' | 'insight' | 'capture'
+export type DayAction =
+  | 'studio'
+  | 'agenda'
+  | 'insight'
+  | 'capture'
+  | 'extraWork'
+  | 'assistantInbox'
+  | 'focusNow'
 export interface DayPlan {
   morning: string
   evening: string

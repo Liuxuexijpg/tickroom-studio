@@ -188,6 +188,7 @@ export function TaskEditor({
       itemType: kind,
       description: value(f, 'description'),
       workLog: t?.workLog,
+      workStamps: t?.workStamps,
       source: src,
       stageId: project ? value(f, 'stage') || undefined : undefined,
       area,
@@ -273,6 +274,11 @@ export function TaskEditor({
               <p key={log.refs.join('-')}>
                 <small>
                   {log.day} · {workMarks[log.mark]}
+                  {t.workStamps?.[log.refs[0]]?.origin === 'manual' &&
+                    ' · 补记'}
+                  {t.workStamps?.[log.refs[0]]?.minutes
+                    ? ' · ' + t.workStamps[log.refs[0]].minutes + ' 分钟'
+                    : ''}
                 </small>
                 {log.text}
               </p>

@@ -42,3 +42,8 @@ feedback.json.*
 原反馈迁入.json
 locations.json
 reminders.json
+day-settings.json
+app-time.json
+assistants.json
+floating.json
+tickroom-bridge.cjs

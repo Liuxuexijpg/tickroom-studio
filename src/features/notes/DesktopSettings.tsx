@@ -1,3 +1,4 @@
+import { CompanionSettings } from './CompanionSettings'
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { Panel } from '../../components/Common'
@@ -28,7 +29,13 @@ function showIntent(intent: RuntimeIntent) {
   if (current.dialog || document.querySelector('dialog[open]')) return
   if (intent.kind === 'workCapture')
     return ui({ dialog: { kind: 'workCapture', target: intent.target } })
-  if (intent.kind === 'insight' || intent.kind === 'capture')
+  if (intent.kind === 'focusNow') return ui({ dialog: { kind: 'focus' } })
+  if (
+    intent.kind === 'insight' ||
+    intent.kind === 'capture' ||
+    intent.kind === 'extraWork' ||
+    intent.kind === 'assistantInbox'
+  )
     return ui({ dialog: { kind: intent.kind } })
   if (intent.kind === 'studio') ui({ mode: 'today' })
   if (intent.kind === 'task') {
@@ -158,141 +165,144 @@ export function DesktopSettings() {
     )
   }
   return (
-    <Panel
-      className="desktopSettings"
-      title="桌面与更新"
-      action={
-        <small className="desktopVersion">
-          v{state.version} · {state.packaged ? 'Windows' : '开发版'}
-        </small>
-      }
-    >
-      <div className="desktopBody">
-        <section className="desktopUpdate">
-          <div>
-            <p role="status" className={u.phase === 'error' ? 'red' : ''}>
-              {description(u)}
-            </p>
-            {u.phase === 'downloading' && (
-              <progress
-                aria-label="下载进度"
-                max="100"
-                value={u.percent || 0}
-              />
-            )}
-            {u.phase !== 'unsupported' &&
-              toggle('autoCheck', '启动时和运行期间自动检查新版本')}
-            {u.phase === 'ready' && unsaved && (
-              <small className="red">工作区尚未保存，请先恢复写入。</small>
-            )}
-          </div>
-          <div className="actions">
-            {['idle', 'current', 'error'].includes(u.phase) && (
-              <button className="primary" onClick={() => command('check')}>
-                检查更新
-              </button>
-            )}
-            {u.phase === 'available' && (
-              <button className="primary" onClick={() => command('download')}>
-                下载更新
-              </button>
-            )}
-            {u.phase === 'downloading' && (
-              <button onClick={() => command('cancel')}>取消下载</button>
-            )}
-            {u.phase === 'ready' && (
-              <button
-                disabled={!!unsaved}
-                className="primary"
-                onClick={() => command('install')}
-              >
-                重启并安装
-              </button>
-            )}
-            <button onClick={() => run(api.releases().then(unwrap))}>
-              发布页 <Icon name="external" />
-            </button>
-          </div>
-        </section>
-        <section className="startupChoice">
-          <div>
-            <b>启动工作区</b>
-            <p>
-              {state.home
-                ? '个人云 · ' + state.home
-                : '本机工作区 · 使用 SQLite'}
-            </p>
-            <small>
-              登录个人云后，在云端设置里选择「设为启动工作区」。两边的任务各自保存。
-            </small>
-          </div>
-          {state.home && (
+    <>
+      <Panel
+        className="desktopSettings"
+        title="桌面与更新"
+        action={
+          <small className="desktopVersion">
+            v{state.version} · {state.packaged ? 'Windows' : '开发版'}
+          </small>
+        }
+      >
+        <div className="desktopBody">
+          <section className="desktopUpdate">
+            <div>
+              <p role="status" className={u.phase === 'error' ? 'red' : ''}>
+                {description(u)}
+              </p>
+              {u.phase === 'downloading' && (
+                <progress
+                  aria-label="下载进度"
+                  max="100"
+                  value={u.percent || 0}
+                />
+              )}
+              {u.phase !== 'unsupported' &&
+                toggle('autoCheck', '启动时和运行期间自动检查新版本')}
+              {u.phase === 'ready' && unsaved && (
+                <small className="red">工作区尚未保存，请先恢复写入。</small>
+              )}
+            </div>
             <div className="actions">
-              <button
-                onClick={() => run(api.openCloud(state.home!).then(unwrap))}
-              >
-                打开常用个人云
-              </button>
-              <button onClick={() => run(api.useLocal().then(unwrap))}>
-                改为启动本机
+              {['idle', 'current', 'error'].includes(u.phase) && (
+                <button className="primary" onClick={() => command('check')}>
+                  检查更新
+                </button>
+              )}
+              {u.phase === 'available' && (
+                <button className="primary" onClick={() => command('download')}>
+                  下载更新
+                </button>
+              )}
+              {u.phase === 'downloading' && (
+                <button onClick={() => command('cancel')}>取消下载</button>
+              )}
+              {u.phase === 'ready' && (
+                <button
+                  disabled={!!unsaved}
+                  className="primary"
+                  onClick={() => command('install')}
+                >
+                  重启并安装
+                </button>
+              )}
+              <button onClick={() => run(api.releases().then(unwrap))}>
+                发布页 <Icon name="external" />
               </button>
             </div>
+          </section>
+          <section className="startupChoice">
+            <div>
+              <b>启动工作区</b>
+              <p>
+                {state.home
+                  ? '个人云 · ' + state.home
+                  : '本机工作区 · 使用 SQLite'}
+              </p>
+              <small>
+                登录个人云后，在云端设置里选择「设为启动工作区」。两边的任务各自保存。
+              </small>
+            </div>
+            {state.home && (
+              <div className="actions">
+                <button
+                  onClick={() => run(api.openCloud(state.home!).then(unwrap))}
+                >
+                  打开常用个人云
+                </button>
+                <button onClick={() => run(api.useLocal().then(unwrap))}>
+                  改为启动本机
+                </button>
+              </div>
+            )}
+          </section>
+          <section className="desktopOptions">
+            <div>
+              <b>窗口与启动</b>
+              {toggle('closeToTray', '关闭窗口时最小化到系统托盘', state.tray)}
+              {toggle(
+                'startOnLogin',
+                '登录 Windows 时启动',
+                state.startupAvailable,
+              )}
+              <small>
+                {state.tray
+                  ? '从托盘右键菜单可彻底退出，退出后暂停提醒。'
+                  : '当前环境未启用系统托盘，关闭窗口后退出。'}
+              </small>
+            </div>
+            <div>
+              <b>系统通知</b>
+              {toggle(
+                'notifications',
+                '在后台提醒定时任务和专注结束',
+                state.canNotify,
+              )}
+              {toggle(
+                'hideDetails',
+                '隐藏通知中的任务标题',
+                state.canNotify && p.notifications,
+              )}
+              {state.canNotify && p.notifications ? (
+                <button
+                  className="link blue"
+                  onClick={() =>
+                    run(
+                      api
+                        .testNotification()
+                        .then(unwrap)
+                        .then(() => notify('已请求 Windows 发送测试通知')),
+                    )
+                  }
+                >
+                  发送测试通知
+                </button>
+              ) : (
+                <small>工作台内的到期提示仍会显示。</small>
+              )}
+            </div>
+          </section>
+          <DayPreferences key={JSON.stringify(state.routine)} state={state} />
+          {(message || state.warning) && (
+            <p role="alert" className="red">
+              {message || state.warning}
+            </p>
           )}
-        </section>
-        <section className="desktopOptions">
-          <div>
-            <b>窗口与启动</b>
-            {toggle('closeToTray', '关闭窗口时最小化到系统托盘', state.tray)}
-            {toggle(
-              'startOnLogin',
-              '登录 Windows 时启动',
-              state.startupAvailable,
-            )}
-            <small>
-              {state.tray
-                ? '从托盘右键菜单可彻底退出，退出后暂停提醒。'
-                : '当前环境未启用系统托盘，关闭窗口后退出。'}
-            </small>
-          </div>
-          <div>
-            <b>系统通知</b>
-            {toggle(
-              'notifications',
-              '在后台提醒定时任务和专注结束',
-              state.canNotify,
-            )}
-            {toggle(
-              'hideDetails',
-              '隐藏通知中的任务标题',
-              state.canNotify && p.notifications,
-            )}
-            {state.canNotify && p.notifications ? (
-              <button
-                className="link blue"
-                onClick={() =>
-                  run(
-                    api
-                      .testNotification()
-                      .then(unwrap)
-                      .then(() => notify('已请求 Windows 发送测试通知')),
-                  )
-                }
-              >
-                发送测试通知
-              </button>
-            ) : (
-              <small>工作台内的到期提示仍会显示。</small>
-            )}
-          </div>
-        </section>
-        <DayPreferences key={JSON.stringify(state.routine)} state={state} />
-        {(message || state.warning) && (
-          <p role="alert" className="red">
-            {message || state.warning}
-          </p>
-        )}
-      </div>
-    </Panel>
+        </div>
+      </Panel>
+      <CompanionSettings home={state.home} />
+    </>
   )
 }
 function DayPreferences({ state }: { state: RuntimeState }) {

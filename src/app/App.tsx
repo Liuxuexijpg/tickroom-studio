@@ -1,3 +1,7 @@
+import {
+  SuggestionButton,
+  useCompanion,
+} from '../features/worklog/AssistantInbox'
 import { useObsidianConnection } from '../features/notes/useObsidian'
 import { lazy, Suspense } from 'react'
 import { cloud, useCloud } from '../store/cloud'
@@ -228,6 +232,7 @@ function Topbar({ now }: { now: number }) {
       )}
       {!preview && (
         <>
+          <SuggestionButton />
           {(window.tickroom || window.tickroomInbox?.open) && (
             <button
               className="topWork"
@@ -256,6 +261,8 @@ function Topbar({ now }: { now: number }) {
           </button>
           <button
             className="reportBtn"
+            aria-label="AI 安排"
+            title="AI 安排"
             onClick={() => ui({ dialog: { kind: 'capture' } })}
           >
             <Icon name="spark" />
@@ -335,6 +342,7 @@ export default function App() {
     return () => window.removeEventListener('hashchange', shortcut)
   }, [])
   useDesktop()
+  useCompanion()
   useModelSetup()
   const [phone, setPhone] = useState(() => cloud && window.innerWidth <= 760)
   useEffect(() => {
@@ -388,7 +396,13 @@ export default function App() {
       }
       if (useUI.getState().dialog || document.querySelector('dialog[open]'))
         return
-      if (action === 'capture' || action === 'insight')
+      if (action === 'focusNow') ui({ dialog: { kind: 'focus' } })
+      else if (
+        action === 'capture' ||
+        action === 'insight' ||
+        action === 'extraWork' ||
+        action === 'assistantInbox'
+      )
         ui({ dialog: { kind: action } })
       else if (action === 'agenda') navigate('agenda')
       else {

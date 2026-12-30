@@ -1,3 +1,4 @@
+import { testAssistant } from '../../scripts/assistant-client.mjs'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
@@ -154,7 +155,7 @@ export async function desktopSync({ origin, directory, spki, secret, mobile }) {
     }
     assert.deepEqual(
       await web.evaluate(() => Object.keys(window.tickroomInbox)),
-      ['status', 'remember', 'open', 'onToday', 'listen'],
+      ['onDeskRequest', 'status', 'remember', 'open', 'onToday', 'listen'],
     )
     assert.deepEqual(
       await local.evaluate(
@@ -318,6 +319,102 @@ export async function desktopSync({ origin, directory, spki, secret, mobile }) {
       ).items,
       [],
     )
+    // Make a real cloud window the selected workspace. Stub native confirmation
+    // and focus only on this hidden window in the disposable Electron profile.
+    const allow = () =>
+      local.evaluate(async () => window.tickroom.assistant('codex', true))
+    assert.equal((await allow()).ok, true)
+    const client = testAssistant(join(directory, 'isolated-desktop'), 'codex')
+    try {
+      await client.init()
+      const localWeek = await client.call('get_weekly_report')
+      assert.equal(localWeek.total, 0)
+      await web
+        .locator('.sidebar')
+        .getByRole('button', { name: '系统设置', exact: true })
+        .click()
+      await app.evaluate(({ BrowserWindow, dialog }, origin) => {
+        const win = BrowserWindow.getAllWindows().find(
+          (w) => w.webContents.getURL() === origin + '/',
+        )
+        win.isFocused = () => true
+        dialog.showMessageBox = async (_w, opts) => ({
+          response: opts.title === '常用工作区' ? 0 : 1,
+        })
+      }, origin)
+      await web.locator('.cloudDock').getByText('设为启动工作区').click()
+      await web
+        .locator('.cloudDock')
+        .getByText(/这里是启动工作区/)
+        .waitFor()
+      const info = await local.evaluate(
+        async () => (await window.tickroom.companion()).value,
+      )
+      assert.equal(info.home, origin)
+      assert.deepEqual(info.clients, [])
+      await client.call('get_today', {}, true)
+      assert.equal((await allow()).ok, true)
+      const cloudWeek = await client.call('get_weekly_report')
+      assert.ok(JSON.stringify(cloudWeek).includes('核对测试环境记录'))
+      const work = await client.call('propose_work', {
+        title: '联调现场反馈',
+        summary: '汇总当天联调进展',
+        minutes: 21,
+        mark: 'done',
+      })
+      assert.equal(work.status, 'pending')
+      await web.getByRole('button', { name: '助手建议 1' }).click()
+      await web.getByRole('button', { name: '确认执行' }).click()
+      await web.locator('.assistantCard').waitFor({ state: 'detached' })
+      await web.getByLabel('关闭弹窗', { exact: true }).click()
+      await web.locator('.cloudBadge.ready').waitFor()
+      assert.equal(
+        (await client.call('get_proposal', { id: work.id })).status,
+        'applied',
+      )
+      assert.deepEqual(await data(), blank)
+      await mobile.reload()
+      await mobile.locator('.cloudBadge.ready').waitFor()
+      await mobile.locator('.phoneDone').click()
+      await mobile
+        .getByRole('checkbox', { name: '重新打开 联调现场反馈' })
+        .waitFor()
+      await mobile.locator('.endDay').getByText('补记', { exact: true }).click()
+      await mobile.locator('[name=extraTitle]').fill('手机补记工作')
+      assert.equal(
+        await mobile
+          .locator('.continuityForm')
+          .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+        true,
+      )
+      if (process.env.TICKROOM_SCREENSHOTS)
+        await mobile.screenshot({
+          path: join(process.env.TICKROOM_SCREENSHOTS, 'mobile-extra.png'),
+        })
+      await mobile
+        .getByRole('button', { name: '保存补记', exact: true })
+        .click()
+      await mobile.locator('.continuityForm').waitFor({ state: 'detached' })
+      await mobile.locator('.cloudBadge.ready').waitFor()
+      await web.reload()
+      await web.locator('.cloudBadge.ready').waitFor()
+      assert.ok(
+        JSON.stringify(await client.call('get_weekly_report')).includes(
+          '手机补记工作',
+        ),
+      )
+      assert.equal(
+        (await local.evaluate(async () => window.tickroom.useLocal())).ok,
+        true,
+      )
+      await client.call('get_today', {}, true)
+      assert.deepEqual(await data(), blank)
+      console.log(
+        'Cloud MCP: grant reset, scoped report, confirmed work, mobile readback and return to local passed',
+      )
+    } finally {
+      client.close()
+    }
     await mobile
       .locator('.mobileDock')
       .getByText('我的', { exact: true })

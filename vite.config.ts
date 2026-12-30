@@ -24,6 +24,7 @@ export default defineConfig({
           if (/\/node_modules\/(react-dom|react|scheduler|zustand)\//.test(id))
             return 'ui'
           if (id.includes('/node_modules/zod/')) return 'validation'
+          if (id.includes('/src/domain/')) return 'workspace'
         },
       },
     },

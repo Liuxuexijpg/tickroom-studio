@@ -15,7 +15,10 @@ files:
   - desktop-build/main.cjs
   - desktop-build/preload.cjs
   - desktop-build/journal-worker.cjs
+  - desktop-build/agent-bridge.cjs
   - desktop-build/cloud-inbox.cjs
+  - desktop-build/widget-preload.cjs
+  - desktop-build/web/capsule.html
   - desktop-build/web/index.html
   - desktop-build/web/hourglass.svg
   - desktop-build/web/assets/**/*
@@ -24,6 +27,9 @@ files:
   - build/tray.png
   - LICENSE
   - "!node_modules/{@fontsource-variable,react,react-dom,scheduler,zod,zustand}/**/*"
+extraResources:
+  - from: desktop-build/tickroom-foreground.exe
+    to: tickroom-foreground.exe
 electronFuses:
   runAsNode: false
   enableNodeOptionsEnvironmentVariable: false

@@ -49,6 +49,21 @@ assert.equal(
   manifest.files[0].size,
 )
 assert.ok(!existsSync(join(resources, 'default_app.asar')))
+const helper = join(resources, 'tickroom-foreground.exe')
+assert.ok(
+  readFileSync(helper).equals(
+    readFileSync('desktop-build/tickroom-foreground.exe'),
+  ),
+)
+assert.equal(
+  execFileSync(helper, [], {
+    input: 'ping\n',
+    encoding: 'utf8',
+    timeout: 7000,
+    windowsHide: true,
+  }).trim(),
+  'ready',
+)
 const archive = join(resources, 'app.asar')
 const files = listPackage(archive).map((name) =>
   name.replaceAll('\\', '/').replace(/^\//, ''),
@@ -61,6 +76,11 @@ for (const entry of [
   'desktop-build/preload.cjs',
   'desktop-build/cloud-inbox.cjs',
   'desktop-build/journal-worker.cjs',
+  'desktop-build/agent-bridge.cjs',
+  'desktop-build/widget-preload.cjs',
+  'desktop-build/web/capsule.html',
+  'desktop-build/web/assets/capsule.js',
+  'desktop-build/web/assets/capsule.css',
   'desktop-build/web/index.html',
   'node_modules/electron-updater/package.json',
   'LICENSE',
@@ -71,12 +91,12 @@ for (const entry of [
 for (const name of files) {
   assert.doesNotMatch(
     name,
-    /(^|\/)(?:\.env(?:\.|$)|\.git\/|locations\.json$|desktop\.json$|reminders\.json$|feedback\.json|[^/]+\.dump$)|\.(?:sqlite|db)(?:-shm|-wal)?$|\.(?:pem|key|p12|pfx)$/i,
+    /(^|\/)(?:\.env(?:\.|$)|\.git\/|locations\.json$|desktop\.json$|reminders\.json$|assistants\.json$|floating\.json$|app-time\.json$|tickroom-(?:codex|workbuddy)\.json$|feedback\.json|[^/]+\.dump$)|\.(?:sqlite|db)(?:-shm|-wal)?$|\.(?:pem|key|p12|pfx)$/i,
   )
   if (name === 'node_modules' || name.startsWith('node_modules/')) continue
   assert.match(
     name,
-    /^(?:desktop-build(?:\/(?:main\.cjs|preload\.cjs|journal-worker\.cjs|cloud-inbox\.cjs|web(?:\/(?:index\.html|hourglass\.svg|licenses(?:\/Geist(?:-Mono)?\.txt)?|assets(?:\/[\w.-]+\.(?:woff2|css|js))?))?))?|package\.json|LICENSE|build(?:\/(?:tray\.png|icon\.ico))?)$/,
+    /^(?:desktop-build(?:\/(?:main\.cjs|preload\.cjs|journal-worker\.cjs|agent-bridge\.cjs|widget-preload\.cjs|cloud-inbox\.cjs|web(?:\/(?:index\.html|capsule\.html|hourglass\.svg|licenses(?:\/Geist(?:-Mono)?\.txt)?|assets(?:\/[\w.-]+\.(?:woff2|css|js))?))?))?|package\.json|LICENSE|build(?:\/(?:tray\.png|icon\.ico))?)$/,
   )
   if (/\.(?:js|cjs|html|css|json)$/.test(name)) {
     const text = extractFile(archive, join(...name.split('/'))).toString('utf8')
@@ -126,6 +146,7 @@ async function verifyPayload() {
     for (const key of [
       'resources/app.asar',
       'resources/app-update.yml',
+      'resources/tickroom-foreground.exe',
       'Tickroom Studio.exe',
     ]) {
       const packed = execFileSync(
@@ -161,6 +182,6 @@ if (process.argv.includes('--launch')) {
     'Windows self-test failed, code ' + result.status,
   )
   console.log(
-    'Windows isolated startup, preload, SQLite and direct workspace startup passed.',
+    'Windows isolated startup, preload, MCP grant and revocation, SQLite and direct workspace startup passed.',
   )
 }

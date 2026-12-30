@@ -1,3 +1,4 @@
+import { FocusHints } from '../worklog/Continuity'
 import { useState } from 'react'
 import { same } from '../../domain/cloud'
 import { DigestToday } from '../study/digest/DigestToday'
@@ -42,38 +43,49 @@ export function EndDay({ now }: { now: number }) {
       (t.completedOn === day || t.workLog?.some((l) => l.day === day)),
   ).length
   return (
-    <div className="endDay">
-      <span>
-        <b>
-          {hasDraft
-            ? '继续收工'
-            : saved
-              ? '已存日报'
-              : new Date(now).getHours() >= 17
-                ? '准备收工'
-                : '今日进展'}
-        </b>
-        <small>{entries ? entries + ' 件工作有记录' : '还没有工作记录'}</small>
-      </span>
-      {work && (
+    <>
+      <div className="endDay">
+        <span>
+          <b>
+            {hasDraft
+              ? '继续收工'
+              : saved
+                ? '已存日报'
+                : new Date(now).getHours() >= 17
+                  ? '准备收工'
+                  : '今日进展'}
+          </b>
+          <small>
+            {entries ? entries + ' 件工作有记录' : '还没有工作记录'}
+          </small>
+        </span>
         <button
           className="link"
-          onClick={() =>
-            local
-              ? ui({ dialog: { kind: 'workCapture' } })
-              : void openLocal('workCapture')
-          }
+          onClick={() => ui({ dialog: { kind: 'extraWork' } })}
         >
-          整理会话
+          补记
         </button>
-      )}
-      <button
-        className="link blue"
-        onClick={() => ui({ dialog: { kind: 'report', type: 'daily' } })}
-      >
-        {hasDraft ? '继续写' : saved ? '更新日报' : '写日报'}
-      </button>
-    </div>
+        {work && (
+          <button
+            className="link"
+            onClick={() =>
+              local
+                ? ui({ dialog: { kind: 'workCapture' } })
+                : void openLocal('workCapture')
+            }
+          >
+            整理会话
+          </button>
+        )}
+        <button
+          className="link blue"
+          onClick={() => ui({ dialog: { kind: 'report', type: 'daily' } })}
+        >
+          {hasDraft ? '继续写' : saved ? '更新日报' : '写日报'}
+        </button>
+      </div>
+      <FocusHints day={day} />
+    </>
   )
 }
 export function RightPanel({ now }: { now: number }) {

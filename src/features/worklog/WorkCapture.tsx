@@ -1,5 +1,8 @@
+import { missedWork } from '../../domain/candidates'
+import { usageClues, usageTime, type UsageView } from '../../domain/usage'
+import { newRef } from '../../domain/continuity'
 import { workReceipts } from '../../domain/workJournal'
-import { useEffect, useRef, useState } from 'react'
+import { useMemo, useEffect, useRef, useState } from 'react'
 import { Icon } from '../../components/Icon'
 import { dateKey } from '../../domain/dates'
 import { unwrap } from '../../domain/desktop'
@@ -53,6 +56,10 @@ export function WorkCapture({
   const [result, show] = useState<ScanResult>()
   const [selected, choose] = useState(new Set<string>())
   const [batch, review] = useState<WorkBatch | undefined>(incoming)
+  const [usage, loadUsage] = useState<UsageView>()
+  const [timeRefs, setTimeRefs] = useState<string[]>([])
+  const [draftApp, chooseApp] = useState('')
+  const [extra, setExtra] = useState('')
   const [issue, problem] = useState('')
   const [dirty, edited] = useState(false)
   const model = useConnection()
@@ -63,6 +70,30 @@ export function WorkCapture({
   const workspace = useWorkspace((s) => s.data)
   const known = workReceipts(workspace, day)
   const clips = result?.clips || []
+  const clues = usageClues(
+    usage?.days.find((d) => d.day === day),
+    clips,
+  )
+  const sharedApps = clues.filter((c) => timeRefs.includes(c.app))
+  const suggestions = useMemo(
+    () => missedWork(clips, target ? new Map() : workReceipts(workspace, day)),
+    [result?.clips, target, workspace, day],
+  )
+  const clue = clues.find((c) => c.app === draftApp)
+  useEffect(() => {
+    if (!desktop?.usage || incoming || preview) return
+    let live = true
+    void desktop
+      .usage()
+      .then(unwrap)
+      .then((data) => {
+        if (live) loadUsage(data)
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [incoming, preview, result?.day])
   const already = clips.filter((c) => known.has(c.ref)).length
   const picked = clips.filter((clip) => selected.has(clip.ref))
   const visible = clips.filter(
@@ -86,6 +117,7 @@ export function WorkCapture({
   }
   const locked = scanning || request.busy
   const reset = () => {
+    setTimeRefs([])
     show(undefined)
     search('')
     bySource('')
@@ -162,7 +194,7 @@ export function WorkCapture({
       return
     }
     if (!connected || !model.config) return problem('请先启用 DeepSeek。')
-    const input = modelInput(picked)
+    const input = modelInput(picked, sharedApps)
     if (input.length > 28000)
       return problem('选中内容过长，请分批发送，每次最多约 2.8 万字。')
     void request.run(
@@ -189,7 +221,9 @@ export function WorkCapture({
       <WorkReview
         key={batch.day}
         batch={batch}
-        clips={picked}
+        clips={clips.filter((c) =>
+          batch.items.some((i) => i.refs.includes(c.ref)),
+        )}
         target={target}
         back={incoming ? undefined : () => review(undefined)}
       />
@@ -198,7 +232,7 @@ export function WorkCapture({
     <div className="workCapture">
       <form
         hidden
-        data-unsaved={dirty || request.busy}
+        data-unsaved={dirty || request.busy || !!extra.trim()}
         onSubmit={(e) => e.preventDefault()}
       />
       <header className="workIntro">
@@ -211,6 +245,103 @@ export function WorkCapture({
           <li>2 确认任务</li>
         </ol>
       </header>
+      {!!clues.length && (
+        <details className="usageClues">
+          <summary>
+            今日软件用时 · {clues.length} 个应用
+            {result
+              ? '　' +
+                clues.filter((c) => !c.represented).length +
+                ' 个未匹配会话'
+              : ''}
+            {sharedApps.length
+              ? ' · 已选 ' + sharedApps.length + ' 个给模型'
+              : ''}
+          </summary>
+          <small>
+            显示累计至少 5 分钟的应用。用时仅帮你回想，不能证明做过什么。
+            {result && clips.length
+              ? '勾选后，点击「发送给 DeepSeek」会附带所选应用名和当天总分钟数。'
+              : ''}
+          </small>
+          <div className="usageList">
+            {clues.map((c) => (
+              <div key={c.app}>
+                <label>
+                  {result && !!clips.length && (
+                    <input
+                      type="checkbox"
+                      aria-label={'给 DeepSeek 附带 ' + c.label + ' 用时'}
+                      disabled={locked}
+                      checked={timeRefs.includes(c.app)}
+                      onChange={(e) =>
+                        setTimeRefs(
+                          e.target.checked
+                            ? [...timeRefs, c.app]
+                            : timeRefs.filter((a) => a !== c.app),
+                        )
+                      }
+                    />
+                  )}
+                  <b>{c.label}</b>
+                </label>
+                <span>{usageTime(c.seconds)}</span>
+                {result && <small>{c.represented ? '有会话' : '无会话'}</small>}
+                <button
+                  type="button"
+                  disabled={locked}
+                  className="link blue"
+                  onClick={() => chooseApp(c.app)}
+                >
+                  补记
+                </button>
+              </div>
+            ))}
+          </div>
+          {clue && (
+            <form
+              className="appRecollection"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const title = extra.trim()
+                if (!title) return
+                review({
+                  day,
+                  items: [
+                    { title, summary: title, refs: [newRef()], mark: 'doing' },
+                  ],
+                })
+              }}
+            >
+              <small>
+                {clue.label} · {usageTime(clue.seconds)}
+                　只把下面填写的内容放入候选，实际用时另填。
+              </small>
+              <input
+                aria-label="补充工作的内容"
+                value={extra}
+                disabled={locked}
+                onChange={(e) => setExtra(e.target.value)}
+                maxLength={100}
+                required
+                placeholder="回想一下，当时在做什么？"
+              />
+              <button className="primary" disabled={locked || !extra.trim()}>
+                加入补记候选
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  chooseApp('')
+                  setExtra('')
+                }}
+              >
+                取消
+              </button>
+            </form>
+          )}
+        </details>
+      )}
       {!result ? (
         <div className="workSetup">
           <p>
@@ -319,6 +450,24 @@ export function WorkCapture({
               更换来源
             </button>
           </div>
+          {!!suggestions.length && (
+            <div className="workSuggestions">
+              <div>
+                <b>发现 {suggestions.length} 条可能漏记的工作</b>
+                <small>
+                  从本次全部有答复的片段生成，合并重复请求。
+                  {target ? '个人云接收时会检查重复项。' : '已排除本机记录。'}
+                  仅在本机整理。
+                </small>
+              </div>
+              <button
+                disabled={locked}
+                onClick={() => review({ day, items: suggestions })}
+              >
+                查看补记候选
+              </button>
+            </div>
+          )}
           {!clips.length ? (
             <p className="workNoData">
               本机今天没有可整理的片段。请确认这些工具在本机保存过今天的会话，然后重新读取。
@@ -326,8 +475,13 @@ export function WorkCapture({
           ) : (
             <>
               <p className="workNotice">
-                接收方为 DeepSeek API。仅发送勾选的 {picked.length}{' '}
-                段请求和答复，可能产生费用。按条整理只在本机进行。已尝试隐藏密钥、链接和路径，请自行核对客户名、项目名等敏感内容。可直接编辑或清空答复。
+                接收方为 DeepSeek API。仅发送勾选的 {picked.length} 段请求和答复
+                {sharedApps.length
+                  ? '，另含已勾选的 ' +
+                    sharedApps.length +
+                    ' 个应用名和每日用时'
+                  : ''}
+                ，可能产生费用。按条整理只在本机进行。已尝试隐藏密钥、链接和路径，请自行核对客户名、项目名等敏感内容。可直接编辑或清空答复。
               </p>
               {result.reports.some((r) => r.limited) && (
                 <small>
@@ -517,9 +671,31 @@ export function WorkCapture({
             {(issue || request.error) && (
               <p role="alert">{issue || request.error}</p>
             )}
+            {!!sharedApps.length && (
+              <small className="chosenApps">
+                发送给 DeepSeek 时会附带{' '}
+                {sharedApps
+                  .map(
+                    (c) => c.label + ' ' + Math.floor(c.seconds / 60) + ' 分钟',
+                  )
+                  .join('、')}
+                <button
+                  type="button"
+                  className="link"
+                  disabled={locked}
+                  onClick={() => setTimeRefs([])}
+                >
+                  取消附带
+                </button>
+              </small>
+            )}
             <div className="workActions">
               <span>
-                已选 {selected.size} 条{connected ? ' · ' + model.label : ''}
+                已选 {selected.size} 条
+                {sharedApps.length
+                  ? ' ＋ ' + sharedApps.length + ' 个应用用时'
+                  : ''}
+                {connected ? ' · ' + model.label : ''}
               </span>
               {!clips.length ? (
                 <button type="button" onClick={scan}>

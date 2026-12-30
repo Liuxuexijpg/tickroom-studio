@@ -9,7 +9,7 @@
 5. 从浏览器迁移时，请在原浏览器、原地址导出完整 JSON，再在桌面版中预览并确认恢复。完成后检查任务、报告、内置笔记及模型连接。详见[本地存储与迁移](storage.md)。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\Tickroom-Studio-Setup-0.16.0.exe
+Get-FileHash -Algorithm SHA256 -LiteralPath .\Tickroom-Studio-Setup-0.17.0.exe
 ```
 
 ## 选择日常或开发工作区
@@ -42,6 +42,10 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\Tickroom-Studio-Setup-0.16.0.exe
 
 开工、收工提醒和全局快捷键默认关闭。提醒不会扫描会话或调用模型。启动偏好保存在配置目录的 `day-settings.json`，包含服务器根地址、账号标识的摘要、时间和快捷键开关。登录状态由独立的站点会话维护。收工候选仍需本人核对后写入。
 
+## 悬浮工作台与助手
+
+在本机「系统设置 → 悬浮工作台与助手」中可分别启用置顶小窗、Codex、WorkBuddy 和软件用时统计。安装包包含应用用时组件，默认不开启。MCP 连接另需 Node.js 22 或更高版本，使用本机命名管道，无需在个人云打开新端口。具体步骤见[桌面工作台使用指南](companion.md)。
+
 ## 后台提醒
 
 - 默认关闭窗口时保留系统托盘图标。单击图标打开窗口，右键可查看总日程、进入设置或彻底退出。完全退出或关机时没有驻留服务。
@@ -63,12 +67,13 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\Tickroom-Studio-Setup-0.16.0.exe
 
 ## 构建与发布
 
-在 Windows x64、Node.js 24 和 npm 环境中执行以下命令。首次安装依赖和获取编译工具需要网络。
+在 Windows x64、Node.js 24 和 npm 环境中执行以下命令。首次安装依赖和获取编译工具需要网络。Windows 构建脚本使用系统 .NET Framework 4.x 的 64 位 C# 编译器生成前台应用名称读取组件。
 
 ```sh
 npm ci
 npm test
 npm run test:local
+npm run test:companion
 npm run dist:win
 npm run test:win
 ```
