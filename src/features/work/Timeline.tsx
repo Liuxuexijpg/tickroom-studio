@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from 'react'
 import { Heading } from '../../components/Common'
 import { Icon } from '../../components/Icon'
 import type { Project, Task } from '../../domain/model'
+import { receipt, commitment, receiptDetail } from '../../domain/delivery'
 import { acceptanceStates } from '../../domain/model'
 import { active, projectOrder } from '../../domain/selectors'
 import { projectDates } from '../../domain/workflow'
@@ -149,9 +150,14 @@ function ProjectChart({
   )
   function nodeInfo(key: string) {
     const m = nodes.find((n) => n.id === key)
-    const state = m?.result ?? 'delivery'
+    const state = m?.result ?? (receipt(p) ? 'accepted' : 'delivery')
     const show = () => openDelivery({ id: p.id, milestoneId: m?.id })
-    return { m, state, show, label: m ? acceptanceStates[m.result] : '交付' }
+    return {
+      m,
+      state,
+      show,
+      label: m ? acceptanceStates[m.result] : receipt(p) ? '已签收' : '交付',
+    }
   }
   return (
     <section className="surface projectChart" aria-label={p.name + ' 排期'}>
@@ -195,6 +201,13 @@ function ProjectChart({
           </button>
         </div>
       </header>
+      {receipt(p) || p.dueChanges?.length ? (
+        <div className="deliveryTrack">
+          {commitment(p) && '原定 ' + commitment(p)} ·{' '}
+          {p.due ? '计划 ' + p.due : '暂未排期'}
+          {receipt(p) && ' · ' + receiptDetail(p)}
+        </div>
+      ) : null}
       {p.block && (
         <div className="chartRisk">
           <Icon name="alert" /> <b>阻塞</b>
@@ -346,7 +359,12 @@ function ProjectChart({
           <div className="chartLine projectDeadline">
             <div className="phaseMeta">
               <b>项目节点</b>
-              {p.due && <small>交付 {short(p.due)}</small>}
+              {p.due && (
+                <small>
+                  {receipt(p) ? '已签收 ' : '交付 '}
+                  {short(receipt(p)?.day || p.due)}
+                </small>
+              )}
             </div>
             <div className="phaseLane">
               {range.today !== null && (

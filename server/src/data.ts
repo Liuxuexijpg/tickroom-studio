@@ -1,3 +1,9 @@
+import {
+  extendedWorkspace,
+  legacyLoss,
+  invalidDeliveryChange,
+  workspaceLimit,
+} from '../../src/domain/compatibility.ts'
 import type { Workspace } from '../../src/domain/model.ts'
 import { blankWorkspace } from '../../src/domain/seed.ts'
 import {
@@ -34,7 +40,7 @@ export type Account = {
 export type Identity = Pick<Account, 'name' | 'id'>
 type Current = Snapshot & { operation: string | null }
 type Commit = z.infer<typeof commitSchema>
-export const maxBytes = 8 * 1024 * 1024
+export const maxBytes = workspaceLimit
 export function repository(db: Database) {
   async function first<T>(
     sql: string,
@@ -108,7 +114,7 @@ export function repository(db: Database) {
         day,
       )
     },
-    async save(owner: number, payload: Commit) {
+    async save(owner: number, payload: Commit, currentClient = true) {
       const state = await current(owner)
       if (!state) throw Error('Missing workspace')
       if (state.operation === payload.operation)
@@ -120,6 +126,15 @@ export function repository(db: Database) {
       } catch {
         return { status: 422 }
       }
+      if (
+        !currentClient &&
+        (payload.restore
+          ? extendedWorkspace(state.data)
+          : legacyLoss(state.data, data))
+      )
+        return { status: 422, error: 'upgrade_required' }
+      if (!payload.restore && invalidDeliveryChange(state.data, data))
+        return { status: 422, error: 'check_delivery' }
       const body = JSON.stringify(data)
       if (Buffer.byteLength(body) > maxBytes) return { status: 413 }
       const result = await first<{ revision: number }>(

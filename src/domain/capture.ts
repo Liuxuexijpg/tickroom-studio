@@ -122,6 +122,7 @@ export function applyPlans(w: Workspace, plans: Plan[]): Workspace {
                   title,
                   due: p.due,
                   result: 'pending',
+                  formal: true,
                   criteria: p.criteria.trim(),
                   deliverable: p.deliverable.trim(),
                   record: '',
@@ -310,7 +311,8 @@ export function localPlans(w: Workspace, input: string, today = dateKey()) {
           ? 'task'
           : /验收节点|里程碑|项目验收/.test(s)
             ? 'milestone'
-            : due.length === 7 || /目标|结婚|考完|通过考试|考取/.test(s)
+            : due.length === 7 ||
+                /目标|结婚|婚礼|考完|通过.{0,8}(?:考试|雅思|托福)|考取/.test(s)
               ? 'goal'
               : 'task'
       const priority = /紧急|重要|高优先|尽快/.test(s)
@@ -331,7 +333,29 @@ export function localPlans(w: Workspace, input: string, today = dateKey()) {
                 : 'task'
       return { title, kind, due, area, priority, repeat, time, itemType }
     })
-  return preparePlans(w, rows)
+  const plans = preparePlans(w, rows)
+  // A short follow-on clause may refer only to the immediately preceding
+  // named project. Never invent an artifact or a pass condition.
+  return plans.map((item, index) => {
+    const previous = plans[index - 1]
+    if (
+      !item.repeat &&
+      !item.time &&
+      item.source === 'work' &&
+      item.due &&
+      /^(?:联调|节点|阶段)?(?:验收|复验|终验|初验)$/.test(item.title) &&
+      previous &&
+      active(w).some((p) => p.id === previous.source)
+    ) {
+      return {
+        ...item,
+        kind: 'milestone' as const,
+        priority: 'high' as const,
+        source: previous.source,
+      }
+    }
+    return item
+  })
 }
 
 // Single commands open an existing workflow. Mixed lists always go through preview.

@@ -154,13 +154,18 @@ export async function desktopSync({ origin, directory, spki, secret, mobile }) {
     }
     assert.deepEqual(
       await web.evaluate(() => Object.keys(window.tickroomInbox)),
-      ['listen'],
+      ['status', 'remember', 'open', 'onToday', 'listen'],
     )
     assert.deepEqual(
       await local.evaluate(
         async () => (await window.tickroom.workDestinations()).value,
       ),
       [origin],
+    )
+    assert.equal(await web.evaluate(() => typeof window.tickroom), 'undefined')
+    assert.equal(
+      await web.evaluate(() => window.tickroomInbox.open('filesystem')),
+      false,
     )
     const deliver = (payload) =>
       local.evaluate(
@@ -174,10 +179,57 @@ export async function desktopSync({ origin, directory, spki, secret, mobile }) {
     await web.locator('.workChoice').nth(1).waitFor()
     assert.equal(await web.locator('.workChoice').count(), 2)
     assert.equal(await web.locator('.workClip').count(), 0)
+    // Definite rejection should unlock the original candidates for correction.
+    // A later lost response must reuse the same operation and report version.
+    const attempts = []
+    const workspace = origin + '/api/workspace'
+    const intercept = async (route) => {
+      if (route.request().method() !== 'PATCH') return route.continue()
+      attempts.push(route.request().postDataJSON())
+      if (attempts.length === 1)
+        return route.fulfill({ status: 413, json: { error: 'capacity' } })
+      return route.continue()
+    }
+    await web.route(workspace, intercept)
+    const save = web.getByRole('button', {
+      name: '写入任务和日报',
+      exact: true,
+    })
+    await save.click()
     await web
-      .getByRole('button', { name: '写入任务和日报', exact: true })
-      .click()
+      .locator('.workCapture [role=alert]')
+      .filter({ hasText: '容量' })
+      .waitFor()
     await web.locator('.cloudBadge.ready').waitFor()
+    await web.getByLabel('工作摘要 1').fill('整理测试用例')
+    // Keep the normal HTTPS request, including the fixture's origin and
+    // certificate checks. Drop only the first successful response in the UI.
+    await web.evaluate(() => {
+      const original = window.fetch
+      window.fetch = async (input, init) => {
+        const response = await original.call(window, input, init)
+        if (
+          init?.method === 'PATCH' &&
+          new URL(response.url).pathname === '/api/workspace' &&
+          response.ok
+        ) {
+          window.fetch = original
+          throw new TypeError('Fixture: response lost after commit')
+        }
+        return response
+      }
+    })
+    await save.click()
+    await web.getByRole('button', { name: '重新确认保存结果' }).click()
+    await web.locator('.workChoice').first().waitFor({ state: 'detached' })
+    await web.locator('.cloudBadge.ready').waitFor()
+    await web.unroute(workspace, intercept)
+    assert.equal(attempts.length, 3)
+    assert.notEqual(attempts[0].operation, attempts[1].operation)
+    assert.deepEqual(attempts[1], attempts[2])
+    console.log(
+      'Journal: rejection unlocked the draft, lost receipt retried once without repeating the write',
+    )
     await web
       .locator('.sidebar')
       .getByRole('button', { name: '复盘与档案', exact: true })

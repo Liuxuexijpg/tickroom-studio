@@ -27,6 +27,7 @@ export function dueNotices(data: ReminderData, now = new Date()): Notice[] {
     .filter(
       (t) =>
         !t.done &&
+        !t.mutedInFamily &&
         !hidden.has(t.source) &&
         t.due === today &&
         t.time &&
@@ -98,7 +99,12 @@ export class ReminderLog {
       /* A missing or damaged cache never blocks workspace startup. */
     }
   }
-  take(workspace: string, data: ReminderData | null, now = new Date()) {
+  take(
+    workspace: string,
+    data: ReminderData | null,
+    now = new Date(),
+    extra: Notice[] = [],
+  ) {
     const day = dateKey(now)
     if (day !== this.day) {
       this.day = day
@@ -106,7 +112,7 @@ export class ReminderLog {
       this.dirty = true
     }
     const notices: Notice[] = []
-    for (const item of data ? dueNotices(data, now) : []) {
+    for (const item of [...(data ? dueNotices(data, now) : []), ...extra]) {
       const id = digest([workspace, item.key])
       if (this.keys.has(id)) continue
       this.keys.add(id)

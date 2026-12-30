@@ -489,6 +489,7 @@ export function commitSchedule(
   )
     throw Error('请选择有效的来源。')
   const goal: Goal = {
+    achievedOn: existing?.achievedOn ?? '',
     id: target.id || crypto.randomUUID(),
     name: target.name.trim(),
     pct: existing?.pct || 0,

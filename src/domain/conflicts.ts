@@ -21,6 +21,9 @@ export function taskConflicts(
     if (
       !before ||
       !other ||
+      before.followingId ||
+      other.followingId ||
+      t.followingId ||
       before.repeat ||
       other.repeat ||
       t.repeat ||
@@ -68,6 +71,8 @@ const changesLabel = {
   insights: '随手记',
   notes: '笔记',
   reports: '报告',
+  reportDrafts: '报告草稿',
+  retiredWork: '已处理片段',
   reviews: '复盘',
   drafts: '草稿',
   noteLinks: '笔记关联',

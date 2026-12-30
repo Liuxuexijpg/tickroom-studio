@@ -185,7 +185,15 @@ test('分散模式使用可用日期，保留月份精度，完成和重新打�
   const all = withProgress(
     replaceTask(half, { ...half.tasks[1], done: true }, +now),
   )
-  assert.equal(agendaEntries(all).length, 0)
+  assert.equal(agendaEntries(all).length, 1)
+  assert.match(agendaEntries(all)[0].detail, /待确认/)
+  assert.equal(
+    agendaEntries({
+      ...all,
+      goals: all.goals?.map((g) => ({ ...g, achievedOn: '2026-12-12' })),
+    }).length,
+    0,
+  )
   const reopened = withProgress(
     replaceTask(all, { ...all.tasks[1], done: false }, +now),
   )

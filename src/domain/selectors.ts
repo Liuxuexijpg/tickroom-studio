@@ -3,6 +3,7 @@ import { areas } from './model.ts'
 import { projectDates, projectStages, nextDeliveryDate } from './workflow.ts'
 import { dateKey, dayGap } from './dates.ts'
 import { byFollowDate, followDate, isWaiting } from './waiting.ts'
+import { nodeDate, receipt } from './delivery.ts'
 import { nextAcceptance } from './workflow.ts'
 export const active = (w: Workspace) => w.projects.filter((p) => !p.archived)
 export function projectOrder(a: Project, b: Project) {
@@ -64,9 +65,10 @@ export function projectStep(w: Workspace, p: Project, today = dateKey()) {
         m.result !== 'accepted' &&
         (m.stageId === current.id ||
           m.result === 'revision' ||
+          m.result === 'conditional' ||
           stages.slice(0, p.stage).some((s) => s.id === m.stageId)),
     )
-    .sort((a, b) => a.due.localeCompare(b.due))[0]
+    .sort((a, b) => nodeDate(a).localeCompare(nodeDate(b)))[0]
   const candidates =
     here.length || stageGate ? here : open.filter((t) => !t.stageId)
   const waiting = candidates.filter(isWaiting).sort(byFollowDate)
@@ -96,7 +98,9 @@ export function projectStep(w: Workspace, p: Project, today = dateKey()) {
         ? '核对验收 · ' + gate.title
         : stages[p.stage + 1]
           ? '核对下一阶段或补充任务'
-          : '核对收尾与交付')
+          : receipt(p)
+            ? '查看签收与归档'
+            : '核对收尾与交付')
   return { task, node, gate, waiting, follow, title, current }
 }
 export function nextTask(w: Workspace, p: Project) {
@@ -106,6 +110,7 @@ export function status(p: Project) {
   if (p.archived) return '已归档'
   if (p.block) return '阻塞'
   const days = dayGap(nextDeliveryDate(p))
+  if (!Number.isFinite(days) && receipt(p)) return '已签收'
   if (days < 0) return '交付逾期'
   return days <= 3 ? '临近交付' : '正常推进'
 }

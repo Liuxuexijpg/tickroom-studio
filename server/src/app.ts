@@ -24,6 +24,8 @@ import {
 import { feedbackApi } from './feedback.ts'
 import { commitSchema } from '../../src/domain/cloud.ts'
 
+import { format } from '../../src/domain/compatibility.ts'
+declare const TICKROOM_RELEASE: string
 interface Options {
   obsidian?: ObsidianOptions
   db: Database
@@ -66,6 +68,11 @@ export async function createApp({
     digest(req.cookies[cookieName] || '')
   app.addHook('onRequest', async (req, reply) => {
     reply
+      .header(
+        'X-Tickroom-Version',
+        typeof TICKROOM_RELEASE === 'string' ? TICKROOM_RELEASE : 'dev',
+      )
+      .header('X-Tickroom-Format', format)
       .header('Cache-Control', 'private, no-store')
       .header('Referrer-Policy', 'no-referrer')
       .header('X-Content-Type-Options', 'nosniff')
@@ -217,9 +224,15 @@ export async function createApp({
     if (!account) return res.code(401).send({})
     const parsed = commitSchema.safeParse(req.body)
     if (!parsed.success) return res.code(422).send({})
-    const result = await data.save(account.id, parsed.data)
+    const result = await data.save(
+      account.id,
+      parsed.data,
+      req.headers['x-tickroom-format'] === format,
+    )
     const notes = await syncNotes(account.id, result.notes)
-    return res.code(result.status).send({ revision: result.revision, notes })
+    return res
+      .code(result.status)
+      .send({ revision: result.revision, notes, error: result.error })
   })
   app.get('/api/snapshots', async (req, res) => {
     const session = await signedIn(req)

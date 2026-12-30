@@ -156,7 +156,7 @@ export function InsightSync({
           {enabled ? (
             <>
               {vault && vault + ' / '}
-              {connection.folder}
+              {result?.file || connection.folder}
               {!connection.available
                 ? ' · 连接暂不可用，工作区保存后可重试。'
                 : ' · 一条一篇，含原文、感悟和复习记录。图片及关联内容留在刻间。'}
@@ -168,7 +168,8 @@ export function InsightSync({
       )}
       {enabled && writable && !review && (
         <small>
-          在 Obsidian 里请接着「我的感悟」往下写，保留上方原文和分隔标记。
+          刻间管理原文。可在 Obsidian
+          的「我的感悟」下续写，请保留分隔标记。外部续写会留在笔记里，需要同步回刻间时点「带回感悟」。
         </small>
       )}
       {linked && !review && (

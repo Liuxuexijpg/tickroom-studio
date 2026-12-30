@@ -1,3 +1,6 @@
+import { skipOccurrence } from '../domain/taskList'
+import { nextOccurrence } from '../domain/recurrence'
+import { confirmWrite } from '../store/workspace'
 import { workMarks } from '../domain/workCapture'
 import { TitleInput } from './TitleInput'
 import { splitHeading } from '../domain/heading'
@@ -42,6 +45,8 @@ function Actions() {
   )
 }
 export function TaskEditor({
+  quick,
+  practice: initialPractice,
   ai,
   enterWaiting,
   insightId,
@@ -54,6 +59,8 @@ export function TaskEditor({
   stageId,
   itemType,
 }: {
+  quick?: boolean
+  practice?: Task['practice']
   ai?: boolean
   enterWaiting?: boolean
   insightId?: string
@@ -70,7 +77,13 @@ export function TaskEditor({
     t = w.tasks.find((t) => t.id === id),
     ps = active(w)
   const archived = w.projects.find((p) => p.id === t?.source && p.archived)
+  const [details, setDetails] = useState(!quick || !!id)
   const [original] = useState(t)
+  const practice = t?.practice || initialPractice
+  const [onlyThis, changeScope] = useState(true)
+  const following =
+    t?.followingId && w.tasks.find((x) => x.id === t.followingId)
+  const future = t && !t.done && t.repeat ? nextOccurrence(t, dateKey()) : ''
   const [insight] = useState(() => w.insights?.find((i) => i.id === insightId))
   const [state, setState] = useState<Status | 'done'>(
     enterWaiting ? 'waiting' : t?.done ? 'done' : t?.status || 'todo',
@@ -123,7 +136,10 @@ export function TaskEditor({
         : src === 'study' || w.topics.some((p) => p.id === src)
           ? 'study'
           : 'work'
-    const repeat = value(f, 'repeat') as Repeat | ''
+    const repeat = t?.followingId ? '' : (value(f, 'repeat') as Repeat | '')
+    const keepSchedule = t?.repeat && repeat === t.repeat && onlyThis
+    if (t?.repeat && !repeat && !confirm('停止后续重复？已完成的记录会保留。'))
+      return
     const time = value(f, 'time')
     if ((repeat || time) && !due) return notify('请先选择到期日期')
     if (repeat && st === 'done' && (!t || t.done))
@@ -134,6 +150,19 @@ export function TaskEditor({
     )
       return notify('工作日重复请从周一到周五开始')
     const task: Task = {
+      practice: practice
+        ? { ...practice, result: value(f, 'practiceResult') || undefined }
+        : undefined,
+      mutedInFamily:
+        (t?.mutedInFamily && area === 'life' && !f.has('personalSchedule')) ||
+        undefined,
+      followingId: t?.followingId,
+      skippedDates: t?.skippedDates,
+      scheduledDue: keepSchedule
+        ? (t.scheduledDue || t.due) !== due
+          ? t.scheduledDue || t.due
+          : undefined
+        : undefined,
       waiting:
         st === 'waiting'
           ? {
@@ -147,7 +176,10 @@ export function TaskEditor({
       repeat: repeat || undefined,
       time: time || undefined,
       anchorDay:
-        repeat === 'monthly' && t?.due === due ? t.anchorDay : undefined,
+        repeat === 'monthly' &&
+        (keepSchedule || (t?.due === due && !t.scheduledDue))
+          ? t?.anchorDay
+          : undefined,
       id: t?.id || crypto.randomUUID(),
       title,
       milestoneId: project?.milestones?.find(
@@ -199,10 +231,38 @@ export function TaskEditor({
           },
     )
     ui({ dialog: null })
-    notify(ending ? '任务已保存，本轮专注已结束' : '任务已保存')
+    void confirmWrite((w) =>
+      w.tasks.some(
+        (x) =>
+          x.id === task.id &&
+          x.title === task.title &&
+          x.due === task.due &&
+          x.done === task.done,
+      ),
+    ).then(
+      () => notify(ending ? '任务已保存，本轮专注已结束' : '任务已保存'),
+      (e: Error) => notify(e.message),
+    )
   }
   return (
-    <form onSubmit={submit}>
+    <form
+      onSubmit={submit}
+      className={quick ? 'quickTask' : ''}
+      data-unsaved={!!(quick && title.trim())}
+    >
+      {quick && (
+        <div className="quickDue">
+          <label>
+            日期
+            <input
+              name="due"
+              type="date"
+              value={due}
+              onChange={(e) => setDue(e.target.value)}
+            />
+          </label>
+        </div>
+      )}
       {!!t?.workLog?.length && (
         <details className="workHistory">
           <summary>工作记录 · {t.workLog.length} 条</summary>
@@ -252,7 +312,7 @@ export function TaskEditor({
             ))}
         </div>
       )}
-      {!id && (
+      {!id && details && (
         <Prompt
           key={selectedSource}
           label="AI 起草任务"
@@ -344,209 +404,309 @@ export function TaskEditor({
           ))}
         </select>
       </label>
-      <label>
-        事项类型
-        <select
-          value={kind}
-          onChange={(e) => setKind(e.target.value as ItemType)}
+      {quick && (
+        <button
+          type="button"
+          className="quickOptions"
+          aria-expanded={details || overLimit}
+          onClick={() => setDetails(!details)}
         >
-          {Object.entries(itemTypes).map(([k, label]) => (
-            <option key={k} value={k}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      {project && (
-        <label>
-          所属阶段
-          <select
-            key={project.id}
-            name="stage"
-            defaultValue={
-              t?.source === project.id
-                ? t.stageId || ''
-                : (source === project.id ? stageId : undefined) ||
-                  stages[project.stage].id
-            }
-          >
-            <option value="">项目通用</option>
-            {stages.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </label>
+          {details ? '收起选项' : '时间、优先级与更多选项'}{' '}
+          <span>{details ? '−' : '＋'}</span>
+        </button>
       )}
-      {!!project?.milestones?.length && (
+      <div className="taskExtras" hidden={!details && !overLimit}>
         <label>
-          关联验收节点
+          事项类型
           <select
-            key={project.id}
-            name="milestone"
-            defaultValue={(id ? t?.milestoneId : milestoneId) || ''}
+            value={kind}
+            onChange={(e) => setKind(e.target.value as ItemType)}
           >
-            <option value="">不关联</option>
-            {project.milestones.map((m) => (
-              <option value={m.id} key={m.id}>
-                {m.title}
+            {Object.entries(itemTypes).map(([k, label]) => (
+              <option key={k} value={k}>
+                {label}
               </option>
             ))}
           </select>
         </label>
-      )}
-      <div className="two">
-        <label>
-          优先级
-          <select
-            name="priority"
-            value={priority}
-            onChange={(e) => setPriority(e.target.value as Priority)}
-          >
-            {Object.entries(priorityLabels).map(([v, n]) => (
-              <option key={v} value={v}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          到期日期
-          <input
-            name="due"
-            type="date"
-            value={due}
-            onChange={(e) => setDue(e.target.value)}
-          />
-        </label>
-      </div>
-      <div className="two">
-        <label>
-          关联目标
-          <select name="goal" defaultValue={t?.goalId || ''}>
-            <option value="">不关联</option>
-            {w.goals?.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          预计用时（分钟）
-          <input
-            type="number"
-            value={estimate}
-            onChange={(e) => setEstimate(e.target.value)}
-            min={5}
-            max={720}
-            placeholder="默认按 30 分钟排期"
-          />
-        </label>
-      </div>
-      <div className="two">
-        <label>
-          提醒时间
-          <input
-            type="time"
-            name="time"
-            value={reminder}
-            onChange={(e) => setReminder(e.target.value)}
-          />
-        </label>
-        <label>
-          重复
-          <select
-            name="repeat"
-            value={frequency}
-            onChange={(e) => setFrequency(e.target.value)}
-          >
-            <option value="">不重复</option>
-            {Object.entries(repeats).map(([v, n]) => (
-              <option key={v} value={v}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <p className="help">
-        {window.tickroom
-          ? '到期当天提醒，可在设置中启用后台通知。'
-          : '到期当天在工作台内提醒。'}
-        完成后生成下一次，跳过已错过的日期。工作日指周一至周五。
-      </p>
-      {conflicts.length > 0 && (
-        <p role="status" className="plannerAlert">
-          提醒时段与「{conflicts.slice(0, 3).join('」「')}
-          」重叠，可修改时间或保留安排。
+        {project && (
+          <label>
+            所属阶段
+            <select
+              key={project.id}
+              name="stage"
+              defaultValue={
+                t?.source === project.id
+                  ? t.stageId || ''
+                  : (source === project.id ? stageId : undefined) ||
+                    stages[project.stage].id
+              }
+            >
+              <option value="">项目通用</option>
+              {stages.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {!!project?.milestones?.length && (
+          <label>
+            关联验收节点
+            <select
+              key={project.id}
+              name="milestone"
+              defaultValue={(id ? t?.milestoneId : milestoneId) || ''}
+            >
+              <option value="">不关联</option>
+              {project.milestones.map((m) => (
+                <option value={m.id} key={m.id}>
+                  {m.title}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <div className="two">
+          <label>
+            优先级
+            <select
+              name="priority"
+              value={priority}
+              onChange={(e) => setPriority(e.target.value as Priority)}
+            >
+              {Object.entries(priorityLabels).map(([v, n]) => (
+                <option key={v} value={v}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!quick && (
+            <label>
+              到期日期
+              <input
+                name="due"
+                type="date"
+                value={due}
+                onChange={(e) => setDue(e.target.value)}
+              />
+            </label>
+          )}
+        </div>
+        <div className="two">
+          <label>
+            关联目标
+            <select name="goal" defaultValue={t?.goalId || ''}>
+              <option value="">不关联</option>
+              {w.goals?.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            预计用时（分钟）
+            <input
+              type="number"
+              value={estimate}
+              onChange={(e) => setEstimate(e.target.value)}
+              min={5}
+              max={720}
+              placeholder="默认按 30 分钟排期"
+            />
+          </label>
+        </div>
+        <div className="two">
+          <label>
+            提醒时间
+            <input
+              type="time"
+              name="time"
+              value={reminder}
+              onChange={(e) => setReminder(e.target.value)}
+            />
+          </label>
+          <label>
+            重复
+            <select
+              name="repeat"
+              disabled={!!t?.followingId}
+              value={frequency}
+              onChange={(e) => setFrequency(e.target.value)}
+            >
+              <option value="">不重复</option>
+              {Object.entries(repeats).map(([v, n]) => (
+                <option key={v} value={v}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <p className="help">
+          {window.tickroom
+            ? '到期当天提醒，可在设置中启用后台通知。'
+            : '到期当天在工作台内提醒。'}
+          完成后生成下一次，跳过已错过的日期。工作日指周一至周五。
         </p>
-      )}
-      <label>
-        执行状态
-        <select
-          name="status"
-          value={state}
-          autoFocus={enterWaiting}
-          onChange={(e) => setState(e.target.value as Status | 'done')}
-        >
-          {Object.entries({ ...statusLabels, done: '已完成' }).map(([v, n]) => (
-            <option key={v} value={v}>
-              {n}
-            </option>
-          ))}
-        </select>
-      </label>
-      {state === 'waiting' ? (
-        <>
-          <WaitingFields value={waiting} change={setWaiting} due={due} />
-          {t?.status === 'waiting' && !t.done && (
+        {t?.mutedInFamily && (
+          <label className="plannerCheck">
+            <input type="checkbox" name="personalSchedule" />
+            恢复个人日程与提醒 · 这项家务已复制到家庭
+          </label>
+        )}
+        {t?.followingId && (
+          <p className="help">
+            本次已有后续安排。重新完成不会再次排期。
+            {following
+              ? '下一次 ' +
+                following.due +
+                (following.done ? ' · 已完成' : ' · 未完成')
+              : '后续记录已移除。'}
+          </p>
+        )}
+        {t?.repeat &&
+          frequency === t.repeat &&
+          (t.due !== due || t.scheduledDue) && (
+            <label className="plannerCheck">
+              <input
+                type="checkbox"
+                checked={onlyThis}
+                onChange={(e) => changeScope(e.target.checked)}
+              />
+              只调整本次日期，后续沿用 {t.scheduledDue || t.due} 的重复规则
+            </label>
+          )}
+        {t && future && frequency === t.repeat && (
+          <div className="actions">
             <button
               type="button"
-              className="link blue"
-              onClick={() => setState('doing')}
+              onClick={() => {
+                if (
+                  !confirm(
+                    '跳过本次，移至 ' +
+                      future +
+                      '？本次不计为完成，未保存的编辑会放弃。',
+                  )
+                )
+                  return
+                const current = useWorkspace.getState().data
+                if (
+                  !same(
+                    original,
+                    current.tasks.find((x) => x.id === t.id),
+                  )
+                )
+                  return notify('任务有变动，请重新打开')
+                const next = skipOccurrence(current, t)
+                if (next === current)
+                  return notify('请先结束专注并核对最新排期')
+                update(() => next)
+                ui({ dialog: null })
+                void confirmWrite((w) =>
+                  w.tasks.some((x) => x.id === t.id && x.due === future),
+                ).then(
+                  () => notify('下次已排到 ' + future),
+                  (e: Error) => notify(e.message),
+                )
+              }}
             >
-              收到材料，转为进行中
+              跳过本次 · {future}
             </button>
-          )}
-          {t &&
-            w.timer.taskId === t.id &&
-            ['running', 'paused'].includes(w.timer.phase) && (
-              <p className="help">保存为等待时会结束当前专注，已用时间保留。</p>
+          </div>
+        )}
+        {!!t?.skippedDates?.length && (
+          <small>近期跳过 · {t.skippedDates.join('、')}</small>
+        )}
+        {conflicts.length > 0 && (
+          <p role="status" className="plannerAlert">
+            提醒时段与「{conflicts.slice(0, 3).join('」「')}
+            」重叠，可修改时间或保留安排。
+          </p>
+        )}
+        <label>
+          执行状态
+          <select
+            name="status"
+            value={state}
+            autoFocus={enterWaiting}
+            onChange={(e) => setState(e.target.value as Status | 'done')}
+          >
+            {Object.entries({ ...statusLabels, done: '已完成' }).map(
+              ([v, n]) => (
+                <option key={v} value={v}>
+                  {n}
+                </option>
+              ),
             )}
-        </>
-      ) : (
-        t?.waiting && (
-          <details className="pastWait">
-            <summary>上次等待记录</summary>
-            <p>
-              {waitingFor(t.waiting) || '未记录等待内容'} ·{' '}
-              {t.waiting.followUp
-                ? '原计划跟进 ' + t.waiting.followUp
-                : t.waiting.followUp === null
-                  ? '暂不提醒'
-                  : '未定日期'}
-            </p>
-          </details>
-        )
-      )}
-      <label>
-        事项说明
-        <textarea
-          name="description"
-          maxLength={2500}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder={
-            kind === 'bug'
-              ? '复现步骤、实际结果和期望结果'
-              : kind === 'test'
-                ? '测试条件、操作步骤和预期结果'
-                : '记录范围、要求或相关材料'
-          }
-        />
-      </label>
+          </select>
+        </label>
+        {state === 'waiting' ? (
+          <>
+            <WaitingFields value={waiting} change={setWaiting} due={due} />
+            {t?.status === 'waiting' && !t.done && (
+              <button
+                type="button"
+                className="link blue"
+                onClick={() => setState('doing')}
+              >
+                收到材料，转为进行中
+              </button>
+            )}
+            {t &&
+              w.timer.taskId === t.id &&
+              ['running', 'paused'].includes(w.timer.phase) && (
+                <p className="help">
+                  保存为等待时会结束当前专注，已用时间保留。
+                </p>
+              )}
+          </>
+        ) : (
+          t?.waiting && (
+            <details className="pastWait">
+              <summary>上次等待记录</summary>
+              <p>
+                {waitingFor(t.waiting) || '未记录等待内容'} ·{' '}
+                {t.waiting.followUp
+                  ? '原计划跟进 ' + t.waiting.followUp
+                  : t.waiting.followUp === null
+                    ? '暂不提醒'
+                    : '未定日期'}
+              </p>
+            </details>
+          )
+        )}
+        {practice && (
+          <label>
+            练习心得 · {practice.day} 学习日报
+            <textarea
+              name="practiceResult"
+              defaultValue={practice.result}
+              maxLength={1200}
+              placeholder="试了什么，有什么发现？会显示在原日报的练习区。"
+            />
+          </label>
+        )}
+        <label>
+          事项说明
+          <textarea
+            name="description"
+            maxLength={2500}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder={
+              kind === 'bug'
+                ? '复现步骤、实际结果和期望结果'
+                : kind === 'test'
+                  ? '测试条件、操作步骤和预期结果'
+                  : '记录范围、要求或相关材料'
+            }
+          />
+        </label>
+      </div>
       <Actions />
     </form>
   )

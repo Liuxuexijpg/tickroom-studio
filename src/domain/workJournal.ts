@@ -17,6 +17,7 @@ const norm = (s: string) =>
     .toLowerCase()
     .replace(/[\p{P}\p{Z}\s]+/gu, '')
 export type JournalChoice = Proposal & {
+  reattach?: boolean
   selected: boolean
   source: string
   task?: Task
@@ -28,7 +29,13 @@ export function eligibleTasks(w: Workspace) {
   )
 }
 export function workReceipts(w: Workspace, day: string) {
-  const found = new Map<string, Task>()
+  const found = new Map<
+    string,
+    Pick<Task, 'id' | 'title'> & { removed?: boolean }
+  >()
+  for (const [ref, when] of Object.entries(w.retiredWork || {}))
+    if (when === day)
+      found.set(ref, { id: '', title: '已删除任务', removed: true })
   for (const task of w.tasks)
     for (const log of task.workLog || [])
       if (log.day === day) for (const id of log.refs) found.set(id, task)
@@ -41,7 +48,10 @@ export function recorded(
   known = workReceipts(w, day),
 ) {
   if (proposal.refs.every((id) => known.has(id)))
-    return known.get(proposal.refs[0])
+    return (
+      proposal.refs.map((id) => known.get(id)).find((t) => t && !t.removed) ||
+      known.get(proposal.refs[0])
+    )
   return w.tasks.find(
     (t) =>
       norm(t.title) === norm(proposal.title) &&
@@ -55,17 +65,23 @@ export function choicesFor(w: Workspace, batch: WorkBatch): JournalChoice[] {
   return batch.items.map((item) => {
     const candidates = open.filter((t) => norm(t.title) === norm(item.title))
     // No inferred task can change status without a user selecting its checkbox.
-    const task = candidates.length === 1 ? candidates[0] : undefined
+    const match = candidates.length === 1 ? candidates[0] : undefined
     const projects = active(w).filter(
       (p) =>
         norm(p.name).length >= 2 &&
         norm(item.title + ' ' + item.summary).includes(norm(p.name)),
     )
+    const ambiguous =
+      projects.length > 1 ||
+      candidates.length > 1 ||
+      (match && projects.length === 1 && projects[0].id !== match.source)
     return {
       ...item,
       selected: false,
-      task,
-      source: task?.source || (projects.length === 1 ? projects[0].id : 'work'),
+      task: ambiguous ? undefined : match,
+      source: ambiguous
+        ? ''
+        : match?.source || (projects.length === 1 ? projects[0].id : 'work'),
     }
   })
 }
@@ -89,7 +105,7 @@ const plain = (s: string) =>
     .replace(/([\[\]*_~\x60])/g, '\\$1')
 export function journalLines(w: Workspace, from: string, through: string) {
   const lines: string[] = []
-  const sources = new Set(['work', ...active(w).map((p) => p.id)])
+  const sources = new Set(['work', ...w.projects.map((p) => p.id)])
   for (const t of w.tasks) {
     if (t.area !== 'work' || !sources.has(t.source)) continue
     for (const log of t.workLog || []) {
@@ -101,6 +117,9 @@ export function journalLines(w: Workspace, from: string, through: string) {
           workMarks[log.mark] +
           '】' +
           plain(sourceName(w, t.source)) +
+          (w.projects.some((p) => p.id === t.source && p.archived)
+            ? '（已归档）'
+            : '') +
           ' / ' +
           plain(t.title) +
           '　' +
@@ -177,6 +196,15 @@ export function applyJournal(
   let data = w
   for (const [index, row] of selected.entries()) {
     const proposal = batch.items[index]
+    if (!row.source) throw Error('项目归属存在冲突，请手动选择。')
+    if (
+      row.reattach &&
+      proposal.refs.every((ref) => data.retiredWork?.[ref] === day)
+    ) {
+      const retiredWork = { ...data.retiredWork }
+      for (const ref of proposal.refs) delete retiredWork[ref]
+      data = { ...data, retiredWork }
+    }
     if (recorded(data, proposal, day))
       throw Error('这段工作已记录，请取消重复项。')
     if (row.task && seen.has(row.task.id))

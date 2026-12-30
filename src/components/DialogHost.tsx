@@ -9,7 +9,7 @@ import { GoalEditor } from '../features/agenda/GoalEditor'
 import { StageSchedule } from '../features/work/StageSchedule'
 import { useRef, useEffect, useState, useMemo } from 'react'
 import { useWorkspace, useUI, ui } from '../store/workspace'
-import { ReportDraft } from '../features/ai/ReportDraft'
+import { ReportDraft, type ReportGuard } from '../features/ai/ReportDraft'
 import { WorkAction } from '../features/ai/WorkAction'
 import { active } from '../domain/selectors'
 import { Icon } from './Icon'
@@ -25,21 +25,38 @@ import {
 import { TaskEditor, NoteEditor } from './Editors'
 import { DeleteTaskButton } from './TaskActions'
 import { FocusControls } from '../features/studio/FloorPlan'
+import { dateKey } from '../domain/dates'
 import { reportText } from '../features/reports/reports'
 import type { Dialog } from '../domain/model'
 function ReportEditor({
   initial,
+  guard,
 }: {
+  guard: ReportGuard
   initial: Extract<Dialog, { kind: 'report' }>
 }) {
+  const [forDay] = useState(() => dateKey())
   const w = useWorkspace((s) => s.data),
     [type, setType] = useState(initial.type),
     [privateView, setPrivate] = useState(false),
     [project, setProject] = useState(initial.project || active(w)[0]?.id || ''),
     r = useMemo(
-      () => reportText(w, type, privateView, project),
-      [w, type, privateView, project],
+      () => reportText(w, type, privateView, project, false, forDay),
+      [w, type, privateView, project, forDay],
     )
+  function change(go: () => void) {
+    if (guard.current) guard.current(go)
+    else go()
+  }
+  const [earlier] = useState(() =>
+    initial.resume ? w.reportDrafts?.[initial.resume] : undefined,
+  )
+  if (initial.resume) {
+    if (earlier)
+      return <HistoricalDraft guard={guard} id={initial.resume} {...earlier} />
+    return <p>这份草稿已归档或已移除。</p>
+  }
+  const draftId = type === 'stage' ? r.title + ' / ' + project : r.title
   return (
     <>
       <div className="seg">
@@ -48,7 +65,7 @@ function ReportEditor({
             disabled={k === 'stage' && !active(w).length}
             key={k}
             className={type === k ? 'selected' : ''}
-            onClick={() => setType(k)}
+            onClick={() => k !== type && change(() => setType(k))}
           >
             {['日报', '周报', '阶段汇报'][i]}
           </button>
@@ -57,7 +74,13 @@ function ReportEditor({
       {type === 'stage' && (
         <label>
           报告项目
-          <select value={project} onChange={(e) => setProject(e.target.value)}>
+          <select
+            value={project}
+            onChange={(e) => {
+              const value = e.target.value
+              change(() => setProject(value))
+            }}
+          >
             {active(w).map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -71,17 +94,57 @@ function ReportEditor({
           <button
             className={privateView === k ? 'selected' : ''}
             key={String(k)}
-            onClick={() => setPrivate(k)}
+            onClick={() => k !== privateView && change(() => setPrivate(k))}
           >
             {k ? '个人 · 含学习生活' : '发领导 · 纯工作'}
           </button>
         ))}
       </div>
-      <ReportDraft key={[type, privateView, project].join('/')} {...r} />
+      <ReportDraft key={draftId} guard={guard} draftId={draftId} {...r} />
+      {type !== 'stage' && (
+        <details className="planAppendix">
+          <summary>查看完整计划 · 不写入正文，不发送给模型</summary>
+          <pre>
+            {reportText(w, type, privateView, project, true, forDay).body}
+          </pre>
+        </details>
+      )}
     </>
   )
 }
+function HistoricalDraft({
+  id,
+  guard,
+  title,
+  body,
+}: {
+  id: string
+  guard: ReportGuard
+  title: string
+  body: string
+}) {
+  return (
+    <ReportDraft
+      key={id}
+      guard={guard}
+      draftId={id}
+      history
+      title={title}
+      body={body}
+    />
+  )
+}
+function SavedReport({ name }: { name: string }) {
+  const text = useWorkspace((s) => s.data.reports[name])
+  return (
+    <section className="archiveItem">
+      <h3>{name}</h3>
+      <pre>{text || '报告已移除'}</pre>
+    </section>
+  )
+}
 export function DialogHost() {
+  const reportGuard = useRef<((go: () => void) => void) | null>(null)
   const modal = useUI((s) => s.dialog),
     ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -105,7 +168,7 @@ export function DialogHost() {
     if (modal.kind === 'search')
       el.querySelector<HTMLInputElement>('[role=combobox]')?.focus()
     const protect = (event: BeforeUnloadEvent) => {
-      if (!el.querySelector('form[data-unsaved="true"]')) return
+      if (!el.querySelector('[data-unsaved="true"]')) return
       event.preventDefault()
       event.returnValue = true
     }
@@ -117,6 +180,10 @@ export function DialogHost() {
   }, [modal])
   if (!modal) return null
   function dismiss() {
+    if (reportGuard.current) {
+      reportGuard.current(() => ui({ dialog: null }))
+      return
+    }
     if (
       ref.current?.querySelector('form[data-unsaved="true"]') &&
       !confirm('还有尚未保存的内容。确定放弃这些修改吗？')
@@ -155,6 +222,7 @@ export function DialogHost() {
             binding: '绑定 Obsidian 笔记',
             vault: 'Obsidian 仓库',
             stagePlan: '阶段排期',
+            savedReport: '归档报告',
             report: 'AI 报告',
             note: '新笔记',
             focus: '专注计时',
@@ -213,7 +281,7 @@ export function DialogHost() {
       </div>
       <div className="dialogBody">
         {modal.kind === 'workCapture' ? (
-          <WorkCapture incoming={modal.incoming} />
+          <WorkCapture incoming={modal.incoming} target={modal.target} />
         ) : modal.kind === 'feedback' ? (
           <Feedback />
         ) : modal.kind === 'insight' ? (
@@ -250,8 +318,10 @@ export function DialogHost() {
           <ProjectEditor {...modal} />
         ) : modal.kind === 'note' ? (
           <NoteEditor topic={modal.topic} />
+        ) : modal.kind === 'savedReport' ? (
+          <SavedReport name={modal.id} />
         ) : modal.kind === 'report' ? (
-          <ReportEditor initial={modal} />
+          <ReportEditor guard={reportGuard} initial={modal} />
         ) : modal.kind === 'complete' ? (
           <WorkAction {...modal} initialOpen />
         ) : (

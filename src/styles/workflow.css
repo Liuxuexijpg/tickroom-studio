@@ -261,3 +261,62 @@
   margin-inline-start: 7px;
   color: var(--blue);
 }
+
+.nodeStatus.conditional {
+  background: light-dark(#fff1d8, #463222);
+  color: var(--amber);
+}
+.deliveryHistory,
+.replanBox,
+.deliveryTrack,
+.shipment form {
+  font-size: 13px;
+  line-height: 1.6;
+  background: var(--rail);
+  padding: 12px 14px;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.deliveryHistory,
+.shipment form {
+  margin-top: 10px;
+}
+.replanBox,
+.shipment form,
+.shipment form label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.shipment form input,
+.shipment form textarea,
+.shipment form label {
+  width: 100%;
+  min-width: 0;
+}
+.shipment form textarea {
+  min-height: 76px;
+}
+.deliveryTrack {
+  margin: 0 16px 12px;
+  color: var(--blue);
+}
+.deliveryHistory summary,
+.replanBox summary {
+  cursor: pointer;
+  color: var(--blue);
+}
+.deliveryHistory > div {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.deliveryHistory > div p,
+.replanBox p {
+  margin: 2px 0;
+  white-space: pre-wrap;
+}
+.shipment p.signed {
+  color: var(--green);
+  font-weight: 600;
+}

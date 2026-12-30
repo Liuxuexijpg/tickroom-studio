@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Icon } from '../../../components/Icon'
-import { ui, notify } from '../../../store/workspace'
+import { ui, notify, useWorkspace } from '../../../store/workspace'
 import { api } from '../../../store/cloud'
 import { downloadReport } from '../../ai/ReportDraft'
 import { useDeviceVault } from '../../notes/useObsidian'
@@ -105,6 +105,9 @@ export function DigestReader({
   pending: boolean
   exportNote: () => void
 }) {
+  const linked = useWorkspace((s) => s.data.tasks).filter(
+    (t) => t.practice?.run === run.id,
+  )
   const [response, setResponse] = useState<RunDetail>()
   const [source, filter] = useState<Feed | 'all'>('all')
   const [copy, copyLink] = useState('')
@@ -166,14 +169,16 @@ export function DigestReader({
     .map((a, i) => ({ ...a, number: i + 1 }))
     .filter((a) => source === 'all' || a.source === source)
   const included = report.checks.filter((c) => c.count)
-  const writeTask = () => {
+  const writeTask = (extra = false) => {
     if (!practice || !prompts) return
     ui({
       dialog: {
         kind: 'task',
         source: 'study',
-        title:
-          practice.text.length <= 88
+        practice: { run: run.id, day: run.day },
+        title: extra
+          ? ''
+          : practice.text.length <= 88
             ? practice.text
             : '学习练习 · ' + prompts.title.slice(0, 72),
         description:
@@ -334,9 +339,22 @@ export function DigestReader({
             </small>
           </div>
           <p>{practice.text}</p>
-          <button onClick={writeTask}>
+          {linked.map((t) => (
+            <section className="practiceResult" key={t.id}>
+              <button
+                onClick={() => ui({ dialog: { kind: 'task', id: t.id } })}
+              >
+                {t.done ? '✓ 已完成' : '查看练习'} · {t.title}
+              </button>
+              <p>
+                {t.practice?.result ||
+                  (t.done ? '可以打开练习，补一句心得。' : '')}
+              </p>
+            </section>
+          ))}
+          <button onClick={() => writeTask(!!linked.length)}>
             <Icon name="plus" />
-            加入学习任务
+            {linked.length ? '另建一项练习' : '加入学习任务'}
           </button>
         </aside>
       )}

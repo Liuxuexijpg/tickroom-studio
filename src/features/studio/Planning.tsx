@@ -21,7 +21,13 @@ export function Planning() {
             {areas[g.area || 'life']} · {g.due || '未排期'}
           </small>
           <label>
-            {g.autoProgress ? '任务进度' : '完成进度'} · {g.pct}%
+            准备进度 · {g.pct}%
+            {g.achievedOn ||
+            (!g.autoProgress && g.pct === 100 && g.achievedOn === undefined)
+              ? ' · 已达成'
+              : g.pct === 100
+                ? ' · 待确认达成'
+                : ''}
             <input
               type="range"
               min={0}
@@ -33,7 +39,9 @@ export function Planning() {
                 update((w) => ({
                   ...w,
                   goals: w.goals?.map((x) =>
-                    x.id === g.id ? { ...x, pct } : x,
+                    x.id === g.id
+                      ? { ...x, pct, achievedOn: x.achievedOn ?? '' }
+                      : x,
                   ),
                 }))
               }}

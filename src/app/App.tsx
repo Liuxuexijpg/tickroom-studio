@@ -1,6 +1,7 @@
 import { useObsidianConnection } from '../features/notes/useObsidian'
 import { lazy, Suspense } from 'react'
 import { cloud, useCloud } from '../store/cloud'
+import { openLocal } from '../domain/desktop'
 import { workBatch } from '../domain/workCapture'
 import { CloudBadge, OfflineNotice } from '../features/cloud/CloudGate'
 import { MobileToday, MobileTabs } from '../features/cloud/MobileToday'
@@ -17,6 +18,7 @@ import {
   update,
   settleFocus,
   toggleFocus,
+  notify,
   endFocus,
   storageKey,
   reloadBrowserWorkspace,
@@ -226,13 +228,17 @@ function Topbar({ now }: { now: number }) {
       )}
       {!preview && (
         <>
-          {window.tickroom && (
+          {(window.tickroom || window.tickroomInbox?.open) && (
             <button
               className="topWork"
               title="整理今日工作 · Alt + J"
               aria-label="整理今日工作"
               aria-keyshortcuts="Alt+j"
-              onClick={() => ui({ dialog: { kind: 'workCapture' } })}
+              onClick={() =>
+                window.tickroom
+                  ? ui({ dialog: { kind: 'workCapture' } })
+                  : void openLocal('workCapture')
+              }
             >
               <Icon name="list" />
               <span>工作记录</span>
@@ -301,6 +307,33 @@ const WorkspaceView = memo(function WorkspaceView({
 })
 export default function App() {
   useObsidianConnection()
+  // Only handle a fixed, local command after CloudGate has allowed access.
+  // Never take note text, target accounts or submission instructions from a URL.
+  useEffect(() => {
+    if (!cloud || window.tickroomInbox) return
+    const shortcut = () => {
+      const hash = location.hash
+      if (!['#note', '#task', '#plan'].includes(hash)) return
+      history.replaceState(null, '', '/')
+      if (
+        useWorkspace.getState().preview ||
+        useUI.getState().dialog ||
+        document.querySelector('dialog[open]')
+      )
+        return notify('请先退出示例或处理当前弹窗。')
+      ui({
+        dialog:
+          hash === '#note'
+            ? { kind: 'insight' }
+            : hash === '#plan'
+              ? { kind: 'capture' }
+              : { kind: 'task', due: dateKey(), quick: true },
+      })
+    }
+    shortcut()
+    window.addEventListener('hashchange', shortcut)
+    return () => window.removeEventListener('hashchange', shortcut)
+  }, [])
   useDesktop()
   useModelSetup()
   const [phone, setPhone] = useState(() => cloud && window.innerWidth <= 760)
@@ -338,23 +371,58 @@ export default function App() {
     }
   }, [running])
   useEffect(() => {
-    if (!cloud || !window.tickroomInbox) return
-    return window.tickroomInbox.listen((raw) => {
-      const incoming = workBatch.safeParse(raw)
-      const state = useCloud.getState()
-      if (
-        !incoming.success ||
-        incoming.data.day !== dateKey() ||
-        state.phase !== 'ready' ||
-        !state.identity ||
-        useUI.getState().dialog ||
-        document.querySelector('dialog[open]') ||
-        useWorkspace.getState().preview
-      )
-        return false
-      ui({ dialog: { kind: 'workCapture', incoming: incoming.data } })
-      return true
+    if (!cloud) return
+    return window.tickroomInbox?.onToday?.(async (action) => {
+      if (useUI.getState().dialog || document.querySelector('dialog[open]'))
+        return notify('先处理当前弹窗，再使用快捷入口。')
+      if (useWorkspace.getState().preview)
+        return notify('退出示例后再使用快捷入口。')
+      const who = useCloud.getState().identity
+      if (!who) return
+      try {
+        const state = await window.tickroomInbox?.status?.(who)
+        if (state?.state !== 'current' || who !== useCloud.getState().identity)
+          return notify('请切回常用账号后重试。')
+      } catch {
+        return notify('无法确认当前账号，请在工作区内操作。')
+      }
+      if (useUI.getState().dialog || document.querySelector('dialog[open]'))
+        return
+      if (action === 'capture' || action === 'insight')
+        ui({ dialog: { kind: action } })
+      else if (action === 'agenda') navigate('agenda')
+      else {
+        navigate('studio')
+        ui({ mode: 'today' })
+      }
     })
+  }, [])
+  useEffect(() => {
+    if (!cloud || !window.tickroomInbox) return
+    return window.tickroomInbox.listen(
+      (raw) => {
+        const incoming = workBatch.safeParse(raw)
+        const state = useCloud.getState()
+        if (
+          !incoming.success ||
+          incoming.data.day !== dateKey() ||
+          state.phase !== 'ready' ||
+          !state.identity ||
+          useUI.getState().dialog ||
+          document.querySelector('dialog[open]') ||
+          useWorkspace.getState().preview
+        )
+          return false
+        ui({ dialog: { kind: 'workCapture', incoming: incoming.data } })
+        return true
+      },
+      () => {
+        const s = useCloud.getState()
+        return s.phase === 'ready' && !useWorkspace.getState().preview
+          ? s.identity || ''
+          : ''
+      },
+    )
   }, [])
   useEffect(() => {
     function key(e: KeyboardEvent) {
@@ -372,9 +440,13 @@ export default function App() {
         e.altKey &&
         !e.ctrlKey &&
         !e.metaKey &&
-        (e.code === 'KeyN' || (e.code === 'KeyJ' && !!window.tickroom))
+        (e.code === 'KeyN' ||
+          (e.code === 'KeyJ' &&
+            !!(window.tickroom || window.tickroomInbox?.open)))
       ) {
         e.preventDefault()
+        if (e.code === 'KeyJ' && !window.tickroom)
+          return void openLocal('workCapture')
         ui({
           dialog:
             e.code === 'KeyJ' ? { kind: 'workCapture' } : { kind: 'insight' },

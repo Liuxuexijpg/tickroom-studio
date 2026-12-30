@@ -3,7 +3,14 @@ import { TitleInput } from '../../components/TitleInput'
 import { Heading } from '../../components/Common'
 import { Icon } from '../../components/Icon'
 import { accessMessage, api, HttpError } from '../../store/cloud'
-import { notify, useWorkspace } from '../../store/workspace'
+import { same } from '../../domain/cloud'
+import type { Task } from '../../domain/model'
+import {
+  notify,
+  useWorkspace,
+  confirmWrite,
+  update,
+} from '../../store/workspace'
 import { dateKey } from '../../domain/dates'
 import { calendarDays } from '../../domain/agenda'
 import { asDate } from '../../domain/recurrence'
@@ -82,7 +89,7 @@ function FamilyTaskForm({
 }: {
   draft: Partial<FamilyTask>
   view: FamilyView
-  submit: (c: FamilyChange) => void
+  submit: (c: FamilyChange, pause?: Task) => void
   close: () => void
   busy: boolean
 }) {
@@ -96,6 +103,8 @@ function FamilyTaskForm({
     repeat: draft.repeat || '',
     assignee: draft.assignee || null,
   })
+  const [copied, chooseCopy] = useState<Task>()
+  const [silence, mute] = useState(false)
   const [startRevision] = useState(family.revision)
   const conflict = startRevision !== family.revision
   function save(e: FormEvent) {
@@ -110,6 +119,7 @@ function FamilyTaskForm({
       draft.id
         ? { kind: 'edit', id: draft.id, revision: startRevision, input: fields }
         : { kind: 'add', revision: startRevision, input: fields },
+      !draft.id && silence ? copied : undefined,
     )
   }
   return (
@@ -126,6 +136,8 @@ function FamilyTaskForm({
             defaultValue=""
             onChange={(e) => {
               const task = mine.find((t) => t.id === e.target.value)
+              chooseCopy(task)
+              mute(false)
               if (task)
                 set({
                   ...fields,
@@ -144,6 +156,16 @@ function FamilyTaskForm({
           <p>
             保存前可以修改。不会复制说明、项目和其他字段，完成状态互不影响。
           </p>
+          {copied && !copied.mutedInFamily && (
+            <label className="plannerCheck">
+              <input
+                type="checkbox"
+                checked={silence}
+                onChange={(e) => mute(e.target.checked)}
+              />
+              保存成功后暂停这条个人任务的日程和提醒。可在任务清单中恢复。
+            </label>
+          )}
         </details>
       )}
       <label>
@@ -293,7 +315,7 @@ export function FamilyPage() {
       version.current++
     }
   }, [])
-  async function perform(payload: object, path = 'family') {
+  async function perform(payload: object, path = 'family', pause?: Task) {
     if (running.current) return
     running.current = true
     stamp.current = ''
@@ -330,7 +352,29 @@ export function FamilyPage() {
           setAnchor(String(payload.input.due))
           setFilter('open')
         }
-        notify('家庭空间已更新')
+        if (pause) {
+          const old = useWorkspace
+            .getState()
+            .data.tasks.find((t) => t.id === pause.id)
+          if (!same(old, pause))
+            return notify('家庭任务已保存。个人任务已变化，请单独核对提醒。')
+          update((w) => ({
+            ...w,
+            tasks: w.tasks.map((t) =>
+              t.id === pause.id ? { ...t, mutedInFamily: true } : t,
+            ),
+          }))
+          try {
+            await confirmWrite((w) =>
+              w.tasks.some((t) => t.id === pause.id && t.mutedInFamily),
+            )
+          } catch {
+            return notify(
+              '家庭任务已保存，个人提醒更改尚未同步。请核对个人工作区。',
+            )
+          }
+          notify('家庭已添加，已暂停对应的个人提醒')
+        } else notify('家庭空间已更新')
       }
     } catch (e) {
       warn(
@@ -495,7 +539,7 @@ export function FamilyPage() {
               view={view}
               draft={draft}
               close={() => edit(undefined)}
-              submit={(c) => void perform(c)}
+              submit={(c, pause) => void perform(c, 'family', pause)}
               busy={busy}
             />
           )}

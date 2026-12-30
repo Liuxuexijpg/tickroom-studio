@@ -1,4 +1,5 @@
 import {
+  confirmCloudWrite,
   cloud,
   connectCloud,
   queueCloud,
@@ -119,6 +120,13 @@ export const useWorkspace = create<Store>()((set, get) => ({
     set({ data })
   },
 }))
+export async function confirmWrite(contains: (w: Workspace) => boolean) {
+  if (useWorkspace.getState().preview) return
+  if (cloud) return confirmCloudWrite(contains)
+  const { unsaved, fatal } = useStorage.getState()
+  if (unsaved || fatal || !contains(personalWorkspace()))
+    throw Error(unsaved || fatal || '内容已变化，请重新核对。')
+}
 export function personalWorkspace() {
   const current = useWorkspace.getState()
   return current.preview?.personal ?? current.data
@@ -162,6 +170,7 @@ export async function restoreWorkspace(data: Workspace, expected = -1) {
   })
 }
 interface UI {
+  quickContext?: { page: Page; due: string; source?: string }
   timelineProject?: string
   studyDigest?: boolean
   library: 'internal' | 'obsidian' | 'insights'

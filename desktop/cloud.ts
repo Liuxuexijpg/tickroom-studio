@@ -1,4 +1,13 @@
-import { BrowserWindow, session, dialog } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  session,
+  dialog,
+  ipcMain,
+  type IpcMainInvokeEvent,
+} from 'electron'
+import { accountTag, type DaySettings } from './routine.ts'
+import type { RuntimeIntent, DayAction } from '../src/domain/runtime.ts'
 import { join } from 'node:path'
 import { workBatch } from '../src/domain/workCapture.ts'
 import { dateKey } from '../src/domain/dates.ts'
@@ -8,6 +17,96 @@ import { cloudAddress } from '../src/domain/cloudAddress.ts'
 // The isolated cloud window only accepts manually selected work summaries.
 // It never receives the local profile or the local workspace IPC bridge.
 const windows = new Map<string, BrowserWindow>()
+// Keep an in-memory recipient for the lifetime of the target window, including
+// a logout or reload. Do not let a new login inherit a pending handoff.
+const recipients = new WeakMap<BrowserWindow, string>()
+let currentHome: DaySettings | undefined
+export function registerWindowActions(
+  days: DaySettings,
+  open: (intent?: RuntimeIntent) => void,
+  publish: () => void,
+  onEmpty: () => void,
+) {
+  currentHome = days
+  const sender = (e: IpcMainInvokeEvent, focused = true) => {
+    for (const [host, win] of windows) {
+      if (
+        win.isDestroyed() ||
+        e.sender !== win.webContents ||
+        e.senderFrame !== e.sender.mainFrame ||
+        e.sender.getURL() !== host + '/' ||
+        e.senderFrame?.url !== host + '/' ||
+        (focused && !win.isFocused())
+      )
+        continue
+      return { win, host }
+    }
+    throw Error('当前窗口不支持这项操作。')
+  }
+  ipcMain.handle('desk:status', (e, identity: string) => {
+    const { host, win } = sender(e, false)
+    const tag = accountTag(identity)
+    if (!recipients.has(win)) recipients.set(win, tag)
+    return {
+      state: days.status(host, identity),
+      switched: recipients.get(win) !== tag,
+      version: app.getVersion(),
+    }
+  })
+  ipcMain.handle('desk:open', (e, what: unknown, identity: string) => {
+    const { host, win } = sender(e)
+    if (what === 'workCapture') {
+      if (
+        !identity ||
+        recipients.get(win) !== accountTag(identity) ||
+        days.status(host, identity) === 'different'
+      )
+        return false
+      open({ kind: 'workCapture', target: host })
+    } else if (what === 'studio' || what === 'settings') open({ kind: what })
+    else return false
+    return true
+  })
+  let deciding = false
+  ipcMain.handle('desk:remember', async (e, identity: string) => {
+    const { host, win } = sender(e)
+    if (
+      deciding ||
+      typeof identity !== 'string' ||
+      !identity ||
+      identity.length > 512
+    )
+      return false
+    deciding = true
+    try {
+      const answer = await dialog.showMessageBox(win, {
+        type: 'question',
+        title: '常用工作区',
+        message: '以后启动刻间时打开这个个人云？',
+        detail:
+          host +
+          '\n只记住站点与账号标识。不会上传本机数据库。可在本机设置里改回。',
+        buttons: ['设为启动工作区', '取消'],
+        cancelId: 1,
+        defaultId: 1,
+        noLink: true,
+      })
+      if (answer.response !== 0 || sender(e, false).host !== host) return false
+      days.setHome(host, identity)
+      publish()
+      return true
+    } finally {
+      deciding = false
+    }
+  })
+  lastClosed = onEmpty
+}
+let lastClosed: (() => void) | undefined
+export function showToday(host: string, action: DayAction) {
+  const win = windows.get(host)
+  if (win && !win.isDestroyed() && win.webContents.getURL() === host + '/')
+    win.webContents.send('desk:today', action)
+}
 export function workDestinations() {
   return [...windows]
     .filter(
@@ -22,6 +121,7 @@ export async function sendWork(input: string, raw: unknown) {
   const win = windows.get(host)
   if (
     !win ||
+    !recipients.has(win) ||
     win.isDestroyed() ||
     win.webContents.getURL() !== host + '/' ||
     batch.day !== dateKey()
@@ -38,7 +138,9 @@ export async function sendWork(input: string, raw: unknown) {
       if (!web.isDestroyed()) web.off('ipc-message', listen)
       if (!accepted)
         return reject(
-          Error('云端未接收。请确认已登录、关闭其他弹窗并刷新云端页面。'),
+          Error(
+            '云端未接收。请确认是原账号且无弹窗。换过账号时，请关闭个人云窗口再重新打开。',
+          ),
         )
       if (
         !target.isDestroyed() &&
@@ -62,6 +164,17 @@ export async function sendWork(input: string, raw: unknown) {
       )
         return
       if (channel === 'work:inbox-ready' && !delivered) {
+        const who = args[1]
+        if (
+          typeof who !== 'string' ||
+          !who ||
+          who.length > 512 ||
+          recipients.get(target) !== accountTag(who) ||
+          currentHome?.status(host, who) === 'different'
+        ) {
+          complete(false)
+          return
+        }
         delivered = true
         web.send('work:delivery', ticket, batch)
       } else if (channel === 'work:received' && delivered)
@@ -127,11 +240,16 @@ export async function openCloudWindow(input: string, visible = true) {
     })
     if (answer === 1) event.preventDefault()
   })
-  win.on('closed', () => windows.delete(host))
+  let loaded = false
+  win.on('closed', () => {
+    windows.delete(host)
+    if (loaded && windows.size === 0) lastClosed?.()
+  })
   try {
     await win.loadURL(host + '/')
     if (win.isDestroyed() || win.webContents.getURL() !== host + '/')
       throw Error()
+    loaded = true
     if (visible) win.show()
     return host
   } catch {

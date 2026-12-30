@@ -533,3 +533,159 @@
 .cloudWarning:has(.resolveTasks[open]) {
   width: min(540px, 94vw);
 }
+
+.cloudWhere b {
+  display: inline-block;
+  max-width: 7em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+.cloudDock {
+  background: var(--rail);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+}
+.cloudDock .actions {
+  flex-wrap: wrap;
+}
+
+.workspaceSize {
+  display: grid;
+  gap: 7px;
+  padding: 12px 14px;
+  background: var(--rail);
+  border-radius: 10px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.workspaceSize progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--blue);
+}
+.workspaceSize [role='status'] {
+  color: var(--amber);
+}
+
+.phoneToday .quickPlan {
+  grid-template-columns: minmax(0, 1.27fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+}
+.phoneToday .quickPlan button {
+  padding-inline: 4px;
+  min-width: 0;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  min-height: 42px;
+}
+.phoneToday .phoneAsk .ic {
+  width: 16px;
+  height: 16px;
+}
+.phoneToday .quickPlan .quickWrite .ic:last-child {
+  display: none;
+}
+.phoneToday .projectBrief,
+.phoneToday .followNotice {
+  padding: 10px 12px;
+  margin: 0 0 9px;
+}
+.phoneToday .briefNode {
+  margin: 1px 0 0;
+}
+.phoneToday .briefNext {
+  margin: 5px 0;
+  min-height: 42px;
+}
+.phoneToday .briefFacts {
+  margin: 0;
+}
+.phoneToday .briefFacts summary {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  cursor: pointer;
+}
+.phoneToday .briefFacts summary::after {
+  content: '＋';
+  margin-left: auto;
+  font-size: 14px;
+}
+.phoneToday .briefFacts[open] summary::after {
+  content: '−';
+}
+.phoneToday .dayRisk {
+  margin: 8px 0;
+  min-height: 38px;
+  padding: 7px 11px;
+}
+.phoneToday .todayGroup {
+  margin-top: 10px;
+}
+.phoneToday .phoneWeek {
+  margin: 10px 0;
+  padding: 5px;
+}
+.phoneToday .phoneWeek button {
+  gap: 3px;
+  padding: 4px 0;
+}
+.phoneToday .endDay {
+  padding: 7px 10px;
+}
+.phoneToday .endDay .link {
+  min-height: 38px;
+}
+.cloudMode .top .cloudBadge .cloudWhere {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+@media (max-width: 760px) {
+  .cloudMode .top .cloudBadge .cloudWhere {
+    font-size: 0;
+    gap: 0;
+  }
+  .cloudMode .top .cloudBadge .cloudWhere b {
+    font-size: 12px;
+    max-width: 4em;
+    white-space: nowrap;
+  }
+  .cloudMode .top .cloudBadge {
+    gap: 4px;
+    min-width: 0;
+  }
+  .cloudMode .top .cloudBadge i {
+    flex-shrink: 0;
+  }
+  .cloudMode .top .cloudBadge .cloudWhere {
+    min-width: 0;
+  }
+  .cloudMode .top .cloudBadge .cloudWhere b {
+    min-width: 0;
+  }
+  .cloudMode dialog.modal:has(.quickTask) {
+    scroll-margin: 12px;
+  }
+  .cloudMode .modal .quickTask .actions button {
+    min-height: 42px;
+  }
+}
+@media (max-width: 360px) {
+  .phoneToday .quickPlan .quickLibrary .ic {
+    display: none;
+  }
+  .phoneToday .quickPlan button {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .cloudMode .top .cloudBadge .cloudWhere b {
+    max-width: 3em;
+  }
+}

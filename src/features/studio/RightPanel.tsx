@@ -1,6 +1,8 @@
+import { useState } from 'react'
+import { same } from '../../domain/cloud'
 import { DigestToday } from '../study/digest/DigestToday'
 import { InsightReminder } from '../notes/Insights'
-import { ProjectBrief } from '../work/ProjectBrief'
+import { DayGuide } from '../work/ProjectBrief'
 import { TodayAgenda } from './TodayAgenda'
 import { Icon } from '../../components/Icon'
 import {
@@ -8,6 +10,7 @@ import {
   useWorkspace,
   ui,
   update,
+  confirmWrite,
   toggleFocus,
   notify,
   navigate,
@@ -20,14 +23,67 @@ import { rooms, emptyReview, type Area } from '../../domain/model'
 import { TaskCheck } from '../work/WorkPages'
 import { Action } from '../../components/Common'
 import { draftReview } from '../reports/reports'
+import { openLocal } from '../../domain/desktop'
+export function EndDay({ now }: { now: number }) {
+  const day = dateKey(new Date(now)),
+    w = useWorkspace((s) => s.data),
+    preview = useWorkspace((s) => !!s.preview)
+  const reportKey = day + ' · 日报 · 工作版'
+  const hasDraft = !!w.reportDrafts?.[reportKey]
+  const saved = Object.keys(w.reports).some(
+    (k) => k.startsWith(reportKey) || k.startsWith(day + ' · 工作日报'),
+  )
+  const local = window.tickroom,
+    bridge = window.tickroomInbox
+  const work = !preview && !!(local || bridge?.open)
+  const entries = w.tasks.filter(
+    (t) =>
+      t.area === 'work' &&
+      (t.completedOn === day || t.workLog?.some((l) => l.day === day)),
+  ).length
+  return (
+    <div className="endDay">
+      <span>
+        <b>
+          {hasDraft
+            ? '继续收工'
+            : saved
+              ? '已存日报'
+              : new Date(now).getHours() >= 17
+                ? '准备收工'
+                : '今日进展'}
+        </b>
+        <small>{entries ? entries + ' 件工作有记录' : '还没有工作记录'}</small>
+      </span>
+      {work && (
+        <button
+          className="link"
+          onClick={() =>
+            local
+              ? ui({ dialog: { kind: 'workCapture' } })
+              : void openLocal('workCapture')
+          }
+        >
+          整理会话
+        </button>
+      )}
+      <button
+        className="link blue"
+        onClick={() => ui({ dialog: { kind: 'report', type: 'daily' } })}
+      >
+        {hasDraft ? '继续写' : saved ? '更新日报' : '写日报'}
+      </button>
+    </div>
+  )
+}
 export function RightPanel({ now }: { now: number }) {
+  const [savingReview, setSavingReview] = useState(false)
   const w = useWorkspace((s) => s.data),
     mode = useUI((s) => s.mode),
     ps = active(w),
     d = new Date(now),
     day = dateKey(d),
     blocked = ps.sort(projectOrder).filter((p) => p.block),
-    p = ps[0],
     minutes = Math.round(
       Object.values(areaTimes(w, false, now)).reduce((a, b) => a + b, 0),
     ),
@@ -185,27 +241,40 @@ export function RightPanel({ now }: { now: number }) {
               起草
             </button>
             <button
-              onClick={() => {
+              disabled={savingReview}
+              onClick={async () => {
                 if (!Object.values(rv).some((t) => t.trim()))
                   return notify('先写下一条复盘内容')
-                update((w) => ({
-                  ...w,
-                  reviews: { ...w.reviews, [day]: rv },
-                  notes: {
-                    ...w.notes,
-                    ['复盘 ' + day]:
-                      '# ' +
-                      day +
-                      '\n\n' +
-                      ['进展', '卡点', '明天第一步']
-                        .map((n, i) => '## ' + n + '\n' + Object.values(rv)[i])
-                        .join('\n\n'),
-                  },
-                }))
-                notify('已存入笔记和复盘档案')
+                const key = '复盘 ' + day
+                const body = [
+                  '# ' + day,
+                  '## 进展\n' + rv.best,
+                  '## 卡点\n' + rv.stuck,
+                  '## 明天第一步\n' + rv.next,
+                ].join('\n\n')
+                setSavingReview(true)
+                try {
+                  update((w) => ({
+                    ...w,
+                    reviews: { ...w.reviews, [day]: rv },
+                    notes: { ...w.notes, [key]: body },
+                  }))
+                  await confirmWrite(
+                    (w) => w.notes[key] === body && same(w.reviews[day], rv),
+                  )
+                  notify('已存入笔记和复盘档案')
+                } catch (error) {
+                  notify(
+                    error instanceof Error
+                      ? error.message
+                      : '复盘尚未确认保存，请保留页面后重试。',
+                  )
+                } finally {
+                  setSavingReview(false)
+                }
               }}
             >
-              存入笔记
+              {savingReview ? '正在保存复盘…' : '存入笔记'}
             </button>
             <button
               className="primary"
@@ -236,14 +305,10 @@ export function RightPanel({ now }: { now: number }) {
         </p>
       </header>
       {stats}
+      <DayGuide today={day} />
+      <EndDay now={now} />
       <InsightReminder today={day} />
       <DigestToday />
-      <ProjectBrief p={p} today={day} />
-      {blocked.length > 1 && (
-        <button className="more" onClick={() => navigate('projects')}>
-          另有 {blocked.length - 1} 个项目阻塞
-        </button>
-      )}
       <TodayAgenda day={day} />
     </>
   )

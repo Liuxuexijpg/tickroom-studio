@@ -10,6 +10,8 @@ import {
   navigate,
   openStudyDigest,
   notify,
+  update,
+  confirmWrite,
 } from '../../store/workspace'
 import { unwrap } from '../../domain/desktop'
 import { Heading, Panel, Empty } from '../../components/Common'
@@ -60,6 +62,53 @@ export function ArchivePage() {
           </div>
         }
       />
+      {!!Object.keys(w.reportDrafts || {}).length && (
+        <Panel title="继续写报告">
+          {Object.entries(w.reportDrafts || {})
+            .sort(([, a], [, b]) => b.at - a.at)
+            .map(([id, d]) => (
+              <div className="archiveItem" key={id}>
+                <b>{d.title}</b>
+                <div className="help">
+                  {new Date(d.at).toLocaleString()} · {d.body.length} 字符
+                </div>
+                <div className="actions">
+                  <button
+                    className="primary"
+                    onClick={() =>
+                      ui({
+                        dialog: { kind: 'report', type: 'daily', resume: id },
+                      })
+                    }
+                  >
+                    继续编辑
+                  </button>
+                  <button onClick={() => downloadReport(d.title, d.body)}>
+                    下载草稿
+                  </button>
+                  <button
+                    onClick={async () => {
+                      if (!confirm('删除这份草稿？已存档的版本会保留。')) return
+                      update((w) => {
+                        const reportDrafts = { ...w.reportDrafts }
+                        delete reportDrafts[id]
+                        return { ...w, reportDrafts }
+                      })
+                      try {
+                        await confirmWrite((w) => !w.reportDrafts?.[id])
+                        notify('草稿已删除')
+                      } catch (e) {
+                        notify((e as Error).message)
+                      }
+                    }}
+                  >
+                    删除草稿
+                  </button>
+                </div>
+              </div>
+            ))}
+        </Panel>
+      )}
       <Panel title="每日复盘">
         {Object.entries(w.reviews)
           .sort(([a], [b]) => b.localeCompare(a))

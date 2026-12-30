@@ -19,6 +19,7 @@ import {
   notify,
   toggleFocus,
 } from '../../store/workspace'
+import { DeliveryHistory } from './DeliveryHistory'
 import { TaskCheck } from './WorkPages'
 import {
   StagePlan,
@@ -83,6 +84,7 @@ export function ProjectDetails({ p }: { p: Project }) {
         <>
           <StagePlan p={p} />
           <ProgressSources p={p} show={setTab} />
+          <DeliveryHistory key={p.id} p={p} />
           <section className={'detailSection' + (p.block ? ' issue' : '')}>
             <div className="subhead">
               <h3>阻塞原因</h3>
@@ -229,13 +231,7 @@ export function ProjectDetails({ p }: { p: Project }) {
       {tab === 'acceptance' && (
         <>
           <ProjectMilestones p={p} />
-          {p.delivery && (
-            <section className="detailSection">
-              <h3>项目交付</h3>
-              <p>{p.delivery}</p>
-              <time>{p.due}</time>
-            </section>
-          )}
+          <DeliveryHistory key={p.id} p={p} />
         </>
       )}
       {tab === 'overview' &&

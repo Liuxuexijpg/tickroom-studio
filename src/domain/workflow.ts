@@ -1,3 +1,4 @@
+import { receipt, nodeDate } from './delivery.ts'
 import type { Project, Workspace } from './model.ts'
 
 export function stageName(project: Project | undefined, id?: string) {
@@ -75,6 +76,7 @@ export function saveProject(
     projects: w.projects.map((p) =>
       p.id === project.id
         ? {
+            ...p,
             ...project,
             stagePlans:
               p.stagePlans &&
@@ -129,7 +131,7 @@ export function projectDates(project: Project) {
   const dates = (project.milestones || []).map((m) => ({
     key: m.id,
     delivery: m.title,
-    due: m.due,
+    due: nodeDate(m),
     accepted: m.result === 'accepted',
   }))
   if (project.due)
@@ -137,7 +139,7 @@ export function projectDates(project: Project) {
       key: 'delivery',
       delivery: project.delivery,
       due: project.due,
-      accepted: false,
+      accepted: !!receipt(project),
     })
   return dates.sort((a, b) => a.due.localeCompare(b.due))
 }
@@ -148,5 +150,5 @@ export function nextDeliveryDate(p: Project) {
 export function nextAcceptance(p: Project) {
   return (p.milestones || [])
     .filter((m) => m.result !== 'accepted')
-    .sort((a, b) => a.due.localeCompare(b.due))[0]
+    .sort((a, b) => nodeDate(a).localeCompare(nodeDate(b)))[0]
 }

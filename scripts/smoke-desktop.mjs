@@ -223,6 +223,37 @@ try {
   const shell = await runtime()
   assert.equal(shell.packaged, false)
   assert.equal(shell.canNotify, false)
+  assert.equal(shell.home, undefined)
+  assert.equal(shell.routine.evening, '')
+  assert.equal(
+    await page.evaluate(
+      async () =>
+        (
+          await window.tickroom.routine({
+            morning: '08:40',
+            evening: '17:45',
+            weekdaysOnly: true,
+            ideaKey: true,
+            planKey: false,
+          })
+        ).ok,
+    ),
+    true,
+  )
+  assert.equal(
+    await page.evaluate(
+      async () =>
+        (
+          await window.tickroom.routine({
+            morning: '21:00',
+            evening: '13:00',
+            weekdaysOnly: true,
+          })
+        ).ok,
+    ),
+    false,
+  )
+  assert.equal((await runtime()).routine.morning, '08:40')
   assert.equal(shell.update.phase, 'unsupported')
   assert.equal(
     await page.evaluate(
@@ -258,6 +289,15 @@ try {
       },
       { channel, event },
     )
+  for (const [kind, target] of [
+    ['insight', '[name=insightText]'],
+    ['capture', '.captureLine textarea'],
+  ]) {
+    await dispatch('intent', { kind })
+    await page.locator('dialog[open] ' + target).waitFor()
+    await page.keyboard.press('Escape')
+    await page.locator('dialog[open]').waitFor({ state: 'hidden' })
+  }
   await dispatch('intent', { kind: 'task', id: data.tasks[0].id })
   await page.locator('dialog[open]').waitFor()
   await dispatch('intent', { kind: 'settings' })
@@ -469,6 +509,8 @@ try {
   }
   await app.close()
   await launch()
+  assert.equal((await runtime()).routine.evening, '17:45')
+  assert.equal((await runtime()).routine.ideaKey, true)
   assert.equal(await page.locator('.desktopStart').count(), 0)
   assert.equal(
     await page.evaluate(() => localStorage.getItem('tickroom.server.url')),

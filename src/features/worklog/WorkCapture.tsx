@@ -33,7 +33,13 @@ function settings() {
   }
   return { sources: agentNames, auto: false }
 }
-export function WorkCapture({ incoming }: { incoming?: WorkBatch }) {
+export function WorkCapture({
+  incoming,
+  target,
+}: {
+  incoming?: WorkBatch
+  target?: string
+}) {
   const [day] = useState(() => dateKey())
   const [initial] = useState(settings)
   const [sources, setSources] = useState(initial.sources)
@@ -184,6 +190,7 @@ export function WorkCapture({ incoming }: { incoming?: WorkBatch }) {
         key={batch.day}
         batch={batch}
         clips={picked}
+        target={target}
         back={incoming ? undefined : () => review(undefined)}
       />
     )
@@ -319,8 +326,8 @@ export function WorkCapture({ incoming }: { incoming?: WorkBatch }) {
           ) : (
             <>
               <p className="workNotice">
-                仅勾选的请求和答复会发送给
-                DeepSeek。已尝试隐藏密钥、链接和路径，请自行核对客户名、项目名等敏感内容。可直接编辑或清空答复。
+                接收方为 DeepSeek API。仅发送勾选的 {picked.length}{' '}
+                段请求和答复，可能产生费用。按条整理只在本机进行。已尝试隐藏密钥、链接和路径，请自行核对客户名、项目名等敏感内容。可直接编辑或清空答复。
               </p>
               {result.reports.some((r) => r.limited) && (
                 <small>

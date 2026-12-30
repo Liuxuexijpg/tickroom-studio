@@ -11,15 +11,31 @@ const day = z.iso.date(),
   maybeDay = z.union([day, z.literal('')])
 const record = <T extends z.ZodType>(value: T) => z.record(id, value)
 const review = z.object({ best: text, stuck: text, next: text })
+const conclusion = {
+  criteria: text,
+  result: z.enum(['pending', 'revision', 'conditional', 'accepted']),
+  record: text,
+  reviewer: text.max(120).optional(),
+  followUp: day.optional(),
+  exception: text.max(1200).optional(),
+}
 const milestone = z.object({
+  ...conclusion,
+  formal: z.boolean().optional(),
+  rounds: z
+    .array(
+      z.object({
+        ...conclusion,
+        day: day.optional(),
+        openItems: z.array(text).optional(),
+      }),
+    )
+    .optional(),
   id,
   title: text,
   stageId: id.optional(),
   due: day,
   deliverable: text,
-  criteria: text,
-  result: z.enum(['pending', 'revision', 'accepted']),
-  record: text,
 })
 const experience = z.object({
   ...Object.fromEntries(
@@ -78,6 +94,28 @@ const project = z
       z.object({ start: day, end: day }).refine((v) => v.start <= v.end),
     ).optional(),
     milestones: z.array(milestone).optional(),
+    dueChanges: z
+      .array(
+        z.object({
+          day,
+          from: maybeDay,
+          to: maybeDay,
+          reason: text.trim().min(1).max(500),
+        }),
+      )
+      .optional(),
+    receipts: z
+      .array(
+        z.object({
+          day,
+          kind: z.enum(['received', 'revoked']),
+          by: text.trim().min(1).max(120),
+          evidence: text.trim().min(1).max(1500),
+          delivery: text.min(1),
+          due: day,
+        }),
+      )
+      .optional(),
     progress: z.number().min(0).max(100),
     block: text,
     archived: z.boolean(),
@@ -111,6 +149,13 @@ const task = z.object({
     })
     .optional(),
   goalId: id.optional(),
+  practice: z
+    .object({ run: id, day, result: text.max(1200).optional() })
+    .optional(),
+  mutedInFamily: z.boolean().optional(),
+  followingId: id.optional(),
+  scheduledDue: day.optional(),
+  skippedDates: z.array(day).max(30).optional(),
   workLog: z.array(logEntry).max(1000).optional(),
   estimateMinutes: z.int().min(5).max(720).optional(),
   repeat: z.enum(['daily', 'weekly', 'monthly', 'weekdays']).optional(),
@@ -179,6 +224,10 @@ export const workspaceSchema = z
     notes: record(text),
     reviews: record(review),
     reports: record(text),
+    retiredWork: z.record(z.string().regex(/^[0-9a-f]{32}$/), day).optional(),
+    reportDrafts: record(
+      z.object({ title: text, body: text, at: z.int().nonnegative() }),
+    ).optional(),
     drafts: record(review),
     timer,
     sessions: z.array(session),
@@ -190,6 +239,7 @@ export const workspaceSchema = z
         z.object({
           id,
           name: text,
+          achievedOn: maybeDay.optional(),
           autoProgress: z.boolean().optional(),
           planWindow: planWindow.optional(),
           area: z.enum(['work', 'study', 'life']).optional(),

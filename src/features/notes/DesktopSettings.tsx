@@ -27,7 +27,10 @@ function showIntent(intent: RuntimeIntent) {
   if (useWorkspace.getState().preview) return notify('退出示例后查看个人提醒')
   if (current.dialog || document.querySelector('dialog[open]')) return
   if (intent.kind === 'workCapture')
-    return ui({ dialog: { kind: 'workCapture' } })
+    return ui({ dialog: { kind: 'workCapture', target: intent.target } })
+  if (intent.kind === 'insight' || intent.kind === 'capture')
+    return ui({ dialog: { kind: intent.kind } })
+  if (intent.kind === 'studio') ui({ mode: 'today' })
   if (intent.kind === 'task') {
     const w = useWorkspace.getState().data
     const task = w.tasks.find((t) => t.id === intent.id)
@@ -211,6 +214,31 @@ export function DesktopSettings() {
             </button>
           </div>
         </section>
+        <section className="startupChoice">
+          <div>
+            <b>启动工作区</b>
+            <p>
+              {state.home
+                ? '个人云 · ' + state.home
+                : '本机工作区 · 使用 SQLite'}
+            </p>
+            <small>
+              登录个人云后，在云端设置里选择「设为启动工作区」。两边的任务各自保存。
+            </small>
+          </div>
+          {state.home && (
+            <div className="actions">
+              <button
+                onClick={() => run(api.openCloud(state.home!).then(unwrap))}
+              >
+                打开常用个人云
+              </button>
+              <button onClick={() => run(api.useLocal().then(unwrap))}>
+                改为启动本机
+              </button>
+            </div>
+          )}
+        </section>
         <section className="desktopOptions">
           <div>
             <b>窗口与启动</b>
@@ -257,6 +285,7 @@ export function DesktopSettings() {
             )}
           </div>
         </section>
+        <DayPreferences key={JSON.stringify(state.routine)} state={state} />
         {(message || state.warning) && (
           <p role="alert" className="red">
             {message || state.warning}
@@ -264,5 +293,108 @@ export function DesktopSettings() {
         )}
       </div>
     </Panel>
+  )
+}
+function DayPreferences({ state }: { state: RuntimeState }) {
+  const [plan, setPlan] = useState(state.routine)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const enabled = state.preferences.notifications && state.canNotify
+  return (
+    <form
+      className="dayPreferences"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        if (saving || !desktop) return
+        setSaving(true)
+        try {
+          const saved = unwrap(await desktop.routine(plan))
+          setError(saved.warning)
+          notify(saved.warning || '已保存提醒与快捷键设置')
+        } catch (err) {
+          setError((err as Error).message)
+        } finally {
+          setSaving(false)
+        }
+      }}
+    >
+      <b>开工与收工提醒</b>
+      <p>
+        按这台电脑的时间提醒。开工回到常用工作区，收工打开本机工作记录。不会在后台读取对话或调用模型。
+      </p>
+      <div className="daySlots">
+        {(['morning', 'evening'] as const).map((slot) => (
+          <div key={slot}>
+            <label className="desktopOption">
+              <input
+                type="checkbox"
+                checked={!!plan[slot]}
+                onChange={(e) =>
+                  setPlan({
+                    ...plan,
+                    [slot]: !e.target.checked
+                      ? ''
+                      : slot === 'morning'
+                        ? '09:00'
+                        : '18:00',
+                  })
+                }
+              />
+              {slot === 'morning' ? '开工 · 看今日安排' : '收工 · 整理工作'}
+            </label>
+            <input
+              type="time"
+              aria-label={slot === 'morning' ? '开工时间' : '收工时间'}
+              value={plan[slot]}
+              disabled={!plan[slot]}
+              onChange={(e) => setPlan({ ...plan, [slot]: e.target.value })}
+            />
+          </div>
+        ))}
+      </div>
+      <label className="desktopOption">
+        <input
+          type="checkbox"
+          checked={plan.weekdaysOnly}
+          onChange={(e) => setPlan({ ...plan, weekdaysOnly: e.target.checked })}
+        />
+        仅周一至周五
+      </label>
+      <b>全局快捷键</b>
+      <p>
+        在其他应用里也能直接打开常用工作区，关闭刻间后失效。不会读取剪贴板或其他按键。
+      </p>
+      <label className="desktopOption">
+        <input
+          type="checkbox"
+          checked={!!plan.ideaKey}
+          onChange={(e) => setPlan({ ...plan, ideaKey: e.target.checked })}
+        />
+        随手记 · Ctrl + Alt + N
+      </label>
+      <label className="desktopOption">
+        <input
+          type="checkbox"
+          checked={!!plan.planKey}
+          onChange={(e) => setPlan({ ...plan, planKey: e.target.checked })}
+        />
+        一句话安排 · Ctrl + Alt + 空格
+      </label>
+      <div className="actions">
+        <button type="submit" className="primary" disabled={saving}>
+          保存提醒与快捷键
+        </button>
+      </div>
+      <small>
+        {!enabled
+          ? '系统通知未启用，当前无法收到提醒。'
+          : '程序运行或在托盘时生效。建议按需开启登录后启动。错过 45 分钟不再补发。'}
+      </small>
+      {error && (
+        <p role="alert" className="red">
+          {error}
+        </p>
+      )}
+    </form>
   )
 }

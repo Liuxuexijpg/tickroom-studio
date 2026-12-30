@@ -56,6 +56,7 @@ test('云端首次设置、认证、跨端保存、恢复、注销和并发保�
     cookie = '',
     payload?: object,
     source = origin,
+    current = true,
   ) =>
     app.inject({
       method,
@@ -64,13 +65,17 @@ test('云端首次设置、认证、跨端保存、恢复、注销和并发保�
         host: 'test.invalid',
         origin: source,
         'x-tickroom': '1',
+        ...(current ? { 'x-tickroom-format': '2' } : {}),
         cookie,
         ...(method === 'GET' ? {} : { 'content-type': 'application/json' }),
       },
       payload,
     })
   const account = { name: 'testUser', password: randomUUID() }
-  assert.equal((await request('session', 'GET')).json().setup, true)
+  const handshake = await request('session', 'GET')
+  assert.equal(handshake.json().setup, true)
+  assert.equal(handshake.headers['x-tickroom-format'], '2')
+  assert.ok(handshake.headers['x-tickroom-version'])
   assert.equal((await request('workspace', 'GET')).statusCode, 401)
   assert.equal((await request('snapshots', 'GET')).statusCode, 401)
   assert.equal((await request('archives', 'GET')).statusCode, 401)
@@ -283,6 +288,112 @@ test('云端首次设置、认证、跨端保存、恢复、注销和并发保�
     (await request('feedback', 'GET', one)).json().items[0].history.length,
     3,
   )
+  const before = (await request('workspace', 'GET', one)).json()
+  const payload = (
+    revision: number,
+    field: string,
+    id: string,
+    value: object,
+  ) => ({
+    operation: randomUUID(),
+    revision,
+    patch: [{ type: 'row', field, id, value }],
+  })
+  const project = before.data.projects[0]
+  const node = {
+    id: 'check-v2',
+    title: '补充测试',
+    due: '2027-01-03',
+    deliverable: '用例表',
+    result: 'accepted',
+    criteria: '全部通过',
+    formal: true,
+    reviewer: '负责人',
+    record: '',
+  }
+  const rejected = await request(
+    'workspace',
+    'PATCH',
+    one,
+    payload(before.revision, 'projects', project.id, {
+      ...project,
+      milestones: [node],
+    }),
+  )
+  assert.equal(rejected.statusCode, 422)
+  assert.equal(rejected.json().error, 'check_delivery')
+  const approved = {
+    ...node,
+    record: '复验单 17',
+    rounds: [
+      {
+        day: '2027-01-03',
+        result: node.result,
+        record: '复验单 17',
+        reviewer: node.reviewer,
+        criteria: node.criteria,
+      },
+    ],
+  }
+  const accepted = await request(
+    'workspace',
+    'PATCH',
+    one,
+    payload(before.revision, 'projects', project.id, {
+      ...project,
+      milestones: [approved],
+    }),
+  )
+  assert.equal(accepted.statusCode, 200)
+  const revision = accepted.json().revision
+  const legacy = await request(
+    'workspace',
+    'PATCH',
+    two,
+    payload(revision, 'projects', project.id, project),
+    origin,
+    false,
+  )
+  assert.equal(legacy.statusCode, 422)
+  assert.equal(legacy.json().error, 'upgrade_required')
+  const large = await request('workspace', 'PATCH', one, {
+    revision,
+    operation: randomUUID(),
+    patch: [
+      {
+        type: 'map',
+        field: 'notes',
+        id: 'large',
+        value: 'x'.repeat(8 * 1024 * 1024),
+      },
+    ],
+  })
+  assert.equal(large.statusCode, 413)
+  assert.equal(
+    (await request('workspace', 'GET', two)).json().revision,
+    revision,
+  )
+  const draft = {
+    revision,
+    operation: randomUUID(),
+    patch: [
+      {
+        type: 'map',
+        field: 'reportDrafts',
+        id: 'daily',
+        value: { title: '工作日报', body: '确认前的内容', at: Date.now() },
+      },
+    ],
+  }
+  for (const _ of [1, 2])
+    assert.equal(
+      (await request('workspace', 'PATCH', one, draft)).json().revision,
+      revision + 1,
+    )
+  const fresh = (await request('workspace', 'GET', two)).json()
+  assert.equal(fresh.data.projects[0].milestones[0].record, '复验单 17')
+  assert.equal(fresh.data.reportDrafts.daily.body, '确认前的内容')
+  assert.equal(fresh.data.notes.large, undefined)
   assert.equal(
     (await request('logout-others', 'POST', one, {})).statusCode,
     200,

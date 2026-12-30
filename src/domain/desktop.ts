@@ -71,11 +71,35 @@ export interface Desktop extends NativeBridge {
   indexVault: () => Promise<Result<VaultIndex>>
   openNote: (url: string) => Promise<Result<boolean>>
 }
+export async function openLocal(what: 'studio' | 'settings' | 'workCapture') {
+  const inbox = window.tickroomInbox
+  try {
+    if (await inbox?.open?.(what)) return
+  } catch {}
+  window.alert(
+    '无法切换到本机。请确认当前窗口已登录常用账号，且没有其他弹窗，再点击重试。',
+  )
+}
 declare global {
   interface Window {
     tickroom?: Desktop
     tickroomInbox?: {
-      listen: (receive: (batch: unknown) => boolean) => () => void
+      status?: (
+        identity: string,
+      ) => Promise<{
+        state: 'current' | 'different' | 'other'
+        switched?: boolean
+        version: string
+      }>
+      remember?: (identity: string) => Promise<boolean>
+      open?: (what: 'studio' | 'settings' | 'workCapture') => Promise<boolean>
+      onToday?: (
+        fn: (action: import('./runtime.ts').DayAction) => void,
+      ) => () => void
+      listen: (
+        receive: (batch: unknown) => boolean,
+        identity: () => string,
+      ) => () => void
     }
   }
 }

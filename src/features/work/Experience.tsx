@@ -4,6 +4,7 @@ import {
   type Experience,
   type Project,
 } from '../../domain/model'
+import { receipt } from '../../domain/delivery'
 import { profileHints, resumeText } from '../../domain/learning'
 import { same } from '../../domain/cloud'
 import { notify, ui, update, useWorkspace } from '../../store/workspace'
@@ -141,10 +142,30 @@ export function ExperienceEditor({ id }: { id: string }) {
   const proof = [
     ...w.tasks
       .filter((t) => t.source === id && t.done)
-      .map((t) => ['任务', t.title, t.completedOn].filter(Boolean).join(' · ')),
+      .map((t) =>
+        [
+          t.milestoneId &&
+          p.milestones?.some(
+            (m) => m.id === t.milestoneId && m.result !== 'accepted',
+          )
+            ? '任务已完成，待复验'
+            : '任务',
+          t.title,
+          t.completedOn,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      ),
     ...(p.milestones || [])
       .filter((m) => m.result === 'accepted')
-      .map((m) => '已通过节点 · ' + m.title),
+      .map((m) =>
+        ['已通过节点', m.title, m.rounds?.at(-1)?.day, m.record]
+          .filter(Boolean)
+          .join(' · '),
+      ),
+    ...(receipt(p)
+      ? ['签收 · ' + receipt(p)?.day + ' · ' + receipt(p)?.evidence]
+      : []),
   ]
   const preview = resumeText(draft)
   const hints = profileHints(draft)
@@ -224,8 +245,13 @@ export function ExperienceEditor({ id }: { id: string }) {
       ) : (
         <>
           <p className="help">
-            默认使用对外简称。金额、证据、内部项目名、个人成长和任务原文不会自动带入。请自行核对公开范围。
+            默认使用对外简称。金额、证据、内部项目名、个人成长和任务原文不会自动带入。任务完成并不代表客户已验收，请自行核对公开范围。
           </p>
+          {draft.outcome && !draft.evidence && (
+            <p role="status" className="plannerAlert">
+              这条成果还没有记录出处。对外使用前请核对结论和数字。
+            </p>
+          )}
           {hints.length > 0 && (
             <ul className="profileHints">
               {hints.map((h) => (

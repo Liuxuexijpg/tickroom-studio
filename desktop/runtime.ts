@@ -5,16 +5,20 @@ import {
   Menu,
   Notification,
   Tray,
+  globalShortcut,
   nativeImage,
   powerMonitor,
   shell,
 } from 'electron'
 import { join } from 'node:path'
 import { NsisUpdater } from 'electron-updater'
+import { DaySettings, dayNotices } from './routine.ts'
+import { openCloudWindow, registerWindowActions, showToday } from './cloud.ts'
 import { DevicePreferences } from './preferences.ts'
 import { ReminderLog, notificationFor } from './reminders.ts'
 import { WindowsUpdates, releasesUrl, repository } from './updates.ts'
 import type {
+  DayAction,
   RuntimeIntent,
   RuntimeState,
   Preferences,
@@ -36,6 +40,7 @@ export function attachDesktop(
   const installed = isWin && app.isPackaged
   const startupAvailable = installed && !isolated
   const preferences = new DevicePreferences(profile)
+  const days = new DaySettings(profile)
   const log = new ReminderLog(profile)
   const shown = new Set<Notification>()
   const icon = nativeImage.createFromPath(
@@ -72,8 +77,10 @@ export function attachDesktop(
       tray: !!tray,
       startupAvailable,
       preferences: { ...preferences.value, startOnLogin },
+      home: days.home,
+      routine: days.plan,
       update: updates.status,
-      warning: warning || preferences.warning || closeWarning,
+      warning: warning || days.warning || preferences.warning || closeWarning,
     }
   }
   function publish() {
@@ -87,6 +94,48 @@ export function attachDesktop(
     main.focus()
     if (intent) main.webContents.send('runtime:intent', intent)
   }
+  let opening = false
+  async function resume(action?: DayAction) {
+    if (quitting || main.isDestroyed() || opening) return
+    const home = days.home
+    if (!home) return open(action ? { kind: action } : undefined)
+    opening = true
+    try {
+      for (;;) {
+        try {
+          await openCloudWindow(home)
+          if (action) showToday(home, action)
+          return
+        } catch {
+          if (quitting || main.isDestroyed()) return
+          const choice = await dialog.showMessageBox({
+            type: 'warning',
+            title: '个人云暂时无法连接',
+            message: '未能打开 ' + home,
+            detail:
+              '请检查网络或服务器。打开本机不会覆盖云端数据，也不会改变启动偏好。',
+            buttons: ['重试', '打开本机工作区', '退出'],
+            defaultId: 0,
+            cancelId: 2,
+            noLink: true,
+          })
+          if (choice.response === 1) return open()
+          if (choice.response === 2) return app.quit()
+        }
+      }
+    } finally {
+      opening = false
+    }
+  }
+  registerWindowActions(days, open, publish, () => {
+    if (
+      !main.isDestroyed() &&
+      !quitting &&
+      !main.isVisible() &&
+      (!tray || !preferences.value.closeToTray)
+    )
+      app.quit()
+  })
   function send(body: string, intent?: RuntimeIntent) {
     if (!canNotify) return false
     const current = storage.db
@@ -95,7 +144,10 @@ export function attachDesktop(
     const release = () => shown.delete(notification)
     notification.once('click', () => {
       release()
-      open(storage.db === current ? intent : undefined)
+      if (intent?.kind === 'studio') void resume('studio')
+      else if (intent?.kind === 'workCapture')
+        open({ kind: 'workCapture', target: days.home })
+      else open(storage.db === current ? intent : undefined)
     })
     notification.once('close', release)
     notification.once('failed', () => {
@@ -118,6 +170,16 @@ export function attachDesktop(
   function reminders() {
     if (quitting || main.isDestroyed() || isolated) return
     const notices = log.take(storage.db.file, storage.db.reminderData())
+    const now = new Date()
+    if (preferences.value.notifications) {
+      for (const note of log.take(
+        'day-plan',
+        null,
+        now,
+        dayNotices(days.plan, now),
+      ))
+        send(note.title, note.intent)
+    }
     // Active windows already show the in-app reminder. Remember it across hide and restart.
     if (preferences.value.notifications && !main.isFocused()) {
       const note = notificationFor(notices, preferences.value.hideDetails)
@@ -171,6 +233,34 @@ export function attachDesktop(
     if (!quitting && startupAvailable && preferences.value.autoCheck)
       void updates.request('check')
   }
+  const keys = [
+    { accelerator: 'Control+Alt+N', slot: 'ideaKey', action: 'insight' },
+    { accelerator: 'Control+Alt+Space', slot: 'planKey', action: 'capture' },
+  ] as const
+  const held = new Set<string>()
+  function bindShortcuts() {
+    if (isolated || !isWin) return
+    const missing: string[] = []
+    for (const { accelerator, slot, action } of keys) {
+      if (!days.plan[slot]) {
+        if (held.delete(accelerator)) globalShortcut.unregister(accelerator)
+        continue
+      }
+      if (held.has(accelerator)) continue
+      try {
+        if (globalShortcut.register(accelerator, () => void resume(action))) {
+          held.add(accelerator)
+          continue
+        }
+      } catch {
+        /* key may be reserved by another app */
+      }
+      missing.push(accelerator)
+    }
+    if (missing.length)
+      days.warning = '快捷键不可用，可能已被占用。' + missing.join('、')
+  }
+  bindShortcuts()
   if (!isolated && isWin) {
     try {
       if (icon.isEmpty()) throw Error()
@@ -178,15 +268,21 @@ export function attachDesktop(
       tray.setToolTip('刻间工作室')
       tray.setContextMenu(
         Menu.buildFromTemplate([
-          { label: '打开刻间工作室', click: () => open() },
-          { label: '整理今日工作', click: () => open({ kind: 'workCapture' }) },
-          { label: '总日程', click: () => open({ kind: 'agenda' }) },
+          { label: '打开刻间工作室', click: () => void resume() },
+          { label: '本机工作区', click: () => open() },
+          { label: '随手记', click: () => void resume('insight') },
+          { label: '一句话安排', click: () => void resume('capture') },
+          {
+            label: '整理今日工作',
+            click: () => open({ kind: 'workCapture', target: days.home }),
+          },
+          { label: '总日程', click: () => void resume('agenda') },
           { label: '设置与更新', click: () => open({ kind: 'settings' }) },
           { type: 'separator' },
           { label: '退出刻间工作室', click: () => app.quit() },
         ]),
       )
-      tray.on('click', () => open())
+      tray.on('click', () => void resume())
     } catch {
       tray?.destroy()
       tray = undefined
@@ -240,6 +336,8 @@ export function attachDesktop(
   powerMonitor.on('resume', reminders)
   function dispose() {
     quitting = true
+    for (const key of held) globalShortcut.unregister(key)
+    held.clear()
     clearInterval(alarm)
     clearInterval(updateTimer)
     clearTimeout(startupTimer)
@@ -251,6 +349,18 @@ export function attachDesktop(
   return {
     state,
     open,
+    resume,
+    setRoutine(value: unknown) {
+      days.setPlan(value)
+      bindShortcuts()
+      publish()
+      return state()
+    },
+    useLocal() {
+      days.setHome()
+      publish()
+      return state()
+    },
     dispose,
     clearNotifications,
     setPreference,

@@ -24,19 +24,41 @@ import {
   ui,
   notify,
   update,
+  confirmWrite,
+  retrySave,
+  useUI,
   useStorage,
 } from '../../store/workspace'
 import { cloud, useCloud } from '../../store/cloud'
 import { unwrap } from '../../domain/desktop'
 import { cloudAddress } from '../../domain/cloudAddress'
 
-type Props = { batch: WorkBatch; clips: WorkClip[]; back?: () => void }
-export function WorkReview({ batch, clips, back }: Props) {
-  const w = useWorkspace((s) => s.data)
+import type { Workspace } from '../../domain/model'
+import { merge } from '../../domain/cloud'
+
+type Attempt = {
+  before: Workspace
+  after: Workspace
+  owner: string | undefined
+  result: ReturnType<typeof applyJournal>
+}
+
+type Props = {
+  target?: string
+  batch: WorkBatch
+  clips: WorkClip[]
+  back?: () => void
+}
+export function WorkReview({ batch, clips, back, target }: Props) {
+  const live = useWorkspace((s) => s.data)
+  const [waiting, setWaiting] = useState<Attempt>()
+  // Keep the candidate preview based on the last confirmed data while the
+  // optimistic task and report are both waiting for the same receipt.
+  const w = waiting?.before || live
   const [rows, setRows] = useState(() =>
     choicesFor(w, batch).map((row) => ({
       ...row,
-      selected: !!(!back && !recorded(w, row, batch.day)),
+      selected: !!(!back && row.source && !recorded(w, row, batch.day)),
     })),
   )
   const incoming = !back
@@ -44,10 +66,10 @@ export function WorkReview({ batch, clips, back }: Props) {
   const [report, setReport] = useState(true)
   const [error, problem] = useState('')
   const [pending, setPending] = useState(false)
-  const [remote, setRemote] = useState(false)
+  const [remote, setRemote] = useState(!!target)
   const [opened, targets] = useState<string[]>([])
   const [host, choose] = useState(() =>
-    desktop ? localStorage.getItem('tickroom.server.url') || '' : '',
+    desktop ? target || localStorage.getItem('tickroom.server.url') || '' : '',
   )
   const [notice, tell] = useState('')
   const tasks = eligibleTasks(w)
@@ -97,6 +119,8 @@ export function WorkReview({ batch, clips, back }: Props) {
   }
   async function save() {
     if (pending || !included.length) return
+    const dialog = useUI.getState().dialog
+    let attempt = waiting
     setPending(true)
     problem('')
     tell('')
@@ -110,16 +134,35 @@ export function WorkReview({ batch, clips, back }: Props) {
         return
       }
       if (useWorkspace.getState().preview) throw Error('请退出示例后再试。')
-      if (incoming && (!cloud || useCloud.getState().phase !== 'ready'))
-        throw Error('请等个人云同步完成再试。')
-      const current = useWorkspace.getState().data
-      const result = applyJournal(current, batch.day, rows, report)
-      update(() => result.data)
-      if (useStorage.getState().unsaved) {
-        problem('保存未完成，请检查本机存储。')
-        return
+      if (!attempt) {
+        if (incoming && (!cloud || useCloud.getState().phase !== 'ready'))
+          throw Error('请等个人云同步完成再试。')
+        const before = useWorkspace.getState().data
+        const result = applyJournal(before, batch.day, rows, report)
+        update(() => result.data)
+        attempt = {
+          before,
+          after: useWorkspace.getState().data,
+          owner: useCloud.getState().identity,
+          result,
+        }
+        setWaiting(attempt)
+      } else if (cloud && attempt.owner !== useCloud.getState().identity) {
+        throw Error('账号已更换，请重新核对收件人。')
+      } else if (!cloud && useStorage.getState().unsaved) {
+        retrySave()
       }
-      ui({ dialog: null })
+      const { result } = attempt
+      const refs = included.flatMap((x) => x.refs)
+      await confirmWrite((saved) => {
+        const committed = workReceipts(saved, batch.day)
+        return (
+          refs.every((id) => committed.has(id)) &&
+          (!result.report ||
+            saved.reports[result.report] === result.data.reports[result.report])
+        )
+      })
+      if (useUI.getState().dialog === dialog) ui({ dialog: null })
       let text =
         '已记录 ' +
         result.count +
@@ -135,6 +178,25 @@ export function WorkReview({ batch, clips, back }: Props) {
       }
       notify(text)
     } catch (e) {
+      // A rejected operation can be corrected here. For uncertain network
+      // outcomes keep its original id and verify the receipt on retry.
+      if (
+        attempt &&
+        cloud &&
+        useCloud.getState().phase === 'failed' &&
+        attempt.owner === useCloud.getState().identity &&
+        !useWorkspace.getState().preview
+      ) {
+        const current = useWorkspace.getState().data
+        const undo =
+          current === attempt.after
+            ? attempt.before
+            : merge(attempt.after, attempt.before, current)
+        if (undo) {
+          update(() => undo)
+          setWaiting(undefined)
+        }
+      }
       problem(e instanceof Error ? e.message : '保存失败，请核对选择。')
     } finally {
       setPending(false)
@@ -158,7 +220,7 @@ export function WorkReview({ batch, clips, back }: Props) {
           <button
             type="button"
             className="link"
-            disabled={pending}
+            disabled={pending || !!waiting}
             onClick={() => {
               if (
                 !included.length ||
@@ -172,7 +234,7 @@ export function WorkReview({ batch, clips, back }: Props) {
         )}
       </header>
       {back && (
-        <div className="workDestination">
+        <div className="workDestination" inert={pending || !!waiting}>
           <b>记录到</b>
           <button
             type="button"
@@ -205,7 +267,7 @@ export function WorkReview({ batch, clips, back }: Props) {
         </div>
       )}
       {remote ? (
-        <div className="workRemote">
+        <div className="workRemote" inert={pending || !!waiting}>
           <div>
             <input
               type="url"
@@ -237,9 +299,13 @@ export function WorkReview({ batch, clips, back }: Props) {
           可新建任务，或关联原任务并更新进度。请核对完成状态。标记已完成会结束该任务的计时，重复任务会按原规则安排下一次。
         </p>
       )}
-      <div className="selectionList">
+      <div className="selectionList" inert={pending || !!waiting}>
         {rows.map((row, n) => {
-          const prior = !remote && recorded(w, row, batch.day, known)
+          const saved = !remote && recorded(w, row, batch.day, known)
+          const prior =
+            saved && 'removed' in saved && saved.removed && row.reattach
+              ? undefined
+              : saved
           const overlap =
             !remote && !prior && row.refs.some((id) => known.has(id))
           const related = clips.filter((c) => row.refs.includes(c.ref))
@@ -294,10 +360,33 @@ export function WorkReview({ batch, clips, back }: Props) {
                 </small>
               )}
               {prior ? (
-                <small>已记录在「{prior.title}」，不会重复写入。</small>
+                <small>
+                  已记录在「{prior.title}」，不会重复写入。
+                  {'removed' in prior && prior.removed && (
+                    <button
+                      type="button"
+                      className="link blue"
+                      onClick={() =>
+                        change(n, {
+                          reattach: true,
+                          task: undefined,
+                          selected: false,
+                          source: '',
+                        })
+                      }
+                    >
+                      重新关联这段进展
+                    </button>
+                  )}
+                </small>
               ) : (
                 !remote && (
                   <div className="mapWork">
+                    {!row.source && (
+                      <strong className="red">
+                        请核对同名项和项目归属，选择后再写入
+                      </strong>
+                    )}
                     <select
                       aria-label={'归属项目 ' + (n + 1)}
                       value={row.source}
@@ -305,6 +394,9 @@ export function WorkReview({ batch, clips, back }: Props) {
                         change(n, { source: e.target.value, task: undefined })
                       }
                     >
+                      <option disabled value="">
+                        待选项目
+                      </option>
                       <option value="work">工作杂活</option>
                       {projects.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -369,6 +461,7 @@ export function WorkReview({ batch, clips, back }: Props) {
           <label className="journalCheck">
             <input
               type="checkbox"
+              disabled={pending || !!waiting}
               checked={report}
               onChange={(e) => setReport(e.target.checked)}
             />
@@ -405,17 +498,22 @@ export function WorkReview({ batch, clips, back }: Props) {
             className="primary"
             type="button"
             disabled={
-              !included.length || pending || (remote && !opened.includes(host))
+              !included.length ||
+              pending ||
+              (!remote && included.some((r) => !r.source)) ||
+              (remote && !opened.includes(host))
             }
             onClick={save}
           >
             {pending
               ? '正在处理…'
-              : remote
-                ? '送到个人云确认'
-                : report
-                  ? '写入任务和日报'
-                  : '写入任务'}
+              : waiting
+                ? '重新确认保存结果'
+                : remote
+                  ? '送到个人云确认'
+                  : report
+                    ? '写入任务和日报'
+                    : '写入任务'}
           </button>
         </div>
       </footer>

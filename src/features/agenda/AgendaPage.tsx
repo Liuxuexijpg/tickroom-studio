@@ -6,7 +6,7 @@ import {
   movableTasks,
 } from '../../domain/planner'
 import { noteUrl } from '../../domain/obsidian'
-import { useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useState } from 'react'
 import { Heading, Empty } from '../../components/Common'
 import { Icon } from '../../components/Icon'
 import {
@@ -51,6 +51,8 @@ const md = (s: string) =>
   Number(s.slice(5, 7)) + '月' + Number(s.slice(8)) + '日'
 const days = '日一二三四五六'
 function open(row: Entry) {
+  if (row.archived && row.task)
+    return ui({ drawer: { kind: 'project', id: row.task.source } })
   if (row.kind === 'insight')
     return ui({ dialog: { kind: 'insight', id: row.id, review: true } })
   if (row.kind === 'task') {
@@ -72,6 +74,7 @@ export function Reminder({ now }: { now: number }) {
   const task = w.tasks.find(
     (t) =>
       !t.done &&
+      !t.mutedInFamily &&
       !hidden.has(t.source) &&
       t.due === today &&
       t.time &&
@@ -144,6 +147,7 @@ export function AgendaRow({ row, today }: { row: Entry; today: string }) {
         <input
           type="checkbox"
           checked={done}
+          disabled={row.archived}
           aria-label={(done ? '重新打开 ' : '完成 ') + title}
           onChange={() => toggleTask(row.id)}
         />
@@ -243,6 +247,21 @@ export function AgendaPage() {
   const [order, setOrder] = useState<keyof typeof orderLabels>('smart')
   const at = anchor || today,
     ym = at.slice(0, 7)
+  const quickDue =
+    selected ||
+    (anchor && (!month || ym !== today.slice(0, 7)) ? anchor : today)
+  useLayoutEffect(() => {
+    ui({
+      quickContext: {
+        page: 'agenda',
+        due: quickDue,
+        source: filter || undefined,
+      },
+    })
+    return () => {
+      ui({ quickContext: undefined })
+    }
+  }, [quickDue, filter])
   const [status, setStatus] = useState<'all' | 'pending' | 'completed'>('all')
   const completed = useMemo(
     () => agendaCompletions(w).filter((r) => !filter || r.area === filter),
@@ -263,7 +282,9 @@ export function AgendaPage() {
   )
   const overdueGoals = (w.goals || []).filter(
     (g) =>
-      g.pct < 100 && movableTasks(w, g.id).some((t) => t.due && t.due < today),
+      !g.achievedOn &&
+      g.pct < 100 &&
+      movableTasks(w, g.id).some((t) => t.due && t.due < today),
   )
   const last = dates[dates.length - 1]
   const monthly = rows.filter(
@@ -350,11 +371,8 @@ export function AgendaPage() {
                 ui({
                   dialog: {
                     kind: 'task',
-                    due:
-                      selected ||
-                      (anchor && (!month || ym !== today.slice(0, 7))
-                        ? anchor
-                        : undefined),
+                    due: quickDue,
+                    quick: window.matchMedia('(max-width:760px)').matches,
                     source: filter || undefined,
                   },
                 })

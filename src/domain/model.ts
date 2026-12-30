@@ -18,17 +18,27 @@ export type Status = 'todo' | 'doing' | 'waiting'
 export const acceptanceStates = {
   pending: '待验收',
   revision: '待整改',
+  conditional: '有条件通过',
   accepted: '已通过',
 }
-export interface Milestone {
+export interface ReviewRound {
+  day?: string
+  result: keyof typeof acceptanceStates
+  criteria: string
+  record: string
+  reviewer?: string
+  followUp?: string
+  exception?: string
+  openItems?: string[]
+}
+export interface Milestone extends Omit<ReviewRound, 'day' | 'openItems'> {
+  formal?: boolean
+  rounds?: ReviewRound[]
   id: string
   title: string
   stageId?: string
   due: string
   deliverable: string
-  criteria: string
-  result: keyof typeof acceptanceStates
-  record: string
 }
 export interface StagePlanDates {
   start: string
@@ -46,6 +56,7 @@ export interface PlanWindow {
   spread: boolean
 }
 export interface Goal {
+  achievedOn?: string
   planWindow?: PlanWindow
   autoProgress?: boolean
   area?: Area
@@ -116,6 +127,15 @@ export interface Project {
   stages: string[]
   stageIds?: string[]
   milestones?: Milestone[]
+  dueChanges?: { day: string; from: string; to: string; reason: string }[]
+  receipts?: {
+    day: string
+    kind: 'received' | 'revoked'
+    by: string
+    evidence: string
+    delivery: string
+    due: string
+  }[]
   stage: number
   progress: number
   block: string
@@ -147,6 +167,11 @@ export interface Waiting {
   followUp?: string | null
 }
 export interface Task {
+  practice?: { run: string; day: string; result?: string }
+  mutedInFamily?: boolean
+  followingId?: string
+  scheduledDue?: string
+  skippedDates?: string[]
   workLog?: import('./workCapture.ts').LogEntry[]
   waiting?: Waiting
   goalId?: string
@@ -211,6 +236,8 @@ export interface Workspace {
   notes: Record<string, string>
   reviews: Record<string, Review>
   reports: Record<string, string>
+  retiredWork?: Record<string, string>
+  reportDrafts?: Record<string, { title: string; body: string; at: number }>
   drafts: Record<string, Review>
   timer: Timer
   sessions: Session[]
@@ -219,7 +246,11 @@ export interface Workspace {
   shirt: string
 }
 export type Dialog =
-  | { kind: 'workCapture'; incoming?: import('./workCapture.ts').WorkBatch }
+  | {
+      kind: 'workCapture'
+      target?: string
+      incoming?: import('./workCapture.ts').WorkBatch
+    }
   | { kind: 'insight'; id?: string; project?: string; review?: boolean }
   | { kind: 'experience'; id: string }
   | { kind: 'feedback' }
@@ -235,6 +266,8 @@ export type Dialog =
   | {
       kind: 'task'
       enterWaiting?: boolean
+      quick?: boolean
+      practice?: Task['practice']
       insightId?: string
       due?: string
       milestoneId?: string
@@ -252,7 +285,13 @@ export type Dialog =
   | { kind: 'create' }
   | { kind: 'project'; id?: string; ai?: boolean; prompt?: string }
   | { kind: 'complete'; taskIds?: string[]; prompt?: string }
-  | { kind: 'report'; type: 'daily' | 'weekly' | 'stage'; project?: string }
+  | { kind: 'savedReport'; id: string }
+  | {
+      kind: 'report'
+      type: 'daily' | 'weekly' | 'stage'
+      project?: string
+      resume?: string
+    }
   | { kind: 'note'; topic?: string }
   | { kind: 'focus'; ai?: boolean; prompt?: string }
 export type Drawer = { kind: 'project' | 'room'; id: string }

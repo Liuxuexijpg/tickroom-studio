@@ -75,20 +75,21 @@ export function DesktopStart() {
         <span className="readyLocal">
           <Icon name="check" />
           {info?.development ? '开发测试工作区' : '本机工作区已就绪'}
-          <small>更改自动保存</small>
+          <small>已有云端数据？连接个人云即可查看</small>
         </span>
         <div className="startTools">
+          <button
+            className="primary"
+            aria-expanded={view === 'cloud'}
+            onClick={() => setView(view === 'cloud' ? '' : 'cloud')}
+          >
+            连接个人云
+          </button>
           <button
             aria-expanded={view === 'backup'}
             onClick={() => setView(view === 'backup' ? '' : 'backup')}
           >
             导入备份
-          </button>
-          <button
-            aria-expanded={view === 'cloud'}
-            onClick={() => setView(view === 'cloud' ? '' : 'cloud')}
-          >
-            连接个人云
           </button>
           <button onClick={enterExample}>体验示例</button>
           <button

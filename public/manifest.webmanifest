@@ -9,6 +9,11 @@
   "display": "standalone",
   "theme_color": "#345ee0",
   "background_color": "#f5f7fb",
+  "shortcuts": [
+    { "name": "随手记", "url": "/#note" },
+    { "name": "新建任务", "url": "/#task" },
+    { "name": "一句话安排", "url": "/#plan" }
+  ],
   "icons": [
     {
       "src": "/icon-192.png",

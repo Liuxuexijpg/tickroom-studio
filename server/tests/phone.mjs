@@ -145,6 +145,40 @@ try {
   }
   const phone = await testPage(devices['iPhone 13'], true)
   await snapshot(phone, 'cloud-empty')
+  const shortcuts = await phone.evaluate(
+    async () => (await (await fetch('/manifest.webmanifest')).json()).shortcuts,
+  )
+  assert.deepEqual(
+    shortcuts.map((x) => x.url),
+    ['/#note', '/#task', '/#plan'],
+  )
+  for (const [hash, field] of [
+    ['note', '[name=insightText]'],
+    ['task', '[name=title]'],
+  ]) {
+    await phone.goto(origin + '/#' + hash)
+    await phone.locator('dialog[open] ' + field).waitFor()
+    assert.equal(phone.url(), origin + '/')
+    await phone.getByRole('button', { name: '关闭弹窗', exact: true }).click()
+  }
+  const week = phone.locator('.phoneWeek button')
+  const selected = week.last()
+  await selected.click()
+  const expected = await selected.getAttribute('aria-label')
+  for (const opener of [
+    phone
+      .locator('.todayGroup')
+      .first()
+      .getByRole('button', { name: '添加', exact: true }),
+    phone.locator('.quickAdd'),
+  ]) {
+    await opener.click()
+    const editor = phone.locator('dialog[open] .quickTask')
+    assert.equal(await editor.locator('[name=due]').inputValue(), expected)
+    assert.equal(await editor.locator('.taskExtras').isVisible(), false)
+    await phone.getByRole('button', { name: '关闭弹窗', exact: true }).click()
+  }
+  await phone.locator('.phoneWeek .isToday').click()
   await task(phone, '整理书桌')
   await task(phone, '准备项目验收清单', 'work')
   const android = await testPage(devices['Pixel 7'])

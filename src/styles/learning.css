@@ -437,3 +437,20 @@
     min-height: 40px;
   }
 }
+
+.practiceResult {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.practiceResult button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.practiceResult p {
+  font-size: 13px;
+  margin-top: 6px;
+  color: var(--sub);
+}

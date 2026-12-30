@@ -1,3 +1,4 @@
+import { extendedWorkspace, format } from '../domain/compatibility'
 import { receiveNotes } from './vault'
 import type { NoteReceipt } from '../domain/insightArchive'
 import { deviceCopy, offlineReady, replaceCopy } from './offline'
@@ -42,6 +43,9 @@ interface State {
   problem: string
   pending: boolean
   revision: number
+  syncedAt?: number
+  serviceVersion?: string
+  serviceFormat?: string
 }
 export const useCloud = create<State>(() => ({
   phase: 'loading',
@@ -89,6 +93,7 @@ export async function api<T>(
           : 18000,
       ),
     headers: {
+      'X-Tickroom-Format': format,
       ...(body
         ? { 'Content-Type': 'application/json', 'X-Tickroom': '1' }
         : {}),
@@ -97,6 +102,16 @@ export async function api<T>(
     },
     body: body ? JSON.stringify(body) : undefined,
   })
+  if (response.ok && /^(session|workspace)/.test(path)) {
+    const serviceVersion =
+      response.headers.get('X-Tickroom-Version') || 'unknown'
+    const serviceFormat = response.headers.get('X-Tickroom-Format') || '1'
+    if (
+      get().serviceVersion !== serviceVersion ||
+      get().serviceFormat !== serviceFormat
+    )
+      set({ serviceVersion, serviceFormat })
+  }
   if (!response.ok) {
     const data = await response.json().catch(() => null)
     throw new HttpError(
@@ -114,7 +129,12 @@ export function accessMessage(error: HttpError) {
 function message(error: unknown) {
   if (error instanceof HttpError) {
     if (error.status === 429) return '尝试次数过多，请稍后再试。'
-    if (error.status === 413) return '超出云端工作区容量，请先导出备份。'
+    if (error.reason === 'upgrade_required')
+      return '两端版本不匹配。请先导出副本并更新服务和应用。'
+    if (error.reason === 'check_delivery')
+      return '验收信息发生变化，请核对必过事项、凭证及历史记录。'
+    if (error.status === 413)
+      return '超出云端工作区容量，请导出副本，再移除不需要的随手记图片或草稿后重试。'
     if (error.status === 422) return '有记录未通过校验，请导出备份以保留更改。'
     if (error.status === 409) return '另一台设备已更新，请先读取最新版本。'
     if (error.status === 401) return '账号或密码不正确，或登录已失效。'
@@ -275,6 +295,7 @@ function accept(state: Snapshot) {
     phase: 'ready',
     pending: false,
     revision: state.revision,
+    syncedAt: Date.now(),
     problem: '',
     collisions: undefined,
   })
@@ -436,6 +457,14 @@ async function sync() {
         }
       }
       const { data, ...body } = request
+      if (
+        get().serviceFormat &&
+        get().serviceFormat !== format &&
+        extendedWorkspace(data)
+      ) {
+        request = undefined
+        throw new HttpError(422, 'upgrade_required')
+      }
       try {
         const saved = await api<{ revision: number; notes?: NoteReceipt[] }>(
           'workspace',
@@ -449,11 +478,16 @@ async function sync() {
         saveCopy(client.read())
         set({
           revision: saved.revision,
+          syncedAt: Date.now(),
           phase: more ? 'saving' : 'ready',
           pending: more,
           problem: '',
         })
       } catch (e) {
+        // Only definite rejections may discard the pending patch. An unknown
+        // response must be retried with the original operation id.
+        if (e instanceof HttpError && [413, 422].includes(e.status))
+          request = undefined
         if (!(e instanceof HttpError) || e.status !== 409) throw e
         const fresh = await fetchSnapshot()
         if (!fresh) throw Error()
@@ -485,6 +519,7 @@ async function sync() {
         set({ revision: base.revision, phase: 'saving', pending: true })
       }
     } else {
+      if (client.editing()) return
       const previous = base,
         oldVersion = version
       const next = await fetchSnapshot(previous.revision)
@@ -496,7 +531,7 @@ async function sync() {
       )
         return
       if (next) accept(next)
-      else set({ phase: 'ready', problem: '' })
+      else set({ phase: 'ready', problem: '', syncedAt: Date.now() })
     }
   } catch (error) {
     hold(error)
@@ -513,6 +548,36 @@ export async function flush() {
     }
   })
   return pumping
+}
+/** Wait for this particular mutation, including a read already in flight.
+ * Never infer a receipt from an optimistic local write or a previous PATCH. */
+export async function confirmCloudWrite(
+  contains: (data: Workspace) => boolean,
+) {
+  const { account, identity } = get()
+  if (!account || !base) throw Error('当前未连接个人云。')
+  for (let attempt = 0; attempt < 5; attempt++) {
+    if (get().account !== account || get().identity !== identity)
+      throw Error('账号已切换，请核对当前工作区。')
+    if (!get().pending && get().phase === 'ready' && contains(base.data)) return
+    if (!get().pending || !['saving', 'network'].includes(get().phase)) break
+    await flush()
+    if (get().phase === 'network') break
+  }
+  if (
+    get().identity === identity &&
+    get().account === account &&
+    !get().pending &&
+    get().phase === 'ready' &&
+    contains(base.data)
+  )
+    return
+  const state = get()
+  throw Error(
+    state.device === 'saved' && state.pending && state.phase === 'network'
+      ? '已保存到本机离线副本，尚未同步。'
+      : '云端尚未确认。' + (state.problem || '请保留当前页面，稍后重试。'),
+  )
 }
 export async function chooseConflicts(
   mine: Set<string>,
@@ -556,6 +621,12 @@ export async function restoreCloud(data: Workspace, expected: number) {
     throw Error('请先等待同步完成。')
   if (base.revision !== expected)
     throw Error('云端已有新内容，请重新预览备份。')
+  if (
+    get().serviceFormat &&
+    get().serviceFormat !== format &&
+    extendedWorkspace(data)
+  )
+    throw Error('请先升级个人云，再导入此版本的备份。')
   const rev = base.revision,
     stamp = version
   const run = async () => {

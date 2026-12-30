@@ -1,8 +1,8 @@
-import { active, projectOrder } from '../../domain/selectors'
+import { EndDay } from '../studio/RightPanel'
 import { DigestToday } from '../study/digest/DigestToday'
 import { InsightReminder } from '../notes/Insights'
-import { ProjectBrief } from '../work/ProjectBrief'
-import { useState } from 'react'
+import { DayGuide } from '../work/ProjectBrief'
+import { useLayoutEffect, useState } from 'react'
 import { Icon } from '../../components/Icon'
 import {
   agendaEntries,
@@ -19,6 +19,8 @@ import type { Page } from '../../domain/model'
 
 export function MobileTabs() {
   const page = useUI((s) => s.page)
+  const choice = useUI((s) => s.quickContext)
+  const scope = choice?.page === page ? choice : undefined
   function tab(id: Page, icon: string, title: string) {
     return (
       <button
@@ -37,7 +39,16 @@ export function MobileTabs() {
       <button
         className="quickAdd"
         aria-label="快速添加任务"
-        onClick={() => ui({ dialog: { kind: 'task', due: dateKey() } })}
+        onClick={() =>
+          ui({
+            dialog: {
+              kind: 'task',
+              due: scope?.due || dateKey(),
+              source: scope?.source,
+              quick: true,
+            },
+          })
+        }
       >
         <Icon name="plus" />
       </button>
@@ -56,10 +67,20 @@ export function MobileToday({ now }: { now: number }) {
     offsetDate(i, weekStart(date)),
   )
   const selected = days.includes(choice) ? choice : today
+  const picked = new Date(selected + 'T12:00:00')
+  const finishFirst =
+    date.getHours() >= 16 ||
+    !!workspace.reportDrafts?.[today + ' · 日报 · 工作版']
+  useLayoutEffect(() => {
+    ui({ quickContext: { page: 'studio', due: selected } })
+    return () => {
+      ui({ quickContext: undefined })
+    }
+  }, [selected])
   const rows = agendaEntries(workspace).sort(agendaOrder('smart', today))
   const week = onCalendar(rows, days)
   const priorities = (week.get(selected) || []).sort(
-    agendaOrder('priority', selected),
+    agendaOrder('smart', selected),
   )
   const late = rows.filter((r) => r.due && effectiveDate(r.due) < today)
   const upcoming = rows.filter(
@@ -83,7 +104,9 @@ export function MobileToday({ now }: { now: number }) {
           {items === priorities ? (
             <button
               className="link"
-              onClick={() => ui({ dialog: { kind: 'task', due: selected } })}
+              onClick={() =>
+                ui({ dialog: { kind: 'task', due: selected, quick: true } })
+              }
             >
               <Icon name="plus" />
               添加
@@ -103,7 +126,9 @@ export function MobileToday({ now }: { now: number }) {
         ) : (
           <button
             className="emptyDay"
-            onClick={() => ui({ dialog: { kind: 'task', due: selected } })}
+            onClick={() =>
+              ui({ dialog: { kind: 'task', due: selected, quick: true } })
+            }
           >
             <span>
               <Icon name="calendar" />
@@ -120,10 +145,10 @@ export function MobileToday({ now }: { now: number }) {
       <header>
         <div>
           <small>
-            {date.getFullYear()} 年 · {date.getMonth() + 1} 月 {date.getDate()}{' '}
-            日　星期{'日一二三四五六'[date.getDay()]}
+            {picked.getFullYear()} 年 · {picked.getMonth() + 1} 月{' '}
+            {picked.getDate()} 日　星期{'日一二三四五六'[picked.getDay()]}
           </small>
-          <h1>{when}的安排</h1>
+          <h1>{selected === today ? '今天' : '当日'}的安排</h1>
         </div>
         <button
           type="button"
@@ -162,28 +187,17 @@ export function MobileToday({ now }: { now: number }) {
         ) : (
           <p className="phoneDoneEmpty">这天还没有完成记录</p>
         ))}
-      <InsightReminder today={today} />
-      {selected === today && <DigestToday />}
-      <button
-        className="phoneAsk"
-        onClick={() => ui({ dialog: { kind: 'capture' } })}
-      >
-        <Icon name="spark" />
-        <span>说一句，安排任务或目标</span>
-        <Icon name="arrow" />
-      </button>
-      {selected === today && (
-        <ProjectBrief
-          p={active(workspace).sort(projectOrder)[0]}
-          today={today}
-        />
-      )}
+      {selected === today && <DayGuide today={today} />}
+      {selected === today && <InsightReminder today={today} quickPlan />}
+      {selected === today && finishFirst && <EndDay now={now} />}
       {selected === today && late.length > 0 && section('已逾期', late, 3)}
       {section(
         selected === today ? '今日待办' : '当日待办',
         priorities,
         priorities.length,
       )}
+      {selected === today && !finishFirst && <EndDay now={now} />}
+      {selected === today && <DigestToday />}
       {selected === today &&
         upcoming.length > 0 &&
         section('接下来', upcoming, 4)}

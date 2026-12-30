@@ -173,6 +173,8 @@ async function open(options) {
       status: res.statusCode,
       headers: {
         'content-type': res.headers['content-type'] || 'application/json',
+        'x-tickroom-format': res.headers['x-tickroom-format'],
+        'x-tickroom-version': res.headers['x-tickroom-version'],
       },
       body: res.rawPayload,
     })
@@ -289,6 +291,20 @@ try {
   )
   await click(modal, '保存')
   await page.locator('.cloudBadge.ready').waitFor()
+  await page.locator('.practiceResult button').click()
+  await modal.locator('[name=practiceResult]').fill('复现接口返回字段差异')
+  await modal.locator('[name=status]').selectOption('done')
+  await click(modal, '保存')
+  await page.locator('.cloudBadge.ready').waitFor()
+  await page.reload()
+  await page.locator('.cloudBadge.ready').waitFor()
+  await click(page.locator('.sidebar'), '学习中心')
+  await click(page, '学习日报')
+  await page
+    .locator('.practiceResult')
+    .filter({ hasText: '复现接口返回字段差异' })
+    .waitFor()
+  assert.equal(await page.locator('.practiceResult').count(), 1)
   const files = readdirSync(directory)
   assert.equal(files.length, 1)
   const md = readFileSync(join(directory, files[0]), 'utf8')

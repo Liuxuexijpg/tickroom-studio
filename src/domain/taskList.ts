@@ -38,6 +38,16 @@ export function matchesView(t: Task, view: TaskView, today = dateKey()) {
 export function byDeadline(a: Task, b: Task) {
   return (a.due || '9999').localeCompare(b.due || '9999') || taskOrder(a, b)
 }
+export function taskKeywords(task: Task) {
+  return [
+    task.title,
+    task.description || '',
+    task.practice?.result || '',
+    ...(task.workLog?.map((log) => log.text) || []),
+    waitingFor(task.waiting),
+    task.waiting?.followUp || '',
+  ]
+}
 export function taskList(
   w: Workspace,
   source: string,
@@ -60,14 +70,9 @@ export function taskList(
         stageName(project, task.stageId) || (project ? '项目通用' : '')
       if (
         query &&
-        ![
-          task.title,
-          ...(task.workLog?.map((log) => log.text) || []),
-          origin,
-          stage,
-          waitingFor(task.waiting),
-          task.waiting?.followUp || '',
-        ].some((value) => value.toLowerCase().includes(query))
+        ![...taskKeywords(task), origin, stage].some((value) =>
+          value.toLowerCase().includes(query),
+        )
       )
         return []
       return [{ task, origin, stage, projectId: project?.id }]
@@ -116,6 +121,26 @@ export function receiveMaterial(w: Workspace, expected: Task) {
   return changeTaskStatus(w, expected.id, 'doing')
 }
 
+export function skipOccurrence(w: Workspace, task: Task, today = dateKey()) {
+  if (
+    task.done ||
+    !w.tasks.includes(task) ||
+    (task.id === w.timer.taskId &&
+      ['running', 'paused'].includes(w.timer.phase))
+  )
+    return w
+  const next = followUp(task, today)
+  if (!next) return w
+  const moved = {
+    ...task,
+    due: next.due,
+    anchorDay: next.anchorDay,
+    scheduledDue: undefined,
+    skippedDates: [...(task.skippedDates || []), task.due].slice(-30),
+  }
+  return { ...w, tasks: w.tasks.map((t) => (t.id === task.id ? moved : t)) }
+}
+
 // A completed or reassigned task must not keep accruing time on its old source.
 export function replaceTask(w: Workspace, task: Task, now: number) {
   const previous = w.tasks.find((t) => t.id === task.id)
@@ -128,7 +153,13 @@ export function replaceTask(w: Workspace, task: Task, now: number) {
       ? followUp(task, dateKey(new Date(now)))
       : undefined
   const saved = next
-    ? { ...task, repeat: undefined, anchorDay: undefined }
+    ? {
+        ...task,
+        repeat: undefined,
+        anchorDay: undefined,
+        followingId: next.id,
+        scheduledDue: undefined,
+      }
     : task
   const tasks = w.tasks.map((t) => (t.id === task.id ? saved : t))
   if (next) tasks.push(next)
@@ -159,6 +190,19 @@ function detachInsights(w: Workspace, id: string) {
     : w.insights
 }
 
+// Keep only opaque receipts from the current day. No title, prompt, summary or file path.
+export function removedWork(w: Workspace, tasks: Task[], now: number) {
+  const day = dateKey(new Date(now))
+  const refs = tasks.flatMap(
+    (t) => t.workLog?.filter((x) => x.day === day).flatMap((x) => x.refs) || [],
+  )
+  if (!refs.length) return {}
+  const retiredWork = Object.fromEntries(
+    Object.entries(w.retiredWork || {}).filter(([, d]) => d === day),
+  )
+  for (const id of refs) retiredWork[id] = day
+  return { retiredWork }
+}
 // Delete only the task. Preserve project evidence and time already spent, including
 // an unfinished focus segment. Undo restores the links, never a running clock.
 export function removeTask(w: Workspace, id: string, now: number) {
@@ -169,6 +213,7 @@ export function removeTask(w: Workspace, id: string, now: number) {
   const settled = focused ? finishSegment(w, now, true) : w
   const data: Workspace = {
     ...settled,
+    ...removedWork(w, [task], now),
     tasks: w.tasks.filter((t) => t.id !== id),
     ...(w.insights && { insights: detachInsights(w, id) }),
     timer: focused ? { ...settled.timer, taskId: undefined } : w.timer,
@@ -188,6 +233,7 @@ export function removeTask(w: Workspace, id: string, now: number) {
     // A cloud refresh, import or related edit invalidates this short-lived action.
     if (
       current.tasks !== data.tasks ||
+      current.retiredWork !== data.retiredWork ||
       current.projects !== data.projects ||
       current.topics !== data.topics ||
       current.noteLinks !== data.noteLinks ||
@@ -198,6 +244,9 @@ export function removeTask(w: Workspace, id: string, now: number) {
     return {
       ...current,
       tasks: w.tasks,
+      ...(data.retiredWork !== w.retiredWork
+        ? { retiredWork: w.retiredWork }
+        : {}),
       noteLinks: w.noteLinks,
       ...(w.insights && { insights: w.insights }),
       sessions: settled.sessions,

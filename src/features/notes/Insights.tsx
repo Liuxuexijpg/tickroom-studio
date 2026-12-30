@@ -20,6 +20,7 @@ import {
   ui,
   useWorkspace,
   useStorage,
+  confirmWrite,
   desktop,
   update,
   notify,
@@ -31,12 +32,28 @@ export function openInsights() {
   navigate('notes')
   ui({ library: 'insights' })
 }
-export function InsightReminder({ today }: { today: string }) {
+export function InsightReminder({
+  today,
+  quickPlan,
+}: {
+  today: string
+  quickPlan?: boolean
+}) {
   const w = useWorkspace((s) => s.data)
   const due = dueInsights(w, today)
   return (
     <div className="recallNudge">
-      <div className="ideaQuick">
+      <div className={'ideaQuick' + (quickPlan ? ' quickPlan' : '')}>
+        {quickPlan && (
+          <button
+            className="phoneAsk"
+            aria-label="说一句，安排任务或目标"
+            onClick={() => ui({ dialog: { kind: 'capture' } })}
+          >
+            <Icon name="spark" />
+            一句话安排
+          </button>
+        )}
         <button
           className="quickWrite"
           onClick={() => ui({ dialog: { kind: 'insight' } })}
@@ -409,10 +426,19 @@ export function InsightEditor({
         void appendSaved(saved, preview)
         return
       }
-      notify(
-        review
-          ? '复习已记录' + (next ? ' · 下次 ' + next : '')
-          : '已存入灵感库',
+      void confirmWrite(
+        (w) =>
+          w.insights?.some((x) => x.id === saved.id && same(x, saved)) === true,
+      ).then(
+        () => {
+          if (access && saved.obsidian?.enabled && !desktop) return
+          notify(
+            review
+              ? '复习已记录' + (next ? ' · 下次 ' + next : '')
+              : '已存入灵感库',
+          )
+        },
+        (err: Error) => notify(err.message),
       )
       if (
         desktop &&
@@ -641,12 +667,17 @@ export function InsightEditor({
                 {original?.obsidian?.target
                   ? '上次选择「' +
                     original.obsidian.target +
-                    '」，追加需再次确认。'
+                    '」。再次追加前会预览全文末尾。原样重试不会多写一段。'
                   : '例如把一首歌记到「音乐 / 歌单」末尾。'}
               </small>
             </div>
           )}
         </>
+      )}
+      {dirty && i.picture && (
+        <small>
+          图片只保存在工作区。遇到容量限制时，可移除图片再保存文字。
+        </small>
       )}
       {i.polished !== undefined && (
         <div className="ideaPolished">

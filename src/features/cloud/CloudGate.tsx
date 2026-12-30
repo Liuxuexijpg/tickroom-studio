@@ -1,4 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { openLocal } from '../../domain/desktop'
+import { sizeOfWorkspace, format } from '../../domain/compatibility'
+import { useWorkspace } from '../../store/workspace'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Icon } from '../../components/Icon'
 import { Panel } from '../../components/Common'
 import {
@@ -277,6 +280,44 @@ function Login() {
   )
 }
 
+function AccountNotice() {
+  const identity = useCloud((s) => s.identity)
+  const [text, setText] = useState('')
+  useEffect(() => {
+    if (!identity || !window.tickroomInbox?.status) return
+    let active = true
+    function check() {
+      if (!identity) return
+      void window.tickroomInbox
+        ?.status?.(identity)
+        .then(({ state, switched }) => {
+          if (active)
+            setText(
+              switched
+                ? '这个窗口换过账号。请关闭并重新打开个人云，再整理本机工作记录。'
+                : state === 'different'
+                  ? '当前账号与常用账号不同。已暂停接收本机工作记录，请切回原账号或重新设置启动工作区。'
+                  : '',
+            )
+        })
+        .catch(() => {})
+    }
+    check()
+    window.addEventListener('focus', check)
+    window.addEventListener('tickroom-home', check)
+    return () => {
+      active = false
+      window.removeEventListener('focus', check)
+      window.removeEventListener('tickroom-home', check)
+    }
+  }, [identity])
+  return text ? (
+    <div role="status" className="offlineNotice">
+      <span>{text}</span>
+      <button onClick={() => navigate('settings')}>查看设置</button>
+    </div>
+  ) : null
+}
 export function CloudGate({ children }: { children: ReactNode }) {
   const { phase, problem, pending, name, device, deviceProblem, collisions } =
     useCloud()
@@ -292,6 +333,7 @@ export function CloudGate({ children }: { children: ReactNode }) {
   return (
     <>
       {children}
+      <AccountNotice />
       {(!offline || alert) && (problem || alert || deviceProblem) && (
         <aside className="cloudWarning" role="alert">
           <strong>
@@ -357,8 +399,74 @@ export function OfflineNotice() {
     </div>
   )
 }
+function CloudDesktop() {
+  const inbox = window.tickroomInbox
+  const { identity, phase } = useCloud()
+  const [info, setInfo] = useState<{ state: string; version: string }>()
+  const [error, setError] = useState('')
+  useEffect(() => {
+    if (!identity || !inbox?.status) return
+    let active = true
+    function refresh() {
+      if (inbox?.status && identity)
+        void inbox
+          .status(identity)
+          .then((v) => {
+            if (active) setInfo(v)
+          })
+          .catch(() => {})
+    }
+    refresh()
+    window.addEventListener('focus', refresh)
+    return () => {
+      active = false
+      window.removeEventListener('focus', refresh)
+    }
+  }, [identity, inbox])
+  if (!inbox) return null
+  if (!inbox.remember || !identity)
+    return <small>升级桌面程序后可设置常用工作区。</small>
+  return (
+    <div className="cloudDock">
+      <b>Windows 桌面版 {info?.version ? 'v' + info.version : ''}</b>
+      <p>
+        {info?.state === 'current'
+          ? '这里是启动工作区。登录失效时请使用原账号登录。'
+          : info?.state === 'different'
+            ? '当前账号与启动时记住的账号不同。请核对账号，确认无误再操作。'
+            : '可以让桌面版下次直接打开这里。本机数据和文件权限仍独立。'}
+      </p>
+      <div className="actions">
+        {info?.state !== 'current' && (
+          <button
+            className="primary"
+            disabled={phase !== 'ready'}
+            onClick={async () => {
+              setError('')
+              try {
+                if (await inbox.remember!(identity)) {
+                  setInfo(await inbox.status!(identity))
+                  window.dispatchEvent(new Event('tickroom-home'))
+                }
+              } catch {
+                setError('未能保存启动偏好，请在桌面版重试。')
+              }
+            }}
+          >
+            设为启动工作区
+          </button>
+        )}
+        <button onClick={() => void openLocal('studio')}>打开本机工作区</button>
+        <button onClick={() => void openLocal('settings')}>
+          开工与收工提醒
+        </button>
+      </div>
+      {error && <span className="red">{error}</span>}
+    </div>
+  )
+}
 export function CloudBadge() {
-  const { phase, device } = useCloud()
+  const { phase, device, name, syncedAt } = useCloud()
   if (!cloud)
     return (
       <button
@@ -374,10 +482,20 @@ export function CloudBadge() {
       type="button"
       className={'cloudBadge ' + phase}
       onClick={() => navigate('settings')}
+      title={
+        location.host +
+        ' · ' +
+        name +
+        (syncedAt
+          ? ' · 上次同步 ' + new Date(syncedAt).toLocaleTimeString()
+          : '')
+      }
       aria-label="云端工作区设置"
     >
       <i />
-      <span className="cloudWhere">个人云 · </span>
+      <span className="cloudWhere">
+        个人云 · <b>{name}</b> ·{' '}
+      </span>
       {phase === 'ready'
         ? '已同步'
         : phase === 'saving'
@@ -389,6 +507,50 @@ export function CloudBadge() {
   )
 }
 
+function Capacity() {
+  const { serviceVersion, serviceFormat, syncedAt } = useCloud()
+  const data = useWorkspace((s) => s.preview?.personal ?? s.data)
+  const { images, bytes, percent } = useMemo(
+    () => sizeOfWorkspace(data),
+    [data],
+  )
+  const mb = (value: number) => (value / 1048576).toFixed(2) + ' MiB'
+  return (
+    <section className="workspaceSize">
+      <b>工作区容量 · {mb(bytes)} / 8 MiB</b>
+      <progress
+        value={Math.min(percent, 100)}
+        max={100}
+        aria-label="工作区用量"
+      />
+      <small>图片约 {mb(images)} · 另存的 Obsidian 文件不占此额度</small>
+      {percent >= 75 && (
+        <div role="status">
+          <p>
+            已使用约 {percent}
+            %。请先导出副本，可编辑随手记移除图片或删除不用的报告草稿。
+          </p>
+          <button onClick={exportPending}>导出本机副本</button>
+        </div>
+      )}
+      <small>
+        云服务{' '}
+        {serviceVersion && serviceVersion !== 'unknown'
+          ? serviceVersion
+          : '未报告版本'}{' '}
+        ·{' '}
+        {syncedAt
+          ? '最近同步 ' + new Date(syncedAt).toLocaleString()
+          : '尚未确认同步'}
+      </small>
+      {serviceFormat && serviceFormat !== format && (
+        <p className="red">
+          云服务与网页版本不一致，请升级后再使用草稿、验收和会话整理。
+        </p>
+      )}
+    </section>
+  )
+}
 export function CloudSettings() {
   const { name, pending, revision, phase, device } = useCloud()
   const [info, setInfo] = useState('')
@@ -417,12 +579,14 @@ export function CloudSettings() {
         <h3>
           {name} ·{' '}
           {phase === 'ready'
-            ? '版本 ' + revision
+            ? '数据版本 ' + revision
             : phase === 'saving'
               ? '正在同步'
               : '同步暂停'}
         </h3>
         <p>{location.origin}</p>
+        <Capacity />
+        <CloudDesktop />
         <p>
           项目、个人复盘、任务、随手记、内置笔记、归档报告和笔记相对路径随账号同步。反馈单独保存。本机目录授权和外部笔记正文保留在原设备。选择「保存到个人云并启用」后，同一账号的设备可以使用已保存的
           DeepSeek 连接。
@@ -431,6 +595,38 @@ export function CloudSettings() {
           手机安装可用 Safari 的「分享 → 添加到主屏幕」，或 Chrome
           的「安装应用」。只有显示「已同步」或「已离线保存」后才适合关闭页面。
         </p>
+        {!window.tickroomInbox && (
+          <details className="cloudShortcuts">
+            <summary>手机快捷入口</summary>
+            <p>
+              复制链接保存为浏览器书签，打开后可直接填写。支持快捷操作的设备也可以长按已安装的刻间图标。
+            </p>
+            <div className="actions">
+              {[
+                ['随手记', 'note'],
+                ['新建任务', 'task'],
+                ['一句话安排', 'plan'],
+              ].map(([label, hash]) => (
+                <button
+                  key={hash}
+                  onClick={async () => {
+                    const url = location.origin + '/#' + hash
+                    try {
+                      await navigator.clipboard.writeText(url)
+                      setInfo(
+                        '已复制「' + label + '」入口。链接不包含登录信息。',
+                      )
+                    } catch {
+                      setInfo('请手动复制 ' + url)
+                    }
+                  }}
+                >
+                  复制{label}链接
+                </button>
+              ))}
+            </div>
+          </details>
+        )}
         <div className="actions">
           <button onClick={() => void flush()}>立即同步</button>
           <button onClick={() => navigate('family')}>家庭空间</button>

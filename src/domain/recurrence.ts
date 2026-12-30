@@ -36,8 +36,16 @@ export function nextDate(
   return min
 }
 
+export function nextOccurrence(task: Task, from: string) {
+  if (!task.due || !task.repeat || task.followingId) return ''
+  return nextDate(
+    { ...task, due: task.scheduledDue || task.due },
+    from > task.due ? from : offsetDate(1, asDate(task.due)),
+  )
+}
 export function followUp(task: Task, today: string): Task | undefined {
-  const due = nextDate(task, today)
+  const origin = task.scheduledDue || task.due
+  const due = nextOccurrence(task, today)
   if (!due) return
   return {
     ...task,
@@ -45,12 +53,15 @@ export function followUp(task: Task, today: string): Task | undefined {
     due,
     anchorDay:
       task.repeat === 'monthly'
-        ? task.anchorDay || asDate(task.due).getDate()
+        ? task.anchorDay || asDate(origin).getDate()
         : undefined,
     done: false,
     status: 'todo',
     waiting: undefined,
     completedOn: undefined,
     workLog: undefined,
+    practice: undefined,
+    scheduledDue: undefined,
+    skippedDates: undefined,
   }
 }

@@ -76,3 +76,44 @@
     grid-template-columns: 1fr;
   }
 }
+
+.startupChoice,
+.dayPreferences {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+  line-height: 1.75;
+}
+.startupChoice,
+.daySlots,
+.daySlots > div {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.dayPreferences p,
+.startupChoice p {
+  font-size: 13px;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.daySlots {
+  margin: 12px 0;
+}
+.daySlots > div {
+  flex: 1 0 255px;
+  padding: 10px 14px;
+  background: var(--rail);
+  border-radius: 10px;
+}
+.daySlots input[type='time'] {
+  width: 110px;
+}
+.dayPreferences .actions {
+  justify-content: space-between;
+}
+.dayPreferences small,
+.startupChoice small {
+  color: var(--mut);
+}

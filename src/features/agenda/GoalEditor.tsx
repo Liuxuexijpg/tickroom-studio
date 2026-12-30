@@ -1,3 +1,4 @@
+import { dateKey } from '../../domain/dates'
 import { useState } from 'react'
 import {
   areas,
@@ -23,6 +24,15 @@ export function GoalEditor({
   const tasks = useWorkspace((s) => s.data.tasks)
   const linked = tasks.filter((t) => id && t.goalId === id)
   const [automatic, setAutomatic] = useState(goal?.autoProgress || false)
+  const [achieved, setAchieved] = useState(
+    !!goal?.achievedOn ||
+      !!(
+        goal &&
+        goal.achievedOn === undefined &&
+        !goal.autoProgress &&
+        goal.pct === 100
+      ),
+  )
   const [remove, setRemove] = useState(false)
   return (
     <form
@@ -33,6 +43,7 @@ export function GoalEditor({
         if (!name) return
         const next = {
           ...goal,
+          achievedOn: achieved ? goal?.achievedOn || dateKey() : '',
           autoProgress: linked.length ? automatic : undefined,
           id: id || crypto.randomUUID(),
           name,
@@ -55,15 +66,7 @@ export function GoalEditor({
           return
         }
         ui({ dialog: null })
-        notify(
-          (
-            automatic && linked.length
-              ? linked.every((t) => t.done)
-              : pct === 100
-          )
-            ? '已达成目标，可在规划区查看'
-            : '目标已保存',
-        )
+        notify(achieved ? '已确认达成，可在规划区查看' : '目标已保存')
       }}
     >
       <label>
@@ -134,7 +137,7 @@ export function GoalEditor({
       )}
       {(!automatic || !linked.length) && (
         <label>
-          完成进度 · {pct}%
+          准备进度 · {pct}%
           <input
             type="range"
             value={pct}
@@ -144,6 +147,17 @@ export function GoalEditor({
           />
         </label>
       )}
+      <label className="plannerCheck">
+        <input
+          type="checkbox"
+          checked={achieved}
+          onChange={(e) => setAchieved(e.target.checked)}
+        />
+        确认已达成目标{goal?.achievedOn && ' · ' + goal.achievedOn}
+      </label>
+      <small>
+        任务完成只计算准备进度。确认实际结果后，目标才会退出日程，未完成任务仍会保留。
+      </small>
       {remove && (
         <p className="help">
           移除目标会解除任务与目标的关联，已排入日程的任务保留。

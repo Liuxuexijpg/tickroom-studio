@@ -31,7 +31,7 @@ function blank(): Workspace {
     topics: [],
   }
 }
-test('完成记录归入完成日，不生成重复预览，不影响待办，未记录日期和归档项目分开处理', () => {
+test('完成记录归入完成日，已归档项目保留历史，不生成重复预览或影响待办', () => {
   const w = blank()
   const base = initialWorkspace()
   const template = {
@@ -58,19 +58,19 @@ test('完成记录归入完成日，不生成重复预览，不影响待办，�
   const done = agendaCompletions(w)
   assert.deepEqual(
     done.map((r) => r.due),
-    [today, ''],
+    [today, '', today],
   )
   assert.equal(done[0].task?.due, '2026-12-03')
   assert.equal(agendaEntries(w).length, 1)
   assert.equal(
     [...onCalendar(done, calendarDays(today, false)).values()].flat().length,
-    1,
+    2,
   )
   assert.deepEqual(
     [...done, ...agendaEntries(w)]
       .sort(agendaOrder('smart', today))
       .map((r) => r.due),
-    ['2026-12-13', today, ''],
+    ['2026-12-13', today, today, ''],
   )
 })
 test('本地整理保留月目标，区分某月以前和具体日期，中文时间及重复可一起输入', () => {

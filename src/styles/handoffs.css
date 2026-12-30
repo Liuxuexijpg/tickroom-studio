@@ -218,3 +218,55 @@
     min-height: 48px;
   }
 }
+
+.dayRisk,
+.endDay {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  width: 100%;
+  border-radius: 10px;
+  margin: 10px 0;
+  padding: 11px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.dayRisk {
+  background: var(--redBg);
+  color: var(--red);
+  border: 0;
+  text-align: left;
+}
+.dayRisk b,
+.dayRisk svg,
+.endDay button {
+  flex-shrink: 0;
+}
+.dayRisk span,
+.endDay span {
+  flex: 1;
+  min-width: 0;
+}
+.dayRisk span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.endDay {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+}
+.endDay small {
+  display: block;
+  color: var(--mut);
+  font-size: 12px;
+}
+.endDay button.link {
+  font-weight: 600;
+  font-size: 13px;
+}
+.endDay b {
+  font-size: 14px;
+}

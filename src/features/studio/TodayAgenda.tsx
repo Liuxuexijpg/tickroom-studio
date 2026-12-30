@@ -1,3 +1,4 @@
+import { agendaEntries, agendaOrder } from '../../domain/agenda'
 import { waitSummary } from '../../domain/waiting'
 import { openRow } from '../../components/TaskActions'
 import { TaskFocus } from '../../components/TaskFocus'
@@ -21,9 +22,15 @@ export const TodayAgenda = memo(function TodayAgenda({ day }: { day: string }) {
   const [area, setArea] = useState('all')
   const [expanded, setExpanded] = useState(false)
   const [allDates, setAllDates] = useState(false)
-  const rows = taskList(w, '', '', '').filter(
-    ({ task }) => !task.done && (area === 'all' || task.area === area),
+  const order = new Map(
+    agendaEntries(w)
+      .sort(agendaOrder('smart', day))
+      .filter((r) => r.task)
+      .map((x, i) => [x.id, i]),
   )
+  const rows = taskList(w, '', '', '')
+    .filter(({ task }) => !task.done && (area === 'all' || task.area === area))
+    .sort((a, b) => order.get(a.task.id)! - order.get(b.task.id)!)
   const overdue = rows.filter(({ task }) => dayGap(task.due, day) < 0).length
   const due = rows.filter(({ task }) => dayGap(task.due, day) === 0).length
   const dates = deliveries(w).filter((d) => dayGap(d.due, day) <= 6)

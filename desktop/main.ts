@@ -240,6 +240,8 @@ function register() {
   )
   handle('cloud:open', (input: string) => openCloudWindow(input, !isolated))
   handle('runtime:info', runtime.state)
+  handle('runtime:routine', runtime.setRoutine)
+  handle('runtime:local', runtime.useLocal)
   handle('runtime:preference', runtime.setPreference)
   handle('runtime:update', runtime.update)
   handle('runtime:releases', runtime.releases)
@@ -360,7 +362,7 @@ async function start() {
   runtime = attachDesktop(main, storage, profile, isolated, confirm)
   register()
   if (!isolated && (!runtime.silentStart || activationRequested))
-    main.once('ready-to-show', () => main.show())
+    main.once('ready-to-show', () => void runtime.resume())
   await main.loadURL(origin)
   if (selfTest) {
     const result = await main.webContents.executeJavaScript(`(async()=>{
@@ -393,7 +395,7 @@ else {
   app.on('second-instance', () => {
     if (isolated) return
     activationRequested = true
-    runtime?.open()
+    void runtime?.resume()
   })
   app.on('window-all-closed', () => app.quit())
   app.on('will-quit', () => {

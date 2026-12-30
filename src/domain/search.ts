@@ -1,18 +1,32 @@
 import { insightMatch, insightTitle } from './learning.ts'
-import { waitSummary, waitingFor } from './waiting.ts'
+import { waitSummary } from './waiting.ts'
 import type { Workspace } from './model.ts'
 import { active, progressText, projectOrder } from './selectors.ts'
-import { taskList } from './taskList.ts'
+import { taskList, taskKeywords } from './taskList.ts'
 
 type Result = {
-  kind: 'project' | 'task' | 'note' | 'milestone' | 'insight'
+  kind:
+    | 'project'
+    | 'task'
+    | 'note'
+    | 'milestone'
+    | 'insight'
+    | 'goal'
+    | 'topic'
+    | 'savedReport'
+    | 'draft'
+    | 'archived'
   project?: string
   id: string
   title: string
   detail: string
 }
 
-export function searchWorkspace(w: Workspace, input: string): Result[] {
+export function searchWorkspace(
+  w: Workspace,
+  input: string,
+  includeArchived = false,
+): Result[] {
   const query = input.trim().toLowerCase()
   if (!query) return []
   const groups: Result[][] = [[], [], [], []]
@@ -52,7 +66,9 @@ export function searchWorkspace(w: Workspace, input: string): Result[] {
           title: node.title,
           detail: p.name + ' · ' + node.due,
         },
-        node.deliverable,
+        [node.deliverable, node.criteria, node.record, node.exception].join(
+          ' ',
+        ),
       )
     }
   }
@@ -71,11 +87,59 @@ export function searchWorkspace(w: Workspace, input: string): Result[] {
           .filter(Boolean)
           .join(' · '),
       },
-      [task.description, waitingFor(task.waiting), task.waiting?.followUp].join(
-        ' ',
-      ),
+      taskKeywords(task).join(' '),
     )
   }
+  if (includeArchived)
+    for (const p of w.projects.filter((p) => p.archived)) {
+      match(
+        {
+          kind: 'archived',
+          title: p.name,
+          id: p.id,
+          detail: '已归档 · 查看项目与历史任务',
+        },
+        [
+          p.delivery,
+          p.block,
+          ...w.tasks.filter((t) => t.source === p.id).flatMap(taskKeywords),
+          ...(p.milestones?.map((n) => n.title + ' ' + n.record) || []),
+        ].join(' '),
+      )
+    }
+  for (const g of w.goals || [])
+    match({
+      kind: 'goal',
+      title: g.name,
+      id: g.id,
+      detail:
+        (g.achievedOn ? '已达成' : '准备进度 ' + g.pct + '%') +
+        ' · ' +
+        (g.due || '未排期'),
+    })
+  for (const topic of w.topics)
+    match({
+      kind: 'topic',
+      title: topic.name,
+      id: topic.id,
+      detail: '学习课题',
+    })
+  function excerpt(body: string) {
+    const i = body.toLowerCase().indexOf(query)
+    return (
+      (i > 16 ? '…' : '') +
+      body
+        .slice(Math.max(0, i - 16), Math.max(0, i - 16) + 88)
+        .replace(/\s+/g, ' ')
+    )
+  }
+  for (const [id, body] of Object.entries(w.reports))
+    match({ kind: 'savedReport', title: id, id, detail: excerpt(body) }, body)
+  for (const [id, d] of Object.entries(w.reportDrafts || {}))
+    match(
+      { kind: 'draft', title: d.title, id, detail: excerpt(d.body) },
+      d.body,
+    )
   for (const [title, content] of Object.entries(w.notes)) {
     const i = content.toLowerCase().indexOf(query)
     const start = Math.max(0, i - 12)

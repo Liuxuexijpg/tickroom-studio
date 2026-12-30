@@ -25,7 +25,17 @@ export interface UpdateStatus {
   percent?: number
   message?: string
 }
+export type DayAction = 'studio' | 'agenda' | 'insight' | 'capture'
+export interface DayPlan {
+  morning: string
+  evening: string
+  weekdaysOnly: boolean
+  ideaKey?: boolean
+  planKey?: boolean
+}
 export interface RuntimeState {
+  home?: string
+  routine: DayPlan
   version: string
   packaged: boolean
   tray: boolean
@@ -37,9 +47,12 @@ export interface RuntimeState {
 }
 export type RuntimeIntent =
   | { kind: 'task'; id: string }
-  | { kind: 'agenda' | 'settings' | 'focus' | 'workCapture' }
+  | { kind: 'workCapture'; target?: string }
+  | { kind: DayAction | 'settings' | 'focus' }
 export type UpdateCommand = 'check' | 'download' | 'cancel' | 'install'
 export interface NativeBridge {
+  routine: (value: DayPlan) => Promise<Result<RuntimeState>>
+  useLocal: () => Promise<Result<RuntimeState>>
   runtime: () => Promise<Result<RuntimeState>>
   preference: (
     name: keyof Preferences,

@@ -4,6 +4,11 @@ import { ui, useWorkspace, navigate } from '../store/workspace'
 import { Icon } from './Icon'
 
 const types = {
+  goal: '目标',
+  topic: '课题',
+  savedReport: '报告',
+  draft: '草稿',
+  archived: '归档',
   insight: '随手记',
   project: '项目',
   task: '任务',
@@ -11,6 +16,11 @@ const types = {
   milestone: '验收',
 }
 const symbols = {
+  goal: 'flag',
+  topic: 'folder',
+  savedReport: 'note',
+  draft: 'note',
+  archived: 'folder',
   insight: 'note',
   project: 'folder',
   task: 'list',
@@ -22,13 +32,25 @@ export function QuickSearch() {
   const [query, setQuery] = useState('')
   const [cursor, setCursor] = useState(0)
   const list = useRef<HTMLDivElement>(null)
-  const items = useMemo(() => searchWorkspace(w, query), [w, query])
+  const [archived, setArchived] = useState(false)
+  const items = useMemo(
+    () => searchWorkspace(w, query, archived),
+    [w, query, archived],
+  )
   const index = Math.min(cursor, items.length - 1)
   function open(i: number) {
     const item = items[i]
     if (!item) return
-    if (item.kind === 'project')
+    if (item.kind === 'project' || item.kind === 'archived')
       ui({ dialog: null, drawer: { kind: 'project', id: item.id } })
+    else if (
+      item.kind === 'goal' ||
+      item.kind === 'topic' ||
+      item.kind === 'savedReport'
+    )
+      ui({ dialog: { kind: item.kind, id: item.id } })
+    else if (item.kind === 'draft')
+      ui({ dialog: { kind: 'report', type: 'daily', resume: item.id } })
     else if (item.kind === 'insight')
       ui({ dialog: { kind: 'insight', id: item.id } })
     else if (item.kind === 'task') ui({ dialog: { kind: 'task', id: item.id } })
@@ -52,7 +74,7 @@ export function QuickSearch() {
           aria-controls="results"
           aria-expanded={items.length > 0}
           aria-activedescendant={index >= 0 ? 'result-' + index : undefined}
-          placeholder="输入项目、任务、验收节点或笔记内容"
+          placeholder="搜索任务说明、工作摘要、项目、报告和笔记"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value)
@@ -76,6 +98,17 @@ export function QuickSearch() {
           }}
         />
       </div>
+      <label className="plannerCheck">
+        <input
+          type="checkbox"
+          checked={archived}
+          onChange={(e) => {
+            setArchived(e.target.checked)
+            setCursor(0)
+          }}
+        />
+        包含已归档项目
+      </label>
       <div ref={list} id="results" role="listbox" aria-label="匹配结果">
         {items.map((item, i) => (
           <button
@@ -102,7 +135,7 @@ export function QuickSearch() {
             ? items.length
               ? '找到 ' + items.length + ' 条结果'
               : '没有匹配结果，试试更短的关键词。'
-            : '仅在本机搜索，已归档项目及其任务除外。'}
+            : '只搜索当前工作区，不读取外部笔记或聊天记录。'}
         </small>
         {!!items.length && <small>↑ ↓ 选择　Enter 打开</small>}
       </div>

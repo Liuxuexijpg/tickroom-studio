@@ -8,8 +8,8 @@ import {
 } from '../../domain/insightArchive'
 import type { Insight } from '../../domain/model'
 import { unwrap } from '../../domain/desktop'
-import { api, flush, useCloud } from '../../store/cloud'
-import { desktop, useStorage, useWorkspace } from '../../store/workspace'
+import { api, useCloud } from '../../store/cloud'
+import { desktop, confirmWrite, useWorkspace } from '../../store/workspace'
 import { receiveNotes } from '../../store/vault'
 import { VaultTree } from '../study/VaultTree'
 
@@ -24,14 +24,15 @@ export async function appendSaved(item: Insight, preview: AppendPreview) {
   }
   let result: NoteResult
   try {
+    await confirmWrite(
+      (w) =>
+        w.insights?.some(
+          (i) => i.id === item.id && i.obsidian?.request === request,
+        ) === true,
+    )
     if (desktop) {
-      if (useStorage.getState().unsaved) return
       result = unwrap(await desktop.appendNote(input))
     } else {
-      // A concurrent pull may already be in progress. Wait for this save to land.
-      await flush()
-      if (useCloud.getState().pending && useCloud.getState().phase === 'saving')
-        await flush()
       const state = useCloud.getState()
       if (
         !identity ||
@@ -128,7 +129,7 @@ export function AppendTarget({ item, value, onChange, cancel }: Props) {
                 <pre>{appendContent(item)}</pre>
               </div>
               <small>
-                只追加预览内容和隐藏的防重复标记。原文保留，本条不另建文件，以后编辑不会自动追加。
+                只追加本段并保留原文。本条不另建文件，之后编辑只更新灵感库。同一条随手记原样重试不会重复追加，改动内容后再次确认将新增一段。
               </small>
             </>
           ) : (

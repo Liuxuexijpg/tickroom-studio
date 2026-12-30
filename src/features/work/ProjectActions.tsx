@@ -6,7 +6,10 @@ import {
   type Project,
 } from '../../domain/model'
 import { active } from '../../domain/selectors'
-import { dayGap } from '../../domain/dates'
+import { nodeDate, receipt, review, needsReview } from '../../domain/delivery'
+import { same } from '../../domain/cloud'
+import { ReviewHistory } from './DeliveryHistory'
+import { dateKey, dayGap } from '../../domain/dates'
 import {
   deleteProject,
   projectStages,
@@ -19,6 +22,7 @@ import {
   ui,
   update,
   notify,
+  confirmWrite,
   openTimeline,
 } from '../../store/workspace'
 import { Icon } from '../../components/Icon'
@@ -134,6 +138,15 @@ export function MilestoneEditor({
     [removing, setRemoving] = useState(false)
   const p = projects.find((p) => p.id === projectId),
     m = p?.milestones?.find((m) => m.id === id)
+  const [original] = useState(m)
+  const linked = id
+    ? w.tasks.filter((t) => t.source === projectId && t.milestoneId === id)
+    : []
+  const required = needsReview(m, linked.length)
+  const [formal, setFormal] = useState(m ? required : true)
+  const [result, setResult] = useState(m?.result || 'pending')
+  const [record, setRecord] = useState(m?.record || '')
+  const [problem, warn] = useState('')
   const [criteria, setCriteria] = useState(m?.criteria || '')
   const [title, setTitle] = useState(m?.title || '')
   const [deliverable, setDeliverable] = useState(m?.deliverable || '')
@@ -142,6 +155,8 @@ export function MilestoneEditor({
     change: (items: Milestone[]) => Milestone[],
     removed?: string,
   ) {
+    if (!same(original, m))
+      return warn('其他设备已修改此节点，请重新打开后核对')
     update((w) => ({
       ...w,
       tasks: removed
@@ -164,20 +179,45 @@ export function MilestoneEditor({
     if (!p || (id && !m)) return
     const f = new FormData(e.currentTarget),
       get = (key: string) => String(f.get(key) || '').trim()
-    const node: Milestone = {
-      id: id || crypto.randomUUID(),
-      title: get('title'),
-      stageId: get('stage') || undefined,
-      due: get('due'),
-      deliverable: get('deliverable'),
-      criteria: get('criteria'),
-      result: get('result') as Milestone['result'],
-      record: get('record'),
+    let node: Milestone
+    try {
+      node = review(
+        m,
+        {
+          formal: required || formal,
+          reviewer: get('reviewer') || undefined,
+          followUp: get('followUp') || undefined,
+          exception: get('exception') || undefined,
+          id: id || crypto.randomUUID(),
+          title: get('title'),
+          stageId: get('stage') || undefined,
+          due: get('due'),
+          deliverable: get('deliverable'),
+          criteria: get('criteria'),
+          result,
+          record: get('record'),
+        },
+        linked,
+      )
+    } catch (e) {
+      return warn(e instanceof Error ? e.message : '请核对验收信息')
     }
+    if (!same(original, m))
+      return warn('其他设备已修改此节点，请重新打开后核对')
     persist((items) =>
       id ? items.map((n) => (n.id === id ? node : n)) : [...items, node],
     )
-    notify('验收节点已保存')
+    void confirmWrite((w) =>
+      same(
+        w.projects
+          .find((x) => x.id === projectId)
+          ?.milestones?.find((n) => n.id === node.id),
+        node,
+      ),
+    ).then(
+      () => notify('验收节点已保存'),
+      (err: Error) => notify(err.message),
+    )
   }
   if (!p || (id && !m)) return <p>当前没有可编辑的项目或节点。</p>
   const stages = projectStages(p)
@@ -291,14 +331,65 @@ export function MilestoneEditor({
           </div>
         </div>
       )}
+      <div className="replanBox">
+        <label>
+          节点类型
+          <select
+            value={required || formal ? 'formal' : 'simple'}
+            disabled={required}
+            onChange={(e) => {
+              const value = e.target.value === 'formal'
+              setFormal(value)
+              if (!value && result === 'conditional') setResult('pending')
+              warn('')
+            }}
+          >
+            <option value="formal">正式验收</option>
+            <option value="simple">普通提醒</option>
+          </select>
+        </label>
+        {required || formal ? (
+          <small>
+            通过需填写条件、记录和确认人。关联事项全部完成后，才能正式通过。
+          </small>
+        ) : (
+          <small>用于简单检查，不作为正式验收凭据。</small>
+        )}
+        {linked.length > 0 && (
+          <details open={result === 'accepted' && linked.some((t) => !t.done)}>
+            <summary>
+              必过事项 · {linked.filter((t) => t.done).length}/{linked.length}{' '}
+              完成
+            </summary>
+            {linked.map((t) => (
+              <p key={t.id}>
+                {t.done ? '✓ ' : '○ '}
+                {t.title}
+              </p>
+            ))}
+          </details>
+        )}
+        <ReviewHistory node={m} />
+      </div>
       <label>
         验收状态
-        <select name="result" defaultValue={m?.result || 'pending'}>
-          {Object.entries(acceptanceStates).map(([key, label]) => (
-            <option key={key} value={key}>
-              {label}
-            </option>
-          ))}
+        <select
+          name="result"
+          value={result}
+          onChange={(e) => {
+            const value = e.target.value as Milestone['result']
+            setResult(value)
+            if (m && record === m.record && m.result !== value) setRecord('')
+            warn('')
+          }}
+        >
+          {Object.entries(acceptanceStates)
+            .filter(([key]) => key !== 'conditional' || required || formal)
+            .map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
         </select>
       </label>
       <label>
@@ -306,10 +397,49 @@ export function MilestoneEditor({
         <textarea
           name="record"
           maxLength={2000}
-          defaultValue={m?.record}
+          value={record}
+          onChange={(e) => setRecord(e.target.value)}
           placeholder="记录评审结论、签字单编号或待整改项"
         />
       </label>
+      {(required || formal) && result !== 'pending' && (
+        <label>
+          确认人
+          <input
+            name="reviewer"
+            maxLength={120}
+            defaultValue={m?.reviewer}
+            placeholder="本轮验收或整改确认人"
+          />
+        </label>
+      )}
+      {result === 'conditional' && (
+        <>
+          <label>
+            放行原因与待补材料
+            <textarea
+              name="exception"
+              maxLength={1200}
+              defaultValue={m?.exception}
+            />
+          </label>
+          <label>
+            复查日期
+            <input
+              name="followUp"
+              type="date"
+              min={dateKey()}
+              defaultValue={m?.followUp}
+            />
+          </label>
+          <small>有条件通过仍计入待验收，复查日会进入日程。</small>
+        </>
+      )}
+      {problem && (
+        <p role="alert" className="red">
+          {problem}
+        </p>
+      )}
       <div className="actions">
         <button className="primary" type="submit">
           保存节点
@@ -329,7 +459,7 @@ export function MilestoneEditor({
       </div>
       {removing && (
         <div className="actions">
-          <span>删除此验收节点？</span>
+          <span>删除节点和全部验收记录？关联任务会保留。</span>
           <button type="button" onClick={() => setRemoving(false)}>
             保留节点
           </button>
@@ -337,6 +467,7 @@ export function MilestoneEditor({
             type="button"
             className="danger"
             onClick={() => {
+              if (!same(original, m)) return warn('此节点已变更，请重新核对')
               persist((items) => items.filter((n) => n.id !== id), id)
               notify('节点已删除')
             }}
@@ -351,7 +482,8 @@ export function MilestoneEditor({
 
 export function ProjectCheckpoint({ p }: { p: Project }) {
   const node = nextAcceptance(p)
-  const showDelivery = !!p.due && (!node || p.due <= node.due)
+  const showDelivery =
+    !!p.due && !receipt(p) && (!node || p.due <= nodeDate(node))
   return (
     <div className="checkpoint">
       {node && (
@@ -367,11 +499,13 @@ export function ProjectCheckpoint({ p }: { p: Project }) {
           </button>
           <small
             className={
-              node.result === 'revision' || dayGap(node.due) < 0 ? 'red' : ''
+              node.result === 'revision' || dayGap(nodeDate(node)) < 0
+                ? 'red'
+                : ''
             }
           >
             {acceptanceStates[node.result]} ·{' '}
-            <time dateTime={node.due}>{node.due}</time>
+            <time dateTime={nodeDate(node)}>{nodeDate(node)}</time>
           </small>
         </>
       )}
@@ -380,7 +514,7 @@ export function ProjectCheckpoint({ p }: { p: Project }) {
           <button
             className="portfolioLink"
             disabled={p.archived}
-            onClick={() => ui({ dialog: { kind: 'project', id: p.id } })}
+            onClick={() => ui({ drawer: { kind: 'project', id: p.id } })}
           >
             {p.delivery || '项目交付'}
           </button>
@@ -389,6 +523,7 @@ export function ProjectCheckpoint({ p }: { p: Project }) {
           </small>
         </>
       )}
+      {receipt(p) && <small>{receipt(p)?.day} 已签收</small>}
       {!node && (
         <small>
           {p.milestones?.length ? '验收已全部通过' : '暂无验收节点'}
@@ -460,7 +595,7 @@ export function ProjectMilestones({ p }: { p: Project }) {
   const milestones = [...(p.milestones || [])].sort(
     (a, b) =>
       Number(a.result === 'accepted') - Number(b.result === 'accepted') ||
-      a.due.localeCompare(b.due),
+      nodeDate(a).localeCompare(nodeDate(b)),
   )
   return (
     <>
@@ -491,12 +626,22 @@ export function ProjectMilestones({ p }: { p: Project }) {
               </small>
               {m.deliverable && <small>交付物 · {m.deliverable}</small>}
               {m.criteria && <small>通过条件 · {m.criteria}</small>}
-              {m.record && <small>验收记录 · {m.record}</small>}
+              {m.record && (
+                <small>
+                  验收记录 · {m.record} {m.reviewer}
+                </small>
+              )}
+              {m.result === 'conditional' && (
+                <small>
+                  复查 {m.followUp} · {m.exception}
+                </small>
+              )}
             </button>
             <span className={'nodeStatus ' + m.result}>
               {acceptanceStates[m.result]}
             </span>
           </div>
+          <ReviewHistory node={m} />
           <div className="linkedItems">
             {tasks
               .filter((t) => t.source === p.id && t.milestoneId === m.id)

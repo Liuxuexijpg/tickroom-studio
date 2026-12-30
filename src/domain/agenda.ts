@@ -3,7 +3,7 @@ import type { Area, Priority, Task, Workspace } from './model.ts'
 import { insightTitle } from './learning.ts'
 import { followDate } from './waiting.ts'
 import { deliveries, sourceName } from './selectors.ts'
-import { asDate, endOfMonth, nextDate } from './recurrence.ts'
+import { asDate, endOfMonth, nextDate, nextOccurrence } from './recurrence.ts'
 
 export interface Entry {
   key: string
@@ -16,6 +16,7 @@ export interface Entry {
   priority: Priority
   task?: Task
   milestoneId?: string
+  archived?: boolean
   projected?: boolean
   followUp?: string
 }
@@ -23,7 +24,7 @@ export function agendaEntries(w: Workspace) {
   const hidden = new Set(w.projects.filter((p) => p.archived).map((p) => p.id))
   const rows: Entry[] = []
   for (const task of w.tasks) {
-    if (task.done || hidden.has(task.source)) continue
+    if (task.done || task.mutedInFamily || hidden.has(task.source)) continue
     rows.push({
       key: 'task/' + task.id,
       kind: 'task',
@@ -51,13 +52,18 @@ export function agendaEntries(w: Workspace) {
     })
   }
   for (const g of w.goals || []) {
-    if (g.pct >= 100) continue
+    if (
+      g.achievedOn ||
+      (g.achievedOn === undefined && !g.autoProgress && g.pct >= 100)
+    )
+      continue
     rows.push({
       key: 'goal/' + g.id,
       kind: 'goal',
       id: g.id,
       title: g.name,
-      detail: '进度 ' + g.pct + '%',
+      detail:
+        g.pct >= 100 ? '准备完成 · 待确认达成' : '准备进度 ' + g.pct + '%',
       area: g.area || 'life',
       due: g.due || '',
       priority: g.priority || 'medium',
@@ -82,14 +88,17 @@ export function agendaEntries(w: Workspace) {
 export function agendaCompletions(w: Workspace): Entry[] {
   const hidden = new Set(w.projects.filter((p) => p.archived).map((p) => p.id))
   return w.tasks
-    .filter((task) => task.done && !hidden.has(task.source))
+    .filter((task) => task.done)
     .map((task) => ({
       key: 'task/' + task.id,
       kind: 'task',
       id: task.id,
       task,
+      archived: hidden.has(task.source),
       title: task.title,
-      detail: sourceName(w, task.source),
+      detail:
+        sourceName(w, task.source) +
+        (hidden.has(task.source) ? ' · 已归档' : ''),
       area: task.area,
       due: task.completedOn || '',
       priority: task.priority,
@@ -121,14 +130,39 @@ export function agendaOrder(order: keyof typeof orderLabels, today: string) {
       (a.task?.time || '24:00').localeCompare(b.task?.time || '24:00')
     if (order === 'due') return date || priority
     if (order === 'priority') return priority || date
+    // Waiting is an action only when it is time to follow up or a deadline has arrived.
+    const parked = (x: Entry) =>
+      x.task?.status === 'waiting' &&
+      (!x.followUp || x.followUp > today) &&
+      (!x.due || x.due > today)
     const first = (due: string, follow?: string) =>
       follow && (!due || follow < due) ? follow : due
     return (
+      Number(parked(a)) - Number(parked(b)) ||
       group(first(d1, a.followUp)) - group(first(d2, b.followUp)) ||
+      Number(!a.task?.time) - Number(!b.task?.time) ||
       priority ||
       date
     )
   }
+}
+export function firstAction(w: Workspace, today = dateKey()) {
+  const candidates = agendaEntries(w).filter(
+    (x) =>
+      x.task &&
+      (x.task.status === 'waiting'
+        ? !!(x.followUp && x.followUp <= today) || !!(x.due && x.due <= today)
+        : x.task.status === 'doing' ||
+          !!(x.due && x.due <= today) ||
+          x.id === w.timer.taskId),
+  )
+  return (
+    candidates.find(
+      (x) =>
+        x.id === w.timer.taskId &&
+        ['running', 'paused'].includes(w.timer.phase),
+    )?.task || candidates.sort(agendaOrder('smart', today))[0]?.task
+  )
 }
 export function calendarDays(anchor: string, month: boolean) {
   const first = month
@@ -170,8 +204,8 @@ export function onCalendar(entries: Entry[], days: string[]) {
         due: row.followUp,
       })
     if (!t?.repeat || !t.due || t.due >= last) continue
-    const anchorDay = t.anchorDay || asDate(t.due).getDate()
-    let due = nextDate(t, days[0])
+    const anchorDay = t.anchorDay || asDate(t.scheduledDue || t.due).getDate()
+    let due = nextOccurrence(t, days[0])
     while (due && due <= last) {
       buckets.get(due)?.push({
         ...row,

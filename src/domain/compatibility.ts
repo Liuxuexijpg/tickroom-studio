@@ -1,0 +1,125 @@
+import type { Workspace, Project, Task } from './model.ts'
+import { reviewProblem, changedDecision, receipt } from './delivery.ts'
+import { same } from './cloud.ts'
+
+export const workspaceLimit = 8 * 1024 * 1024
+export const format = '2'
+function extendedProject(p: Project) {
+  return !!(
+    p.receipts?.length ||
+    p.dueChanges?.length ||
+    p.milestones?.some(
+      (m) =>
+        m.formal !== undefined ||
+        m.rounds?.length ||
+        m.result === 'conditional',
+    )
+  )
+}
+export function extendedWorkspace(w: Workspace) {
+  return !!(
+    Object.keys(w.reportDrafts || {}).length ||
+    Object.keys(w.retiredWork || {}).length ||
+    w.goals?.some((g) => g.achievedOn !== undefined) ||
+    w.projects.some(extendedProject) ||
+    w.tasks.some(extendedTask)
+  )
+}
+function extendedTask(t: Task) {
+  return !!(
+    t.practice ||
+    t.mutedInFamily ||
+    t.followingId ||
+    t.scheduledDue ||
+    t.skippedDates?.length
+  )
+}
+export function legacyLoss(before: Workspace, after: Workspace) {
+  return (
+    before.projects.some(
+      (p) =>
+        extendedProject(p) &&
+        !same(
+          p,
+          after.projects.find((x) => x.id === p.id),
+        ),
+    ) ||
+    before.goals?.some(
+      (g) =>
+        g.achievedOn !== undefined &&
+        !same(
+          g,
+          after.goals?.find((x) => x.id === g.id),
+        ),
+    ) ||
+    before.tasks.some(
+      (t) =>
+        extendedTask(t) &&
+        !same(
+          t,
+          after.tasks.find((x) => x.id === t.id),
+        ),
+    )
+  )
+}
+function lostHistory(oldRows?: unknown[], rows?: unknown[]) {
+  return !!oldRows?.length && !same(oldRows, rows?.slice(0, oldRows.length))
+}
+// Imports are validated separately. For incremental edits, retained rows may
+// append new decisions but cannot silently rewrite a previous round.
+export function invalidDeliveryChange(before: Workspace, after: Workspace) {
+  for (const p of after.projects) {
+    const prev = before.projects.find((x) => x.id === p.id)
+    if (same(prev, p)) continue
+    if (
+      lostHistory(prev?.receipts, p.receipts) ||
+      lostHistory(prev?.dueChanges, p.dueChanges)
+    )
+      return true
+    const signed = receipt(p)
+    if (signed && (signed.delivery !== p.delivery || signed.due !== p.due))
+      return true
+    if (
+      prev?.due &&
+      prev.due !== p.due &&
+      (p.dueChanges?.length || 0) === (prev.dueChanges?.length || 0)
+    )
+      return true
+    for (const node of p.milestones || []) {
+      const old = prev?.milestones?.find((m) => m.id === node.id)
+      if (lostHistory(old?.rounds, node.rounds)) return true
+      if (!changedDecision(old, node) && old?.formal === node.formal) continue
+      const round = node.rounds?.at(-1)
+      if (
+        reviewProblem(
+          old,
+          node,
+          after.tasks.filter(
+            (t) => t.source === p.id && t.milestoneId === node.id,
+          ),
+          round?.day || '',
+        )
+      )
+        return true
+      if (
+        node.result !== 'pending' &&
+        (node.formal || node.result === 'conditional') &&
+        (!round?.day ||
+          round.result !== node.result ||
+          round.record !== node.record ||
+          round.reviewer !== node.reviewer ||
+          round.criteria !== node.criteria)
+      )
+        return true
+    }
+  }
+  return false
+}
+export function sizeOfWorkspace(w: Workspace) {
+  const bytes = new TextEncoder().encode(JSON.stringify(w)).length
+  const images = (w.insights || []).reduce(
+    (total, i) => total + (i.picture?.length || 0),
+    0,
+  )
+  return { bytes, images, percent: Math.floor((100 * bytes) / workspaceLimit) }
+}

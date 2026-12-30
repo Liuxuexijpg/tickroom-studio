@@ -9,6 +9,8 @@ const bridge: Desktop = {
   sendWork: (origin, batch) => ipcRenderer.invoke('work:send', origin, batch),
   openCloud: (origin) => ipcRenderer.invoke('cloud:open', origin),
   runtime: () => ipcRenderer.invoke('runtime:info'),
+  routine: (value) => ipcRenderer.invoke('runtime:routine', value),
+  useLocal: () => ipcRenderer.invoke('runtime:local'),
   preference: (name, value) =>
     ipcRenderer.invoke('runtime:preference', name, value),
   update: (cmd) => ipcRenderer.invoke('runtime:update', cmd),

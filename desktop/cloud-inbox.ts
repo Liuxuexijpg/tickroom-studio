@@ -1,17 +1,60 @@
-// This preload is ONLY for the isolated personal-cloud window. It has no access
-// to the local bridge. The page can accept a selected draft pushed by the main
-// process but cannot request records or specify any IPC channel.
+// Narrow, main-frame-only actions for a desktop cloud window. No access to
+// filesystem, scanner, local data or arbitrary IPC. Native side checks sender,
+// exact origin and focus. Changing the startup destination requires a native prompt.
+import type { DayAction } from '../src/domain/runtime.ts'
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+let currentIdentity = () => ''
+let onAction: ((action: DayAction) => void) | undefined
+let pending: DayAction | undefined
+if (process.isMainFrame)
+  ipcRenderer.on('desk:today', (_e, action: DayAction) => {
+    if (onAction) onAction(action)
+    else pending = action
+  })
 if (process.isMainFrame)
   contextBridge.exposeInMainWorld('tickroomInbox', {
-    listen(receive: (value: unknown) => boolean) {
+    status: (identity: string) => ipcRenderer.invoke('desk:status', identity),
+    remember: (identity: string) =>
+      navigator.userActivation.isActive
+        ? ipcRenderer.invoke('desk:remember', identity)
+        : Promise.resolve(false),
+    open: (what: string) =>
+      navigator.userActivation.isActive &&
+      ['studio', 'settings', 'workCapture'].includes(what)
+        ? ipcRenderer
+            .invoke('desk:open', what, currentIdentity())
+            .catch(() => false)
+        : Promise.resolve(false),
+    onToday: (fn: (a: DayAction) => void) => {
+      onAction = fn
+      if (pending) {
+        const action = pending
+        pending = undefined
+        fn(action)
+      }
+      return () => {
+        onAction = undefined
+      }
+    },
+    listen(receive: (value: unknown) => boolean, identity: () => string) {
       if (typeof receive !== 'function') throw Error('Expected receiver')
-      const ready = (_: IpcRendererEvent, ticket: string) =>
-        ipcRenderer.send('work:inbox-ready', ticket)
+      if (typeof identity !== 'function') return () => {}
+      currentIdentity = identity
+      let offer: { ticket: string; owner: string } | undefined
+      const ready = (_: IpcRendererEvent, ticket: string) => {
+        offer = { ticket, owner: identity() }
+        ipcRenderer.send('work:inbox-ready', ticket, offer.owner)
+      }
       const deliver = (_: IpcRendererEvent, ticket: string, batch: unknown) => {
         let accepted = false
         try {
-          accepted = receive(batch) === true
+          if (
+            offer?.ticket === ticket &&
+            offer.owner &&
+            offer.owner === identity()
+          )
+            accepted = receive(batch) === true
+          offer = undefined
         } finally {
           ipcRenderer.send('work:received', ticket, accepted)
         }
@@ -19,6 +62,7 @@ if (process.isMainFrame)
       ipcRenderer.on('work:offer', ready)
       ipcRenderer.on('work:delivery', deliver)
       return () => {
+        currentIdentity = () => ''
         ipcRenderer.removeListener('work:offer', ready)
         ipcRenderer.removeListener('work:delivery', deliver)
       }

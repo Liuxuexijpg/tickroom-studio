@@ -120,7 +120,7 @@ export function TaskPage() {
           <input
             type="search"
             aria-label="搜索任务、项目或阶段"
-            placeholder="搜索任务、项目、阶段或等待对象"
+            placeholder="搜索任务说明、工作摘要、项目或阶段"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -220,6 +220,10 @@ export function TaskPage() {
                           <span>{origin}</span>
                         )}
                         {stage && <span> / {stage}</span>}
+                        {task.mutedInFamily && <span> · 已暂停个人提醒</span>}
+                        {task.practice && (
+                          <span> · {task.practice.day} 学习日报</span>
+                        )}
                       </div>
                     </div>
                     <div className="taskTags">

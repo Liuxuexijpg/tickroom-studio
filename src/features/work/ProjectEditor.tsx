@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { ExperienceIntro } from './Experience'
 import type { Experience } from '../../domain/model'
+import { reschedule, receipt, commitment } from '../../domain/delivery'
 import { same } from '../../domain/cloud'
 import { active } from '../../domain/selectors'
 import { dateKey } from '../../domain/dates'
@@ -12,7 +13,13 @@ import {
   stageSuggestion,
   type StageRow,
 } from '../../domain/workflow'
-import { useWorkspace, update, ui, notify } from '../../store/workspace'
+import {
+  useWorkspace,
+  update,
+  ui,
+  notify,
+  confirmWrite,
+} from '../../store/workspace'
 import { Prompt } from '../ai/Prompt'
 import { projectDraft } from '../ai/drafts'
 
@@ -50,6 +57,12 @@ export function ProjectEditor({
   const [name, setName] = useState(project?.name || '')
   const [delivery, setDelivery] = useState(project?.delivery || '')
   const [due, setDue] = useState(project?.due || '')
+  const tasks = useWorkspace((s) => s.data.tasks)
+  const changing =
+    !!project &&
+    (!!project.due || !!project.dueChanges?.length) &&
+    due !== project.due
+  const signed = project && receipt(project)
   const [template, setTemplate] = useState(id ? 'existing' : 'contract')
   const [stages, setStages] = useState<StageRow[]>(() =>
     project ? projectStages(project) : workflows[0].stages.map(newStage),
@@ -104,7 +117,18 @@ export function ProjectEditor({
     }
     if (id && (!project || !same(original, project) || project.archived))
       return notify('项目已更改，请先核对最新版')
+    if (
+      project &&
+      signed &&
+      (delivery.trim() !== project.delivery || project.due !== due)
+    )
+      return notify('请先在项目详情撤销签收，再更改交付物或日期')
+    if (changing && !value('reason')) return notify('请说明交付调整原因')
     const next: Project = {
+      ...project,
+      dueChanges: project
+        ? reschedule(project, due, value('reason'))
+        : undefined,
       experience: Object.values(experience).some(Boolean)
         ? experience
         : undefined,
@@ -123,7 +147,14 @@ export function ProjectEditor({
     }
     update((w) => saveProject(w, next, !!id))
     ui({ dialog: null, drawer: { kind: 'project', id: next.id } })
-    notify('项目已保存')
+    void confirmWrite((w) =>
+      w.projects.some(
+        (p) => p.id === next.id && p.name === next.name && p.due === next.due,
+      ),
+    ).then(
+      () => notify('项目已保存'),
+      (e: Error) => notify(e.message),
+    )
   }
   function archive() {
     if (!project) return
@@ -375,6 +406,7 @@ export function ProjectEditor({
           项目交付物
           <input
             name="delivery"
+            readOnly={!!signed}
             ref={deliveryRef}
             maxLength={50}
             value={delivery}
@@ -386,6 +418,7 @@ export function ProjectEditor({
           <input
             type="date"
             name="due"
+            readOnly={!!signed}
             ref={dueRef}
             min={start}
             value={due}
@@ -393,6 +426,45 @@ export function ProjectEditor({
           />
         </label>
       </div>
+      {signed && <small>已签收。如需调整，请先在项目详情撤销签收。</small>}
+      {changing && (
+        <div className="replanBox">
+          <b>
+            原定 {commitment(project)} · 计划 {project.due || '未安排'} →{' '}
+            {due || '未安排'}
+          </b>
+          <p>仅调整交付日，阶段、任务和验收日期保持不变。</p>
+          {due && (
+            <small>
+              新日期之后仍有{' '}
+              {
+                tasks.filter((t) => t.source === id && !t.done && t.due > due)
+                  .length
+              }{' '}
+              个未完成任务、
+              {project.milestones?.filter(
+                (m) => m.result !== 'accepted' && (m.followUp || m.due) > due,
+              ).length || 0}{' '}
+              个待验收节点、
+              {
+                Object.values(project.stagePlans || {}).filter(
+                  (plan) => plan.end > due,
+                ).length
+              }{' '}
+              个手动排期阶段。
+            </small>
+          )}
+          <label>
+            调整原因
+            <input
+              name="reason"
+              required
+              maxLength={500}
+              placeholder="例如客户变更了验收窗口"
+            />
+          </label>
+        </div>
+      )}
       <div className="actions">
         <button className="primary" type="submit">
           保存项目

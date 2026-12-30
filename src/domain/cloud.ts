@@ -7,7 +7,15 @@ export interface Snapshot {
   data: Workspace
 }
 const lists = ['tasks', 'goals', 'projects', 'topics', 'insights'] as const
-const maps = ['notes', 'reports', 'reviews', 'drafts', 'noteLinks'] as const
+const maps = [
+  'notes',
+  'reports',
+  'reportDrafts',
+  'retiredWork',
+  'reviews',
+  'drafts',
+  'noteLinks',
+] as const
 const other = [
   'timer',
   'sessions',
