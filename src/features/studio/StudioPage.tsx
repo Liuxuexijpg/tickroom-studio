@@ -1,3 +1,4 @@
+import { ModeSwitch } from '../worklog/DayDesk'
 import { DesktopStart } from '../notes/StoragePanel'
 import { FloorPlan } from './FloorPlan'
 import { useWorkspace, useUI, ui } from '../../store/workspace'
@@ -15,6 +16,7 @@ export function StudioPage({ now }: { now: number }) {
       <section className={'space ' + (large ? 'enlarged' : '')}>
         <div className="mapHead">
           <h1>工作室</h1>
+          <ModeSwitch />
           <div className="modeDock">
             <div className="seg">
               {(

@@ -1,4 +1,5 @@
 import { EndDay } from '../studio/RightPanel'
+import { DayMenu } from '../worklog/DayDesk'
 import { PracticeLead } from '../study/practice/PracticeLead'
 import { DigestToday } from '../study/digest/DigestToday'
 import { InsightReminder } from '../notes/Insights'
@@ -85,7 +86,10 @@ export function MobileToday({ now }: { now: number }) {
   )
   const late = rows.filter((r) => r.due && effectiveDate(r.due) < today)
   const upcoming = rows.filter(
-    (r) => r.followUp !== today && (!r.due || effectiveDate(r.due) > today),
+    (r) =>
+      r.task?.plannedFor !== today &&
+      r.followUp !== today &&
+      (!r.due || effectiveDate(r.due) > today),
   )
   const [showDone, setShowDone] = useState(false)
   const completions = agendaCompletions(workspace)
@@ -188,6 +192,7 @@ export function MobileToday({ now }: { now: number }) {
         ) : (
           <p className="phoneDoneEmpty">这天还没有完成记录</p>
         ))}
+      {selected === today && <DayMenu phone />}
       {selected === today && <PracticeLead today={today} />}
       {selected === today && <DayGuide today={today} />}
       {selected === today && <InsightReminder today={today} quickPlan />}

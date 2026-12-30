@@ -8,6 +8,7 @@ import { cloud, useCloud } from '../store/cloud'
 import { openLocal } from '../domain/desktop'
 import { workBatch } from '../domain/workCapture'
 import { CloudBadge, OfflineNotice } from '../features/cloud/CloudGate'
+import { NowDesk } from '../features/worklog/DayDesk'
 import { MobileToday, MobileTabs } from '../features/cloud/MobileToday'
 import { useDesktop, VersionBadge } from '../features/notes/DesktopSettings'
 import { AgendaPage, Reminder } from '../features/agenda/AgendaPage'
@@ -357,6 +358,7 @@ export default function App() {
   }, [])
   const { page, large, dialog, toast, undo, mode } = useUI(),
     preview = useWorkspace((s) => !!s.preview),
+    nowOnly = useWorkspace((s) => !!s.data.nowOnly && !s.preview),
     dark = useWorkspace((s) => s.data.dark),
     running = useWorkspace((s) => s.data.timer.phase === 'running'),
     [now, setNow] = useState(Date.now)
@@ -398,11 +400,14 @@ export default function App() {
       }
       if (useUI.getState().dialog || document.querySelector('dialog[open]'))
         return
-      if (action === 'focusNow') ui({ dialog: { kind: 'focus' } })
+      if (action === 'learn') openPractice()
+      else if (action === 'focusNow') ui({ dialog: { kind: 'focus' } })
       else if (
         action === 'capture' ||
         action === 'insight' ||
         action === 'extraWork' ||
+        action === 'wrapUp' ||
+        action === 'inbox' ||
         action === 'assistantInbox'
       )
         ui({ dialog: { kind: action } })
@@ -487,7 +492,11 @@ export default function App() {
     <div
       className={
         'app ' +
-        (page === 'studio' ? 'studio mode-' + mode : '') +
+        (page === 'studio'
+          ? nowOnly
+            ? 'simpleDesk'
+            : 'studio mode-' + mode
+          : '') +
         (large ? ' large' : '')
       }
     >
@@ -505,7 +514,9 @@ export default function App() {
               <button onClick={exitExample}>退出示例并返回</button>
             </section>
           ) : page === 'studio' ? (
-            phone ? (
+            nowOnly ? (
+              <NowDesk now={now} />
+            ) : phone ? (
               <MobileToday now={now} />
             ) : (
               <StudioPage now={now} />
@@ -516,7 +527,7 @@ export default function App() {
         </div>
         <DetailDrawer />
       </main>
-      {!phone && page === 'studio' && (
+      {!phone && !nowOnly && page === 'studio' && (
         <aside className="right" key={mode}>
           <RightPanel now={now} />
         </aside>

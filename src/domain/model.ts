@@ -182,6 +182,14 @@ export interface WorkStamp {
   origin: 'manual' | 'codex' | 'workbuddy' | 'assistant'
 }
 export interface Task {
+  plannedFor?: string
+  plannedTime?: string
+  scheduleHistory?: {
+    day: string
+    from: string
+    to: string
+    field: 'plan' | 'due'
+  }[]
   workStamps?: Record<string, WorkStamp>
   practice?: { run: string; day: string; result?: string }
   mutedInFamily?: boolean
@@ -241,6 +249,8 @@ export interface Timer {
   phase: 'idle' | 'running' | 'paused' | 'done'
 }
 export interface Workspace {
+  inbox?: Record<string, import('./inbox.ts').Thought>
+  nowOnly?: boolean
   practice?: import('./practice.ts').Journal
   insights?: Insight[]
   studyTopic?: string
@@ -273,6 +283,8 @@ export type Dialog =
     }
   | { kind: 'returnPoint'; projectId: string; taskId?: string }
   | { kind: 'assistantInbox' }
+  | { kind: 'inbox' }
+  | { kind: 'wrapUp' }
   | {
       kind: 'workCapture'
       target?: string
@@ -296,6 +308,7 @@ export type Dialog =
       quick?: boolean
       practice?: Task['practice']
       insightId?: string
+      fromInbox?: { id: string; expected: import('./inbox.ts').Thought }
       due?: string
       milestoneId?: string
       ai?: boolean

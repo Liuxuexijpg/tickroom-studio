@@ -64,6 +64,8 @@ export function taskConflicts(
 }
 
 const changesLabel = {
+  inbox: '临时收件箱',
+  nowOnly: '首页视图',
   practice: '小步学习',
   tasks: '任务',
   projects: '项目',

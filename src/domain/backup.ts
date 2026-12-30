@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { quickSchema } from './inbox.ts'
 import { practiceSchema } from './practice.ts'
 import { experienceLabels, type Workspace } from './model.ts'
 import { finishSegment } from './focus.ts'
@@ -166,6 +167,19 @@ const task = z.object({
     .optional(),
   mutedInFamily: z.boolean().optional(),
   followingId: id.optional(),
+  plannedFor: day.optional(),
+  plannedTime: hhmm.optional(),
+  scheduleHistory: z
+    .array(
+      z.object({
+        day,
+        from: maybeDay,
+        to: maybeDay,
+        field: z.enum(['plan', 'due']),
+      }),
+    )
+    .max(30)
+    .optional(),
   scheduledDue: day.optional(),
   skippedDates: z.array(day).max(30).optional(),
   workLog: z.array(logEntry).max(1000).optional(),
@@ -225,6 +239,8 @@ const timer = z
 export const workspaceSchema = z
   .object({
     practice: practiceSchema.optional(),
+    inbox: record(quickSchema).optional(),
+    nowOnly: z.boolean().optional(),
     projects: z.array(project),
     insights: z.array(insightSchema).optional(),
     studyTopic: id.optional(),

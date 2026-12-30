@@ -1,0 +1,281 @@
+.mapHead {
+  flex-wrap: wrap;
+}
+.modeSwap {
+  white-space: nowrap;
+  min-height: 35px;
+  color: var(--sub);
+  gap: 7px;
+}
+.dayMenu,
+.dayOps,
+.dayCapture,
+.wrapHead,
+.wrapDay header,
+.nowDesk > header,
+.nowFocus > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  align-items: center;
+  min-width: 0;
+}
+.lastHandoff {
+  width: 100%;
+  color: var(--sub);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.lastHandoff summary {
+  cursor: pointer;
+}
+.lastHandoff p {
+  white-space: pre-wrap;
+  max-height: 8rem;
+  overflow: auto;
+  line-height: 1.6;
+}
+.dayMenu button,
+.portfolioActions button:has(b) {
+  color: var(--sub);
+  gap: 6px;
+  min-height: 33px;
+}
+.dayMenu button {
+  flex: 1;
+  white-space: nowrap;
+}
+.dayMenu b,
+.portfolioActions button b {
+  font: 600 12px var(--mono);
+  padding: 0 5px;
+  color: var(--blue);
+  background: var(--pick);
+  border-radius: 6px;
+}
+.phoneToday > .dayMenu {
+  margin-bottom: 10px;
+}
+.dayCapture {
+  margin: 16px 0;
+}
+.dayCapture input {
+  flex: 1;
+  min-width: 0;
+  height: 41px;
+}
+.dayCapture button {
+  min-height: 40px;
+}
+.dayCapture [role='alert'] {
+  flex-basis: 100%;
+}
+.pocket > p {
+  color: var(--sub);
+}
+.pocketRow {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  margin-top: 6px;
+}
+.pocketRow p,
+.wrapLine strong,
+.wrapCheck p {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.pocketRow p {
+  font-size: 15px;
+  margin: 5px 0 12px;
+}
+.pocketRow .dayOps,
+.wrapDay .dayOps {
+  margin: 10px 0;
+}
+.pocketRow .dayOps button:last-child {
+  margin-left: auto;
+}
+.pocketRow small,
+.wrapLine small,
+.wrapDay > small,
+.wrapHead small {
+  color: var(--mut);
+}
+.pocket input[type='search'] {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.nowDesk {
+  max-width: 720px;
+  margin: clamp(16px, 8vh, 116px) auto;
+  display: grid;
+  gap: 16px;
+}
+.nowDesk > header,
+.wrapHead,
+.wrapDay header,
+.nowFocus > div:first-child {
+  justify-content: space-between;
+}
+.nowFocus {
+  padding: clamp(19px, 3vw, 38px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  box-shadow: var(--sh);
+}
+.nowFocus > div:first-child {
+  color: var(--blue);
+}
+.nowFocus > div:first-child span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 650;
+}
+.nowFocus > div:first-child b {
+  font: 650 25px var(--mono);
+}
+.nowFocus h2 {
+  font-size: clamp(20px, 2.4vw, 33px);
+  margin: 20px 0 8px;
+  overflow-wrap: anywhere;
+}
+.nowFocus p {
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.nowFocus .dayOps {
+  margin-top: 28px;
+}
+.nowFocus button {
+  padding: 9px 16px;
+  min-height: 40px;
+}
+.nowFocus .taskFocus {
+  margin: 0;
+  display: flex;
+  font-size: 14px;
+  background: #345bd6;
+  color: white;
+  border: 1px solid transparent;
+}
+.nowDesk .dayCapture {
+  margin: 0;
+}
+.nowDesk .dayMenu {
+  justify-content: flex-start;
+}
+.nowDesk .dayMenu button {
+  flex: 0 1 auto;
+  padding: 7px 15px;
+}
+.wrapModal {
+  max-width: min(720px, 96vw);
+  width: 720px;
+}
+.wrapDay fieldset {
+  padding: 0;
+  border: 0;
+  margin: 10px 0;
+  min-width: 0;
+}
+.wrapDay header {
+  margin: 20px 0 8px;
+}
+.wrapDay fieldset label {
+  display: block;
+  margin: 9px 0;
+}
+.wrapDay textarea,
+.pocketRow textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  min-height: 42px;
+  margin-top: 6px;
+}
+.wrapDay .wrapLine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.wrapLine div {
+  flex: 1 1 170px;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.wrapLine select,
+.wrapLine input {
+  width: auto;
+  max-width: 100%;
+}
+.wrapLine .red {
+  color: var(--red);
+}
+.wrapCheck {
+  background: var(--wash, var(--soft));
+  padding: 12px 14px;
+  margin: 12px 0;
+  border-radius: 9px;
+  color: var(--sub);
+  line-height: 1.7;
+}
+.wrapDay > .dayOps {
+  justify-content: flex-end;
+}
+@media (max-width: 760px) {
+  .dayMenu {
+    gap: 6px;
+  }
+  .dayMenu button {
+    font-size: 12px;
+    padding: 7px 5px;
+    min-height: 38px;
+  }
+  .dayMenu button .ic {
+    width: 15px;
+  }
+  .nowDesk {
+    margin: 8px auto;
+    gap: 12px;
+  }
+  .nowDesk .dayCapture input,
+  .pocket input {
+    font-size: 16px;
+  }
+  .nowFocus .dayOps button {
+    padding-inline: 10px;
+  }
+  .mapHead .modeSwap {
+    order: 2;
+    border: 0;
+    background: none;
+    font-size: 12px;
+  }
+  .wrapDay .dayOps button,
+  .pocketRow button {
+    font-size: 12px;
+    padding: 7px 10px;
+  }
+  .wrapDay .wrapLine div {
+    flex-basis: 100%;
+  }
+  .wrapDay .wrapLine input,
+  .wrapDay .wrapLine select {
+    flex: auto;
+    min-width: 0;
+  }
+}
+@media (max-width: 400px) {
+  .dayMenu button .ic {
+    display: none;
+  }
+  .microTop button {
+    min-height: 32px;
+  }
+}

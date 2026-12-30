@@ -9,6 +9,7 @@ await build({
     'desktop/journal-worker.ts',
     'desktop/agent-bridge.ts',
     'desktop/widget-preload.ts',
+    'desktop/dock-preload.ts',
     'desktop/cloud-inbox.ts',
   ],
   outdir: 'desktop-build',
@@ -21,13 +22,14 @@ await build({
   logLevel: 'info',
 })
 mkdirSync('desktop-build/web/assets', { recursive: true })
-for (const ext of ['html', 'js', 'css']) {
-  const name = 'capsule.' + ext
-  copyFileSync(
-    'desktop/' + name,
-    'desktop-build/web/' + (ext === 'html' ? '' : 'assets/') + name,
-  )
-}
+for (const asset of ['capsule', 'dock'])
+  for (const ext of ['html', 'js', 'css']) {
+    const name = asset + '.' + ext
+    copyFileSync(
+      'desktop/' + name,
+      'desktop-build/web/' + (ext === 'html' ? '' : 'assets/') + name,
+    )
+  }
 if (process.platform === 'win32') {
   const compiler = join(
     process.env.SystemRoot,

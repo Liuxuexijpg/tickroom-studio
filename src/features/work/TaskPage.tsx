@@ -1,3 +1,4 @@
+import { InboxButton } from '../worklog/DayDesk'
 import { Received } from './Waiting'
 import { byFollowDate, isWaiting, waitSummary } from '../../domain/waiting'
 import { repeats } from '../../domain/model'
@@ -79,6 +80,7 @@ export function TaskPage() {
         title="任务清单"
         action={
           <div className="portfolioActions">
+            <InboxButton />
             <button onClick={() => ui({ dialog: { kind: 'focus' } })}>
               <Icon name="clock" />
               专注计时
@@ -220,6 +222,13 @@ export function TaskPage() {
                           <span>{origin}</span>
                         )}
                         {stage && <span> / {stage}</span>}
+                        {task.plannedFor && !task.done && (
+                          <span className="blue">
+                            {' '}
+                            · 计划 {task.plannedFor}
+                            {task.plannedTime ? ' ' + task.plannedTime : ''}
+                          </span>
+                        )}
                         {task.mutedInFamily && <span> · 已暂停个人提醒</span>}
                         {task.practice && (
                           <span> · {task.practice.day} 学习日报</span>
@@ -268,7 +277,11 @@ export function TaskPage() {
                         }
                       >
                         {(task.done ? task.completedOn : task.due) ||
-                          (task.done ? '日期未记录' : '未排期')}
+                          (task.done
+                            ? '日期未记录'
+                            : task.plannedFor
+                              ? '无截止日'
+                              : '未排期')}
                       </time>
                       {!task.done && (task.time || task.repeat) && (
                         <small>

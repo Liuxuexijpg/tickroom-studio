@@ -314,7 +314,7 @@ async function start() {
     if (
       url.host !== 'app' ||
       request.method !== 'GET' ||
-      !/^\/(?:assets\/[a-z0-9._-]+|hourglass\.svg|capsule\.html)?$/i.test(
+      !/^\/(?:assets\/[a-z0-9._-]+|hourglass\.svg|capsule\.html|dock\.html)?$/i.test(
         url.pathname,
       )
     )

@@ -1,3 +1,4 @@
+import { Pocket, CloseDay } from '../features/worklog/DayDesk'
 import { AssistantInbox } from '../features/worklog/AssistantInbox'
 import { ExtraWork, HandoffEditor } from '../features/worklog/Continuity'
 import { WorkCapture } from '../features/worklog/WorkCapture'
@@ -210,6 +211,8 @@ export function DialogHost() {
             goal: modal.kind === 'goal' && modal.id ? '编辑目标' : '新建目标',
             workCapture: '今日工作记录',
             extraWork: '补记工作',
+            inbox: '临时收件箱',
+            wrapUp: '今天收工',
             returnPoint: '记下工作现场',
             assistantInbox: '助手建议',
             capture: 'AI 安排',
@@ -244,17 +247,19 @@ export function DialogHost() {
       ref={ref}
       className={
         'modal ' +
-        (modal.kind === 'workCapture'
-          ? 'workCaptureModal'
-          : modal.kind === 'feedback'
-            ? 'feedbackModal'
-            : modal.kind === 'search'
-              ? 'searchModal'
-              : modal.kind === 'planner'
-                ? 'plannerModal'
-                : modal.kind === 'capture'
-                  ? 'captureModal'
-                  : '')
+        (modal.kind === 'wrapUp'
+          ? 'wrapModal'
+          : modal.kind === 'workCapture'
+            ? 'workCaptureModal'
+            : modal.kind === 'feedback'
+              ? 'feedbackModal'
+              : modal.kind === 'search'
+                ? 'searchModal'
+                : modal.kind === 'planner'
+                  ? 'plannerModal'
+                  : modal.kind === 'capture'
+                    ? 'captureModal'
+                    : '')
       }
       aria-labelledby="dialogTitle"
       onCancel={(e) => {
@@ -285,7 +290,11 @@ export function DialogHost() {
         </button>
       </div>
       <div className="dialogBody">
-        {modal.kind === 'extraWork' ? (
+        {modal.kind === 'inbox' ? (
+          <Pocket />
+        ) : modal.kind === 'wrapUp' ? (
+          <CloseDay />
+        ) : modal.kind === 'extraWork' ? (
           <ExtraWork {...modal} />
         ) : modal.kind === 'returnPoint' ? (
           <HandoffEditor {...modal} />

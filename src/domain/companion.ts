@@ -11,10 +11,12 @@ export interface WidgetSummary {
   pending: number
 }
 export type DeskQuery =
+  | { kind: 'dock'; hideDetails: boolean }
+  | { kind: 'dockChange'; change: import('./dock.ts').DockChange }
   | { kind: 'summary'; hideDetails: boolean }
   | { kind: 'assistant'; call: AssistantCall }
 export type OnDeskRequest = (
-  reply: (q: DeskQuery) => Answer,
+  reply: (q: DeskQuery) => Answer | Promise<Answer>,
   reset: (client?: Assistant) => void,
 ) => () => void
 export interface CompanionInfo {

@@ -8,6 +8,7 @@ export interface Snapshot {
 }
 const lists = ['tasks', 'goals', 'projects', 'topics', 'insights'] as const
 const maps = [
+  'inbox',
   'practice',
   'notes',
   'reports',
@@ -24,6 +25,7 @@ const other = [
   'seedDay',
   'studyTopic',
   'obsidianVault',
+  'nowOnly',
   'shirt',
 ] as const
 type List = (typeof lists)[number]
@@ -228,6 +230,8 @@ export function merge(
     if (
       theirs &&
       (!same(theirs, c) ||
+        // A single capture can only be converted once, even if both clients removed it.
+        (c.type === 'map' && c.field === 'inbox' && c.value === null) ||
         (c.type === 'row' &&
           c.field === 'tasks' &&
           !!base.tasks.find((t) => t.id === c.id)?.repeat))

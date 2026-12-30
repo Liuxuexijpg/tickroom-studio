@@ -1,3 +1,4 @@
+import { DayMenu } from '../worklog/DayDesk'
 import { FocusHints } from '../worklog/Continuity'
 import { useState } from 'react'
 import { same } from '../../domain/cloud'
@@ -318,6 +319,7 @@ export function RightPanel({ now }: { now: number }) {
         </p>
       </header>
       {stats}
+      <DayMenu />
       <PracticeLead today={day} />
       <DayGuide today={day} />
       <EndDay now={now} />

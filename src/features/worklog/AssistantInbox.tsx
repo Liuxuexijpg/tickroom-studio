@@ -1,3 +1,5 @@
+import { applyDock, dockSummary, type DockChange } from '../../domain/dock'
+import { same } from '../../domain/cloud'
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import { assistantNames, type Answer, type Assistant } from '../../domain/agent'
@@ -11,7 +13,15 @@ import { dateKey } from '../../domain/dates'
 import { remaining } from '../../domain/focus'
 import type { DeskQuery, WidgetSummary } from '../../domain/companion'
 import { cloud, useCloud } from '../../store/cloud'
-import { useStorage, useWorkspace, ui, notify } from '../../store/workspace'
+import {
+  useStorage,
+  useWorkspace,
+  ui,
+  notify,
+  update,
+  confirmWrite,
+  useUI,
+} from '../../store/workspace'
 import { useConfirmedAction } from './commit'
 
 const useSuggestions = create<{ rows: Suggestion[] }>(() => ({ rows: [] }))
@@ -34,7 +44,28 @@ function ready() {
     (!cloud || (state.phase === 'ready' && !!state.identity))
   )
 }
-function reply(q: DeskQuery): Answer {
+async function changeFromDock(change: DockChange): Promise<Answer> {
+  if (
+    change.kind !== 'jot' &&
+    (useUI.getState().dialog || document.querySelector('dialog[open]'))
+  )
+    return { ok: false, error: '请先处理主窗口中的弹窗。' }
+  try {
+    const next = applyDock(useWorkspace.getState().data, change)
+    update(() => next)
+    await confirmWrite((w) =>
+      change.kind === 'jot'
+        ? w.inbox?.[change.id]?.text === change.text.trim()
+        : change.kind === 'finish'
+          ? !!w.tasks.find((t) => t.id === change.item.id)?.done
+          : same(w.timer, next.timer),
+    )
+    return { ok: true, value: true }
+  } catch {
+    return { ok: false, error: '未能确认更改，请打开工作区核对后再操作。' }
+  }
+}
+function reply(q: DeskQuery): Answer | Promise<Answer> {
   if (!ready())
     return {
       ok: false,
@@ -43,6 +74,9 @@ function reply(q: DeskQuery): Answer {
   const w = useWorkspace.getState().data
   const { rows } = useSuggestions.getState()
   const now = Date.now()
+  if (q.kind === 'dock')
+    return { ok: true, value: dockSummary(w, q.hideDetails) }
+  if (q.kind === 'dockChange') return changeFromDock(q.change)
   if (q.kind === 'summary') {
     const today = dateKey(new Date(now))
     const { timer } = w

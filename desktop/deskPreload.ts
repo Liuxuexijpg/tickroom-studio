@@ -17,12 +17,16 @@ export function deskReceiver(identity: () => string): OnDeskRequest {
       pending.set(ticket, owner)
       ipcRenderer.send('companion:ready', ticket, owner)
     }
-    const call = (_: IpcRendererEvent, ticket: string, request: DeskQuery) => {
+    const call = async (
+      _: IpcRendererEvent,
+      ticket: string,
+      request: DeskQuery,
+    ) => {
       const owner = pending.get(ticket)
       pending.delete(ticket)
       if (!owner || owner !== identity()) return
       try {
-        const result = reply(request)
+        const result = await reply(request)
         if (identity() === owner)
           ipcRenderer.send('companion:answer', ticket, owner, result)
       } catch {

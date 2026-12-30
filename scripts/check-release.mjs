@@ -78,6 +78,10 @@ for (const entry of [
   'desktop-build/journal-worker.cjs',
   'desktop-build/agent-bridge.cjs',
   'desktop-build/widget-preload.cjs',
+  'desktop-build/dock-preload.cjs',
+  'desktop-build/web/dock.html',
+  'desktop-build/web/assets/dock.js',
+  'desktop-build/web/assets/dock.css',
   'desktop-build/web/capsule.html',
   'desktop-build/web/assets/capsule.js',
   'desktop-build/web/assets/capsule.css',
@@ -96,7 +100,7 @@ for (const name of files) {
   if (name === 'node_modules' || name.startsWith('node_modules/')) continue
   assert.match(
     name,
-    /^(?:desktop-build(?:\/(?:main\.cjs|preload\.cjs|journal-worker\.cjs|agent-bridge\.cjs|widget-preload\.cjs|cloud-inbox\.cjs|web(?:\/(?:index\.html|capsule\.html|hourglass\.svg|licenses(?:\/Geist(?:-Mono)?\.txt)?|assets(?:\/[\w.-]+\.(?:woff2|css|js))?))?))?|package\.json|LICENSE|build(?:\/(?:tray\.png|icon\.ico))?)$/,
+    /^(?:desktop-build(?:\/(?:main\.cjs|preload\.cjs|journal-worker\.cjs|agent-bridge\.cjs|widget-preload\.cjs|dock-preload\.cjs|cloud-inbox\.cjs|web(?:\/(?:index\.html|capsule\.html|dock\.html|hourglass\.svg|licenses(?:\/Geist(?:-Mono)?\.txt)?|assets(?:\/[\w.-]+\.(?:woff2|css|js))?))?))?|package\.json|LICENSE|build(?:\/(?:tray\.png|icon\.ico))?)$/,
   )
   if (/\.(?:js|cjs|html|css|json)$/.test(name)) {
     const text = extractFile(archive, join(...name.split('/'))).toString('utf8')

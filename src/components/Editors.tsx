@@ -1,3 +1,4 @@
+import { amend } from '../domain/day'
 import { skipOccurrence } from '../domain/taskList'
 import { nextOccurrence } from '../domain/recurrence'
 import { confirmWrite } from '../store/workspace'
@@ -50,6 +51,7 @@ export function TaskEditor({
   ai,
   enterWaiting,
   insightId,
+  fromInbox,
   id,
   source,
   due: initialDue,
@@ -64,6 +66,7 @@ export function TaskEditor({
   ai?: boolean
   enterWaiting?: boolean
   insightId?: string
+  fromInbox?: { id: string; expected: import('../domain/inbox').Thought }
   id?: string
   source?: string
   milestoneId?: string
@@ -106,6 +109,7 @@ export function TaskEditor({
   const [estimate, setEstimate] = useState(t?.estimateMinutes?.toString() || '')
   const [reminder, setReminder] = useState(t?.time || '')
   const [frequency, setFrequency] = useState(t?.repeat || '')
+  const [plan, planFor] = useState(t?.plannedFor || '')
   const [due, setDue] = useState(t ? t.due : initialDue || dateKey())
   const conflicts = useMemo(
     () => taskClashes(w, due, reminder, Number(estimate) || 30, id),
@@ -149,7 +153,18 @@ export function TaskEditor({
       [0, 6].includes(new Date(due + 'T12:00:00').getDay())
     )
       return notify('工作日重复请从周一到周五开始')
+    if (
+      fromInbox &&
+      !same(
+        useWorkspace.getState().data.inbox?.[fromInbox.id],
+        fromInbox.expected,
+      )
+    )
+      return notify('收件已在别处修改或移除，请关闭后核对。')
     const task: Task = {
+      plannedFor: plan || undefined,
+      plannedTime: plan ? value(f, 'plannedTime') || undefined : undefined,
+      scheduleHistory: t?.scheduleHistory,
       practice: practice
         ? { ...practice, result: value(f, 'practiceResult') || undefined }
         : undefined,
@@ -220,7 +235,7 @@ export function TaskEditor({
       id
         ? replaceTask(w, task, Date.now())
         : {
-            ...w,
+            ...(fromInbox ? amend(w, fromInbox.id, fromInbox.expected) : w),
             tasks: [...w.tasks, task],
             insights: insight
               ? w.insights?.map((i) =>
@@ -232,14 +247,16 @@ export function TaskEditor({
           },
     )
     ui({ dialog: null })
-    void confirmWrite((w) =>
-      w.tasks.some(
-        (x) =>
-          x.id === task.id &&
-          x.title === task.title &&
-          x.due === task.due &&
-          x.done === task.done,
-      ),
+    void confirmWrite(
+      (w) =>
+        (!fromInbox || !w.inbox?.[fromInbox.id]) &&
+        w.tasks.some(
+          (x) =>
+            x.id === task.id &&
+            x.title === task.title &&
+            x.due === task.due &&
+            x.done === task.done,
+        ),
     ).then(
       () => notify(ending ? '任务已保存，本轮专注已结束' : '任务已保存'),
       (e: Error) => notify(e.message),
@@ -501,6 +518,33 @@ export function TaskEditor({
             </label>
           )}
         </div>
+        <div className="two">
+          <label>
+            计划哪天做
+            <input
+              type="date"
+              name="plannedFor"
+              value={plan}
+              onChange={(e) => planFor(e.target.value)}
+            />
+          </label>
+          <label>
+            计划开始时间
+            <input
+              type="time"
+              disabled={!plan}
+              name="plannedTime"
+              defaultValue={t?.plannedTime}
+            />
+          </label>
+        </div>
+        {plan && (
+          <p className={due && plan > due ? 'red' : 'help'}>
+            {due && plan > due
+              ? '计划已晚于截止日，请核对交付安排。'
+              : '调整执行计划会保留原截止日和到期提醒。'}
+          </p>
+        )}
         <div className="two">
           <label>
             关联目标

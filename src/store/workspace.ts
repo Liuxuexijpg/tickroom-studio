@@ -12,6 +12,7 @@ import { create } from 'zustand'
 import { unwrap, type StorageInfo } from '../domain/desktop'
 import { initialWorkspace, blankWorkspace } from '../domain/seed'
 import { setVaultIndex } from './vault'
+import { trackDates } from '../domain/scheduling'
 import { replaceTask } from '../domain/taskList'
 import { dateKey } from '../domain/dates'
 import { finishSegment, remaining } from '../domain/focus'
@@ -110,7 +111,7 @@ export const useWorkspace = create<Store>()((set, get) => ({
   data: start(),
   update: (change) => {
     const current = get().data
-    const next = change(current)
+    const next = trackDates(current, change(current))
     if (next === current) return
     const data =
       next.tasks !== current.tasks || next.goals !== current.goals

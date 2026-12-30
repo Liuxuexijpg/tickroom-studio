@@ -23,17 +23,21 @@ import type {
 
 const useRuntime = create<{ state?: RuntimeState; error?: string }>(() => ({}))
 
+import { openPractice } from '../../store/workspace'
 function showIntent(intent: RuntimeIntent) {
   const current = useUI.getState()
   if (useWorkspace.getState().preview) return notify('退出示例后查看个人提醒')
   if (current.dialog || document.querySelector('dialog[open]')) return
   if (intent.kind === 'workCapture')
     return ui({ dialog: { kind: 'workCapture', target: intent.target } })
+  if (intent.kind === 'learn') return openPractice()
   if (intent.kind === 'focusNow') return ui({ dialog: { kind: 'focus' } })
   if (
     intent.kind === 'insight' ||
     intent.kind === 'capture' ||
     intent.kind === 'extraWork' ||
+    intent.kind === 'wrapUp' ||
+    intent.kind === 'inbox' ||
     intent.kind === 'assistantInbox'
   )
     return ui({ dialog: { kind: intent.kind } })

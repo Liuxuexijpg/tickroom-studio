@@ -17,6 +17,7 @@ export interface Entry {
   task?: Task
   milestoneId?: string
   archived?: boolean
+  planned?: boolean
   projected?: boolean
   followUp?: string
 }
@@ -135,11 +136,16 @@ export function agendaOrder(order: keyof typeof orderLabels, today: string) {
       x.task?.status === 'waiting' &&
       (!x.followUp || x.followUp > today) &&
       (!x.due || x.due > today)
-    const first = (due: string, follow?: string) =>
-      follow && (!due || follow < due) ? follow : due
+    const first = (due: string, follow?: string, plan?: string) =>
+      [due, follow, plan].filter(Boolean).sort()[0] || ''
     return (
       Number(parked(a)) - Number(parked(b)) ||
-      group(first(d1, a.followUp)) - group(first(d2, b.followUp)) ||
+      group(
+        first(d1, a.followUp, a.projected ? undefined : a.task?.plannedFor),
+      ) -
+        group(
+          first(d2, b.followUp, b.projected ? undefined : b.task?.plannedFor),
+        ) ||
       Number(!a.task?.time) - Number(!b.task?.time) ||
       priority ||
       date
@@ -152,9 +158,12 @@ export function firstAction(w: Workspace, today = dateKey()) {
       x.task &&
       (x.task.status === 'waiting'
         ? !!(x.followUp && x.followUp <= today) || !!(x.due && x.due <= today)
-        : x.task.status === 'doing' ||
+        : (x.task.status === 'doing' &&
+            (!x.task.plannedFor || x.task.plannedFor <= today)) ||
+          !!(x.task.plannedFor && x.task.plannedFor <= today) ||
           !!(x.due && x.due <= today) ||
-          x.id === w.timer.taskId),
+          (x.id === w.timer.taskId &&
+            ['running', 'paused'].includes(w.timer.phase))),
   )
   return (
     candidates.find(
@@ -183,10 +192,12 @@ export const followOnly = (r: Entry) =>
 export function rangeEntries(rows: Entry[]) {
   const deadlines = new Set(
     rows
-      .filter((r) => !r.projected && r.task && !followOnly(r))
+      .filter((r) => !r.projected && !r.planned && r.task && !followOnly(r))
       .map((r) => r.id),
   )
-  return rows.filter((r) => !followOnly(r) || !deadlines.has(r.id))
+  return rows.filter(
+    (r) => (!r.planned && !followOnly(r)) || !deadlines.has(r.id),
+  )
 }
 
 // Project future repetitions into the visible window without storing speculative tasks.
@@ -197,6 +208,19 @@ export function onCalendar(entries: Entry[], days: string[]) {
     buckets.get(row.due)?.push(row)
     const t = row.task
     if (t?.done) continue
+    if (
+      t?.plannedFor &&
+      t.plannedFor !== row.due &&
+      t.plannedFor !== row.followUp
+    )
+      buckets
+        .get(t.plannedFor)
+        ?.push({
+          ...row,
+          planned: true,
+          key: row.key + '/plan/' + t.plannedFor,
+          due: t.plannedFor,
+        })
     if (row.followUp && row.followUp !== row.due)
       buckets.get(row.followUp)?.push({
         ...row,

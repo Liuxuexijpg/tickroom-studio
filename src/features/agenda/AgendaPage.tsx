@@ -113,7 +113,9 @@ export function AgendaRow({ row, today }: { row: Entry; today: string }) {
   const done = !!task?.done
   const late = !done && effectiveDate(due) && effectiveDate(due) < today
   const when = !due
-    ? '未排期'
+    ? task?.plannedFor
+      ? '无截止日'
+      : '未排期'
     : due.length === 7
       ? due
       : due === today
@@ -132,7 +134,12 @@ export function AgendaRow({ row, today }: { row: Entry; today: string }) {
     !done && task?.status === 'waiting' && !row.projected
       ? waitSummary(task, today)
       : '',
-    followOnly(row) && task?.due ? '原截止 ' + task.due : '',
+    !done && task?.plannedFor && !row.planned && !row.projected
+      ? '计划 ' +
+        task.plannedFor +
+        (task.plannedTime ? ' ' + task.plannedTime : '')
+      : '',
+    (followOnly(row) || row.planned) && task?.due ? '原截止 ' + task.due : '',
     !done && task?.repeat && repeats[task.repeat],
     row.projected ? '重复预览' : '',
     task?.estimateMinutes ? task.estimateMinutes + ' 分钟' : '',
@@ -206,13 +213,15 @@ export function AgendaRow({ row, today }: { row: Entry; today: string }) {
         }
       >
         <time>
-          {followOnly(row)
-            ? '跟进 '
-            : row.followUp && row.followUp === due
-              ? '跟进与截止 '
-              : row.followUp
-                ? '截止 '
-                : ''}
+          {row.planned
+            ? '计划 '
+            : followOnly(row)
+              ? '跟进 '
+              : row.followUp && row.followUp === due
+                ? '跟进与截止 '
+                : row.followUp
+                  ? '截止 '
+                  : ''}
           {done ? (
             due ? (
               when + '完成'
@@ -221,13 +230,14 @@ export function AgendaRow({ row, today }: { row: Entry; today: string }) {
             )
           ) : (
             <>
-              {when} {!followOnly(row) && task?.time}
+              {when}{' '}
+              {row.planned ? task?.plannedTime : !followOnly(row) && task?.time}
             </>
           )}
         </time>
         {late && (
           <small className="red">
-            {followOnly(row) ? '跟进已过期' : '逾期'}{' '}
+            {row.planned ? '计划已过' : followOnly(row) ? '跟进已过期' : '逾期'}{' '}
             {Math.abs(dayGap(effectiveDate(due), today))} 天
           </small>
         )}
@@ -319,7 +329,10 @@ export function AgendaPage() {
     (row) => row.due && effectiveDate(row.due) < today,
   ).length
   const todayCount = rows.filter(
-    (row) => row.due === today || row.followUp === today,
+    (row) =>
+      row.due === today ||
+      row.followUp === today ||
+      row.task?.plannedFor === today,
   ).length
   const followCount = pendingFollowUps(w, today).filter(
     (t) => !filter || t.area === filter,
@@ -339,7 +352,8 @@ export function AgendaPage() {
           '  ·  逾期 ' +
           late +
           ' 项  ·  未排期 ' +
-          rows.filter((r) => !r.due && !r.followUp).length +
+          rows.filter((r) => !r.due && !r.followUp && !r.task?.plannedFor)
+            .length +
           ' 项'
         }
         action={
@@ -608,12 +622,15 @@ export function AgendaPage() {
                         />
                       )}
                       <span>
-                        {followOnly(x)
-                          ? '跟进 · '
-                          : x.followUp === date
-                            ? '跟进与截止 · '
-                            : ''}
+                        {x.planned
+                          ? '计划 · ' + (x.task?.plannedTime || '') + ' '
+                          : followOnly(x)
+                            ? '跟进 · '
+                            : x.followUp === date
+                              ? '跟进与截止 · '
+                              : ''}
                         {!x.task?.done &&
+                          !x.planned &&
                           !followOnly(x) &&
                           x.task?.time &&
                           x.task.time + ' '}

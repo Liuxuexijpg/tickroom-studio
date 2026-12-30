@@ -3,6 +3,7 @@ import type { BrowserWindow } from 'electron'
 import { cloudTarget, matchesCloudWindow } from './cloud.ts'
 import { AssistantServer } from './assistantServer.ts'
 import { UsageCollector } from './usage.ts'
+import { TrayDesk } from './dock.ts'
 import { FloatingDesk } from './widget.ts'
 import type { DaySettings } from './routine.ts'
 import type { LocalStorage } from './locations.ts'
@@ -70,7 +71,10 @@ export function createCompanion(
         resolve(result)
       }
       const cancel = () => finish(unavailable)
-      const timer = setTimeout(cancel, 3900)
+      const timer = setTimeout(
+        cancel,
+        query.kind === 'dockChange' ? 16000 : 3900,
+      )
       requests.add(cancel)
       function listen(
         event: Electron.IpcMainEvent,
@@ -116,6 +120,13 @@ export function createCompanion(
     if (reply.ok && call.tool.name.startsWith('propose_')) void widget.refresh()
     return reply
   })
+  const trayDesk = new TrayDesk(
+    ask,
+    hidden,
+    () => !!days.home,
+    resume,
+    isolated,
+  )
   const widget = new FloatingDesk(
     profile,
     async () => {
@@ -124,6 +135,9 @@ export function createCompanion(
     },
     (action) => {
       switch (action) {
+        case 'quickDesk':
+          trayDesk.toggle()
+          break
         case 'studio':
         case 'insight':
         case 'extraWork':
@@ -151,6 +165,7 @@ export function createCompanion(
     }
     if (privateMode !== hidden() || changed) {
       privateMode = hidden()
+      trayDesk.close()
       void widget.refresh(true)
     }
   }
@@ -166,6 +181,7 @@ export function createCompanion(
   }
   return {
     invalidate,
+    trayDesk: () => trayDesk.toggle(),
     info,
     usage: (command?: unknown) =>
       command === undefined ? usage.read() : usage.change(command),
@@ -195,6 +211,7 @@ export function createCompanion(
       stopped = true
       for (const cancel of requests) cancel()
       agents.dispose()
+      trayDesk.dispose()
       widget.dispose()
       usage.dispose()
     },

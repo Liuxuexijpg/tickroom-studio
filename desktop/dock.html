@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>刻间 · 今日快览</title>
+    <link rel="stylesheet" href="./assets/dock.css" />
+    <script src="./assets/dock.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <img alt="" src="./hourglass.svg" width="26" height="26" /><strong
+        >今日快览</strong
+      ><small id="place"></small><button id="reload">刷新</button
+      ><button id="close" title="关闭">×</button>
+    </header>
+    <form>
+      <input
+        id="jot"
+        autocomplete="off"
+        aria-label="随手记待办"
+        placeholder="记一句，回车放进收件箱"
+        maxlength="500"
+      /><button id="save" type="submit">收下</button>
+    </form>
+    <div class="labels">
+      <b id="title">今日任务</b><button id="show" hidden>展开任务</button
+      ><span role="status"></span>
+    </div>
+    <main id="list">正在连接工作区…</main>
+    <nav>
+      <button data-page="inbox" id="box">收件箱</button
+      ><button data-page="learn">答一道</button
+      ><button data-page="wrapUp">收工</button
+      ><button data-page="studio">打开工作室</button>
+    </nav>
+  </body>
+</html>

@@ -32,6 +32,9 @@ export type DayAction =
   | 'capture'
   | 'extraWork'
   | 'assistantInbox'
+  | 'inbox'
+  | 'wrapUp'
+  | 'learn'
   | 'focusNow'
 export interface DayPlan {
   morning: string

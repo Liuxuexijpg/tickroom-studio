@@ -10,6 +10,7 @@ export const taskViews = {
   open: '未完成',
   overdue: '已逾期',
   today: '今天到期',
+  planned: '计划今天',
   doing: '进行中',
   waiting: '等待中',
   done: '已完成',
@@ -19,24 +20,30 @@ export const taskGroups = {
   overdue: '已逾期',
   today: '今天到期',
   upcoming: '以后到期',
+  planned: '已计划 · 无截止日',
   unscheduled: '未排期',
   completed: '完成记录',
 } as const
 
 export function taskGroup(t: Task, today: string): keyof typeof taskGroups {
   if (t.done) return 'completed'
-  if (!t.due) return 'unscheduled'
+  if (!t.due) return t.plannedFor ? 'planned' : 'unscheduled'
   if (t.due < today) return 'overdue'
   return t.due === today ? 'today' : 'upcoming'
 }
 export function matchesView(t: Task, view: TaskView, today = dateKey()) {
   if (t.done) return view === 'done'
+  if (view === 'planned') return t.plannedFor === today
   if (view === 'overdue' || view === 'today')
     return taskGroup(t, today) === view
   return view === 'open' || t.status === view
 }
 export function byDeadline(a: Task, b: Task) {
-  return (a.due || '9999').localeCompare(b.due || '9999') || taskOrder(a, b)
+  return (
+    (a.due || a.plannedFor || '9999').localeCompare(
+      b.due || b.plannedFor || '9999',
+    ) || taskOrder(a, b)
+  )
 }
 export function taskKeywords(task: Task) {
   return [
@@ -136,6 +143,9 @@ export function skipOccurrence(w: Workspace, task: Task, today = dateKey()) {
     due: next.due,
     anchorDay: next.anchorDay,
     scheduledDue: undefined,
+    plannedFor: undefined,
+    plannedTime: undefined,
+    scheduleHistory: undefined,
     skippedDates: [...(task.skippedDates || []), task.due].slice(-30),
   }
   return { ...w, tasks: w.tasks.map((t) => (t.id === task.id ? moved : t)) }

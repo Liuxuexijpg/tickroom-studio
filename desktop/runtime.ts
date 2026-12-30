@@ -281,7 +281,11 @@ export function attachDesktop(
       tray.setToolTip('刻间工作室')
       tray.setContextMenu(
         Menu.buildFromTemplate([
+          { label: '今日快览', click: () => companion.trayDesk() },
           { label: '打开刻间工作室', click: () => void resume() },
+          { label: '临时收件箱', click: () => void resume('inbox') },
+          { label: '小步学习', click: () => void resume('learn') },
+          { label: '今天收工', click: () => void resume('wrapUp') },
           { label: '本机工作区', click: () => open() },
           { label: '显示 / 隐藏悬浮工作台', click: () => companion.toggle() },
           { label: '补记工作', click: () => void resume('extraWork') },
@@ -298,7 +302,7 @@ export function attachDesktop(
           { label: '退出刻间工作室', click: () => app.quit() },
         ]),
       )
-      tray.on('click', () => void resume())
+      tray.on('click', () => companion.trayDesk())
     } catch {
       tray?.destroy()
       tray = undefined
