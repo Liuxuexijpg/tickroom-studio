@@ -241,6 +241,7 @@ export interface Timer {
   phase: 'idle' | 'running' | 'paused' | 'done'
 }
 export interface Workspace {
+  practice?: import('./practice.ts').Journal
   insights?: Insight[]
   studyTopic?: string
   obsidianVault?: string

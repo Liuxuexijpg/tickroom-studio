@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { practiceSchema } from './practice.ts'
 import { experienceLabels, type Workspace } from './model.ts'
 import { finishSegment } from './focus.ts'
 import { validVault, validNoteFile } from './obsidian.ts'
@@ -223,6 +224,7 @@ const timer = z
   )
 export const workspaceSchema = z
   .object({
+    practice: practiceSchema.optional(),
     projects: z.array(project),
     insights: z.array(insightSchema).optional(),
     studyTopic: id.optional(),

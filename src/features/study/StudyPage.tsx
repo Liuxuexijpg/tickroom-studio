@@ -1,3 +1,4 @@
+import { PracticePage } from './practice/PracticePage'
 import { openRow } from '../../components/TaskActions'
 import { useState } from 'react'
 import { LearningDigest } from './digest/LearningDigest'
@@ -273,7 +274,9 @@ function TopicDetails({ topic }: { topic: Topic }) {
 
 export function StudyPage({ compact = false }: { compact?: boolean }) {
   const w = useWorkspace((s) => s.data)
-  const digest = useUI((s) => s.studyDigest) && !compact
+  const section = useUI((s) => s.studyView)
+  const digest = section === 'digest' && !compact
+  const practice = !compact && (!section || section === 'practice')
   const active = w.topics.find((t) => t.id === w.studyTopic) || currentTopic(w)
   const add = (
     <button
@@ -288,7 +291,13 @@ export function StudyPage({ compact = false }: { compact?: boolean }) {
     <div className={'studyPage' + (compact ? ' compact' : '')}>
       {compact ? (
         <div className="studyShortcuts">
-          <button className="link blue" onClick={() => navigate('study')}>
+          <button
+            className="link blue"
+            onClick={() => {
+              navigate('study')
+              ui({ studyView: 'topics' })
+            }}
+          >
             进入学习中心
             <Icon name="arrow" />
           </button>
@@ -307,7 +316,7 @@ export function StudyPage({ compact = false }: { compact?: boolean }) {
                 <Icon name="gem" />
                 Obsidian 仓库
               </button>
-              {!digest && add}
+              {!digest && !practice && add}
             </div>
           }
         />
@@ -316,8 +325,16 @@ export function StudyPage({ compact = false }: { compact?: boolean }) {
         <div className="studyViewTabs" role="group" aria-label="学习视图">
           <button
             type="button"
-            aria-pressed={!digest}
-            onClick={() => ui({ studyDigest: false })}
+            aria-pressed={practice}
+            onClick={() => ui({ studyView: 'practice' })}
+          >
+            <Icon name="spark" />
+            小步学习
+          </button>
+          <button
+            type="button"
+            aria-pressed={!digest && !practice}
+            onClick={() => ui({ studyView: 'topics' })}
           >
             <Icon name="study" />
             学习课题
@@ -325,14 +342,16 @@ export function StudyPage({ compact = false }: { compact?: boolean }) {
           <button
             type="button"
             aria-pressed={!!digest}
-            onClick={() => ui({ studyDigest: true })}
+            onClick={() => ui({ studyView: 'digest' })}
           >
             <Icon name="note" />
             学习日报
           </button>
         </div>
       )}
-      {digest ? (
+      {practice ? (
+        <PracticePage />
+      ) : digest ? (
         <LearningDigest />
       ) : !active ? (
         <div className="surface portfolioEmpty">

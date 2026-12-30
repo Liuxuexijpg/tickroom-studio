@@ -1,0 +1,878 @@
+.practiceLead {
+  width: 100%;
+  display: flex;
+  padding: 11px 13px;
+  border-radius: 12px;
+  gap: 11px;
+  text-align: left;
+  justify-content: flex-start;
+  background: light-dark(#f4f6ff, #1e2438);
+  color: var(--ink);
+  border: 1px solid light-dark(#dce2ff, #344060);
+  min-width: 0;
+}
+.practiceLead > i,
+.practiceFinish > span {
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: white;
+  background: #4661ca;
+  width: 35px;
+  height: 35px;
+  flex: none;
+}
+.practiceLead i .ic {
+  width: 22px;
+  height: 22px;
+}
+.practiceLead.learned > i {
+  background: var(--green);
+  color: var(--panel);
+}
+.practiceLead span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+}
+.practiceLead strong {
+  font-weight: 650;
+  font-size: 14px;
+}
+.practiceLead small {
+  font-size: 12px;
+  color: var(--sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.practiceLead > .ic {
+  color: var(--blue);
+}
+.practicePage {
+  --wash: light-dark(#f1f4ff, #1b243b);
+  --lav: light-dark(#6251b5, #c0afff);
+  --mint: light-dark(#effaf6, #122c25);
+  --edge: light-dark(#cfd9f8, #364671);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(232px, 26%);
+  gap: 20px;
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.practiceMain,
+.practiceRail,
+.microChoose,
+.microNav,
+.practiceSurface,
+.microTop {
+  min-width: 0;
+}
+.practicePage button {
+  min-height: 34px;
+  border-radius: 8px;
+}
+.practicePage button:not(.link)[aria-pressed='true'],
+.practicePage button.link[aria-pressed='true'] {
+  background: var(--wash);
+  color: var(--blue);
+  border-color: var(--edge);
+  font-weight: 600;
+}
+.practicePage button.link[aria-pressed='true'] {
+  padding-inline: 10px;
+}
+.practicePage small,
+.microNav b {
+  color: var(--mut);
+  font-size: 12px;
+}
+.practicePage summary {
+  cursor: pointer;
+  color: var(--sub);
+  line-height: 1.7;
+}
+.practicePage summary:focus-visible {
+  outline: 2px solid var(--blue);
+}
+.practicePage summary:hover {
+  color: var(--blue);
+}
+.practicePage h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.practicePage h3 .ic {
+  color: var(--blue);
+}
+.practicePage .ic {
+  flex: none;
+}
+.practicePage textarea {
+  resize: vertical;
+  width: 100%;
+  padding: 12px;
+  line-height: 1.7;
+  margin: 10px 0 3px;
+  min-height: 5em;
+  border-radius: 10px;
+}
+.practicePage select,
+.practicePage input[type='search'] {
+  max-width: 100%;
+  min-width: 0;
+}
+.practicePage input[type='checkbox'] {
+  flex: none;
+}
+.practiceTop,
+.microTop,
+.practiceRow,
+.microActions,
+.microChoose,
+.practiceTimer,
+.practiceMeta,
+.answerStamp {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.practiceRow,
+.microTop,
+.practiceMeta {
+  justify-content: space-between;
+}
+.microTop {
+  margin-bottom: 12px;
+}
+.microChoose {
+  display: flex;
+  gap: 1px;
+  background: var(--line);
+  border-radius: 10px;
+  padding: 3px;
+}
+.microChoose button {
+  padding: 4px 18px;
+  background: none;
+  border-color: transparent;
+  color: var(--sub);
+}
+.microChoose button:hover {
+  color: var(--blue);
+}
+.practicePage .microChoose button[aria-pressed='true'] {
+  background: var(--panel);
+  box-shadow: 0 1px 5px #131e580c;
+  border-color: transparent;
+  color: var(--ink);
+}
+.practiceSurface,
+.microNav,
+.practiceWeek {
+  padding: clamp(18px, 3cqi, 34px);
+  background: var(--panel);
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  box-shadow: var(--sh);
+}
+.questionCard {
+  padding-top: 18px;
+  padding-bottom: 18px;
+}
+.questionCard > .practiceRow:first-child {
+  margin-top: -2px;
+}
+.answerStamp {
+  gap: 5px;
+  border-radius: 8px;
+  color: var(--blue);
+  font-weight: 600;
+  font-size: 13px;
+}
+.answerStamp.done {
+  color: var(--green);
+}
+.practiceMeta {
+  gap: 10px;
+  justify-content: flex-start;
+  margin-top: 20px;
+  color: var(--sub);
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.practiceMeta span {
+  color: var(--mut);
+  border-left: 1px solid var(--line);
+  padding-left: 11px;
+}
+.exerciseText {
+  font-size: clamp(17px, 2cqi, 23px);
+  line-height: 1.62;
+  font-weight: 620;
+  letter-spacing: 0.005em;
+  margin-top: 8px;
+  margin-bottom: 22px;
+  text-wrap: pretty;
+}
+.exerciseOptions {
+  display: grid;
+  gap: 10px;
+}
+.practicePage .exerciseOptions button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 55px;
+  padding: 12px 15px;
+  text-align: left;
+  font-size: 15px;
+  border-radius: 11px;
+  line-height: 1.6;
+}
+.exerciseOptions b {
+  background: var(--soft);
+  font: 600 13px var(--mono);
+  color: var(--sub);
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  flex: none;
+}
+.exerciseOptions button span {
+  flex: 1;
+}
+.exerciseOptions button:enabled:hover,
+.exerciseOptions button:enabled:focus-visible {
+  border-color: var(--blue);
+  background: var(--wash);
+}
+.exerciseOptions button:enabled:hover b {
+  color: white;
+  background: #365fdc;
+}
+.exerciseOptions button:disabled {
+  cursor: default;
+  opacity: 1;
+  color: var(--sub);
+  background: var(--panel);
+}
+.exerciseOptions button.isAnswer {
+  border-color: var(--green);
+  background: var(--mint);
+  color: var(--green);
+}
+.exerciseOptions button.isWrong {
+  border-color: var(--red);
+  background: var(--redBg);
+  color: var(--red);
+}
+.exerciseOptions .isAnswer b,
+.exerciseOptions .isWrong b {
+  color: inherit;
+  background: var(--panel);
+}
+.exerciseOptions button small {
+  color: inherit;
+}
+.microEnd {
+  border-top: 1px solid var(--line);
+  margin-top: 22px;
+  padding-top: 11px;
+}
+.microEnd .link {
+  color: var(--blue);
+}
+.practiceTimer {
+  justify-content: center;
+  margin-top: 14px;
+  gap: 8px;
+}
+.practiceTimer button {
+  font-size: 12px;
+  min-height: 28px;
+  color: var(--sub);
+}
+.practiceWeek {
+  position: relative;
+  background: linear-gradient(130deg, #263c91, #435fd1);
+  color: #fff;
+  border: none;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 20px;
+}
+.practiceWeek p b {
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.practiceWeek > div > span {
+  font-size: 12px;
+  opacity: 0.92;
+}
+.practiceArt {
+  width: 41%;
+  max-width: 125px;
+  position: absolute;
+  right: 10px;
+  top: 9px;
+  z-index: -1;
+}
+.practiceDays {
+  display: flex;
+  gap: 4px;
+  justify-content: space-between;
+  margin-top: 22px;
+}
+.practiceDays span {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+}
+.practiceDays i {
+  width: 23px;
+  height: 23px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffffff1f;
+}
+.practiceDays span:last-child i {
+  outline: 1px solid #fcfcff;
+  outline-offset: 2px;
+}
+.practiceDays i.learned {
+  background: #eefff5;
+  color: #2544a4;
+}
+.practiceDays i .ic {
+  width: 16px;
+  height: 16px;
+  stroke-width: 3;
+}
+.microNav {
+  margin-top: 14px;
+  padding: 8px;
+  display: grid;
+  gap: 3px;
+}
+.microNav button {
+  display: flex;
+  border: 1px solid transparent;
+  gap: 10px;
+  min-height: 42px;
+  text-align: left;
+  color: var(--sub);
+  font-size: 14px;
+  padding-inline: 11px;
+}
+.microNav button span {
+  flex: 1;
+}
+.microNav button .ic:first-child {
+  color: var(--blue);
+}
+.microNav button .ic:last-child {
+  width: 14px;
+  color: var(--mut);
+}
+.microNav b {
+  font-family: var(--mono);
+  font-weight: 500;
+}
+.microNav button.microStart {
+  color: var(--blue);
+  font-weight: 600;
+}
+.practiceCaption,
+.practiceOpen > p,
+.practiceAudio,
+.practicePast p,
+.answerWhy,
+.coachBox,
+.microLegacy,
+.coachResult > p {
+  margin: 12px 0;
+  color: var(--sub);
+  line-height: 1.8;
+}
+.practiceSurface .microActions {
+  margin-top: 12px;
+}
+.practiceAudio {
+  background: var(--soft);
+  padding: 12px 15px;
+  border-radius: 10px;
+}
+.practiceAudio .microActions {
+  margin: 0 0 8px;
+}
+.practiceOpen > p,
+.answerWhy {
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+.answerWhy {
+  margin-top: 16px;
+  line-height: 1.7;
+}
+.answerWhy h3 {
+  color: var(--ink);
+  margin-bottom: 3px;
+}
+.answerWhy small {
+  display: block;
+  margin-top: 6px;
+  color: var(--blue);
+}
+.questionDone button,
+.coachBox button.primary {
+  min-height: 40px;
+  padding: 8px 16px;
+}
+.microMore {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.microMore > button {
+  color: var(--blue);
+}
+.answerNote .ic {
+  vertical-align: -3px;
+  margin-right: 4px;
+}
+.answerNote summary {
+  font-size: 13px;
+}
+.answerNote:not([open]) summary {
+  list-style: none;
+}
+.answerNote[open] {
+  flex-basis: 100%;
+}
+.logicMap,
+.coachBox {
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+  margin-top: 18px;
+}
+.coachBox > p {
+  margin: 5px 0 10px;
+}
+.coachBox pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 230px;
+  overflow: auto;
+  background: var(--soft);
+  padding: 12px;
+  border-radius: 8px;
+}
+.coachResult {
+  margin-top: 24px;
+  color: var(--ink);
+}
+.coachFeedback {
+  background: var(--wash);
+  padding: 13px 16px;
+  border-radius: 10px;
+}
+.logicTree {
+  display: grid;
+  grid-template-columns: minmax(90px, 24%) 1fr;
+  align-items: center;
+  padding: 12px 0 20px;
+  line-height: 1.65;
+}
+.logicTree > strong {
+  background: #405cc3;
+  color: #fff;
+  border-radius: 10px;
+  text-align: center;
+  padding: 12px;
+  position: relative;
+}
+.logicTree > strong:after,
+.logicLimb:after,
+.logicLimb:before {
+  content: '';
+  position: absolute;
+  background: var(--edge);
+  height: 2px;
+  width: 16px;
+  top: 50%;
+  left: 100%;
+}
+.logicLimb {
+  padding: 6px 0 6px 32px;
+  position: relative;
+}
+.logicLimb:after {
+  left: 16px;
+}
+.logicLimb:before {
+  top: 0;
+  left: 15px;
+  width: 2px;
+  height: 100%;
+}
+.logicLimb:first-child:before {
+  top: 50%;
+  height: 50%;
+}
+.logicLimb:last-child:before {
+  height: 50%;
+}
+.logicLimb button {
+  width: 100%;
+  text-align: left;
+  display: grid;
+  gap: 3px;
+  justify-content: stretch;
+  white-space: pre-wrap;
+  padding: 10px 14px;
+  background: var(--wash);
+  border-color: var(--edge);
+}
+.logicLimb:nth-child(2n) button {
+  background: var(--mint);
+}
+.logicLimb small {
+  color: var(--blue);
+}
+.logicLimb span {
+  color: var(--sub);
+}
+.logicLimb button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.recallEntry {
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+}
+.recallEntry label,
+.studyPrefs > label {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.recallEntry input,
+.studyPrefs > label input {
+  margin: 5px 0 0;
+}
+.recallEntry details {
+  padding-left: 25px;
+  margin: 4px 0;
+  font-size: 13px;
+}
+.recallEntry button {
+  margin: 6px 0 0 25px;
+}
+.practiceFinish {
+  text-align: center;
+  padding: 48px 20px;
+}
+.practiceFinish > span {
+  margin: 0 auto 16px;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: var(--mint);
+  color: var(--green);
+}
+.practiceFinish .ic {
+  width: 30px;
+  height: 30px;
+}
+.practiceFinish h2 {
+  font-size: 22px;
+  margin-bottom: 10px;
+}
+.practiceFinish p {
+  color: var(--sub);
+  line-height: 1.9;
+}
+.practiceFinish .microActions {
+  justify-content: center;
+  margin-top: 24px;
+}
+.practiceFinish button {
+  min-height: 40px;
+}
+.microTrack,
+.microFields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 15px 0;
+}
+.microTrack button,
+.microFields label {
+  display: grid;
+  justify-content: stretch;
+  text-align: left;
+  min-width: 0;
+  gap: 5px;
+}
+.microTrack button {
+  padding: 16px 12px;
+  align-content: start;
+}
+.microTrack span {
+  font-size: 12px;
+  color: var(--mut);
+  font-weight: 400;
+}
+.microFields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.studyPrefs h3 {
+  margin-top: 20px;
+}
+.studyPrefs > label {
+  margin: 20px 0;
+}
+.studyPrefs a {
+  color: var(--blue);
+}
+.microImport,
+.practicePast {
+  margin-top: 15px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.microImport > summary {
+  color: var(--blue);
+  margin-bottom: 9px;
+}
+.microImport > input {
+  width: 100%;
+  margin-bottom: 10px;
+}
+.practicePast summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.practicePast summary b {
+  flex: 1;
+  color: var(--ink);
+}
+.practicePast summary:after {
+  content: '＋';
+  color: var(--blue);
+}
+.practicePast[open] summary:after {
+  content: '−';
+}
+.shelfEntry {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.shelfEntry > button:first-child {
+  text-align: left;
+  flex: 1;
+  border-color: transparent;
+  min-width: 0;
+  gap: 9px;
+  padding: 12px 6px;
+}
+.shelfEntry button > span {
+  flex: 1;
+  display: grid;
+  text-align: left;
+  gap: 3px;
+}
+.shelfEntry button:last-child:not(:first-child) {
+  padding: 5px;
+  color: var(--mut);
+}
+@container (max-width:850px) {
+  .practicePage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .practiceRail {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr;
+    gap: 12px;
+  }
+  .practiceWeek {
+    align-self: start;
+  }
+  .microNav {
+    margin: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .microNav button {
+    font-size: 13px;
+    padding-inline: 6px;
+    gap: 6px;
+  }
+}
+@container (max-width:640px) {
+  .studyViewTabs {
+    margin-bottom: 12px;
+    gap: 3px;
+  }
+  .studyViewTabs button {
+    flex: 1;
+    white-space: nowrap;
+    font-size: 13px;
+    padding: 8px 3px;
+    gap: 4px;
+  }
+  .practiceRail {
+    grid-template-columns: 1fr;
+  }
+  .microNav {
+    grid-row: 1;
+  }
+  .practiceWeek {
+    padding: 16px;
+    display: flex;
+    gap: 16px;
+    align-items: center;
+  }
+  .practiceDays {
+    margin: 0;
+    flex: auto;
+  }
+  .practiceArt {
+    display: none;
+  }
+  .microChoose button {
+    padding-inline: 10px;
+  }
+  .practiceSurface {
+    padding: 16px;
+    border-radius: 13px;
+  }
+  .practicePage .exerciseOptions button {
+    font-size: 14px;
+    min-height: 47px;
+    padding: 10px;
+    gap: 8px;
+  }
+  .exerciseOptions button small {
+    display: none;
+  }
+  .exerciseText {
+    margin-bottom: 15px;
+  }
+  .practiceMeta {
+    margin-top: 11px;
+  }
+  .microTop {
+    margin-bottom: 10px;
+  }
+  .microEnd {
+    margin-top: 16px;
+    padding-top: 8px;
+  }
+  .practicePage .microTop > .link {
+    font-size: 12px;
+    padding: 4px 1px;
+  }
+  .microTrack,
+  .microFields {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+  .microTrack button {
+    padding: 10px 12px;
+  }
+  .logicTree {
+    display: block;
+  }
+  .logicTree > strong {
+    display: block;
+  }
+  .logicTree > strong:after {
+    display: none;
+  }
+  .logicLimb:first-child:before {
+    top: 0;
+    height: 100%;
+  }
+  .logicLimb:before {
+    left: 7px;
+  }
+  .logicLimb:after {
+    left: 8px;
+    width: 12px;
+  }
+  .logicLimb {
+    padding-left: 20px;
+  }
+  .practicePage textarea,
+  .practicePage input[type='search'],
+  .practicePage select {
+    font-size: 16px;
+  }
+  .studyPage
+    .heading:has(+ .studyViewTabs + .practicePage)
+    .studyButtons
+    button {
+    font-size: 12px;
+  }
+  .questionDone button {
+    flex: 1;
+    white-space: nowrap;
+    padding-inline: 6px;
+  }
+  .practicePast summary b {
+    order: -1;
+    flex-basis: 100%;
+  }
+  .practicePast summary small:first-child {
+    flex: 1;
+  }
+  .microMore > button {
+    flex: 1;
+  }
+  .microMore > .answerNote {
+    flex-basis: 100%;
+  }
+}
+@container (max-width:370px) {
+  .studyViewTabs button .ic {
+    display: none;
+  }
+  .microNav button {
+    font-size: 12px;
+  }
+  .microNav button .ic:last-child {
+    display: none;
+  }
+  .practiceSurface {
+    padding: 12px;
+  }
+  .microChoose button {
+    font-size: 12px;
+    padding-inline: 6px;
+  }
+  .practiceDays i {
+    width: 18px;
+    height: 18px;
+  }
+  .practiceWeek {
+    gap: 12px;
+  }
+  .practiceWeek p b {
+    font-size: 22px;
+  }
+}

@@ -30,6 +30,41 @@ export const fixtureAI = {
     )
     messages.push(body.messages[1].content)
     if (messages.length === 1) return new Response('', { status: 429 })
+    if (body.messages[0].content.includes('一对一学习教练')) {
+      assert.deepEqual(body.response_format, { type: 'json_object' })
+      assert.deepEqual(body.thinking, { type: 'disabled' })
+      const data = JSON.parse(messages.at(-1))
+      assert.equal(data.模式, '作答讲解')
+      assert.ok(!init.body.includes(original))
+      return Response.json({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                title: '联调与验收',
+                summary: '先确认发生时间。',
+                feedback: '再试试区别影响和原因。',
+                branches: [
+                  {
+                    relation: '问题',
+                    point: '影响当前联调',
+                    example: '环境失约',
+                  },
+                  {
+                    relation: '风险',
+                    point: '将来可能发生',
+                    example: '验收可能延期',
+                  },
+                ],
+                recall: [
+                  { prompt: '验收已延期，应当如何登记？', answer: '问题日志' },
+                ],
+              }),
+            },
+          },
+        ],
+      })
+    }
     const content = body.messages[0].content.includes('中文编辑')
       ? improved
       : JSON.stringify(summary)
@@ -173,6 +208,42 @@ export async function improvements({ desktop, android: p, snapshot }) {
   await click(modal, '保存随手记')
   await saved(desktop)
   await desktop.locator('.ideaThanks.sent').waitFor()
+  // Go straight to a question on the phone. Verify the server-issued model
+  // connection and saved work on a second client without shipping private notes.
+  await p.bringToFront()
+  await p.goto(new URL('/#learn', p.url()).href)
+  await p.locator('.exerciseOptions').waitFor()
+  await snapshot(p, 'v18-phone')
+  await p
+    .locator('.exerciseOptions button')
+    .filter({ hasText: '已发生的问题' })
+    .click()
+  await saved(p)
+  await click(p, '让 AI 讲透')
+  assert.equal(messages.length, 4)
+  await click(p, '请 AI 讲这道题')
+  await p.locator('.coachResult .logicTree').waitFor()
+  await click(p, '保留讲解并加入 1 道题')
+  await saved(p)
+  assert.equal(messages.length, 5)
+  await sync(desktop)
+  await nav('学习中心')
+  await desktop.locator('.practiceFinish').waitFor()
+  await click(desktop, '回看上一题')
+  await click(desktop, '回看 AI 讲解')
+  await desktop.locator('.coachResult .logicTree').waitFor()
+  assert.equal(messages.length, 5)
+  await desktop
+    .locator('.coachResult button')
+    .filter({ hasText: '现在试一题' })
+    .first()
+    .click()
+  await desktop
+    .getByText('验收已延期，应当如何登记？', { exact: true })
+    .waitFor()
+  console.log(
+    'Passed phone shortcut, saved DeepSeek model, recall and cross-device practice.',
+  )
   await nav('系统设置')
   await desktop
     .locator('.aiSettings')

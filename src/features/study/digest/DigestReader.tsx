@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Icon } from '../../../components/Icon'
-import { ui, notify, useWorkspace } from '../../../store/workspace'
+import {
+  openPractice,
+  ui,
+  notify,
+  useWorkspace,
+} from '../../../store/workspace'
 import { api } from '../../../store/cloud'
 import { downloadReport } from '../../ai/ReportDraft'
 import { useDeviceVault } from '../../notes/useObsidian'
@@ -215,6 +220,12 @@ export function DigestReader({
         </div>
         <div className="digestHeadline">
           <h2>{report.name}</h2>
+          <button
+            onClick={() => openPractice(report.name, digestMarkdown(report))}
+          >
+            <Icon name="spark" />
+            提炼练习
+          </button>
           <button
             className="link"
             onClick={() =>

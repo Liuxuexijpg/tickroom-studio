@@ -10,6 +10,7 @@ import { BackupPanel } from './BackupPanel'
 import { useState } from 'react'
 import { ModelSettings } from '../ai/ModelSettings'
 import {
+  openPractice,
   useWorkspace,
   useUI,
   ui,
@@ -155,9 +156,17 @@ export function NotesPage() {
           <Panel
             title={name ? '工作室笔记 / ' + name + '.md' : '暂无笔记'}
             action={
-              <button disabled={!name} onClick={download}>
-                导出 .md
-              </button>
+              <>
+                <button
+                  disabled={!text.trim()}
+                  onClick={() => openPractice(name, text)}
+                >
+                  提炼练习
+                </button>
+                <button disabled={!name} onClick={download}>
+                  导出 .md
+                </button>
+              </>
             }
           >
             <div className="pad">

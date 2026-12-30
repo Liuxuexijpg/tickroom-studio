@@ -14,6 +14,7 @@ import { AgendaPage, Reminder } from '../features/agenda/AgendaPage'
 import { StudyPage } from '../features/study/StudyPage'
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
+  openPractice,
   useStorage,
   useWorkspace,
   useUI,
@@ -320,7 +321,7 @@ export default function App() {
     if (!cloud || window.tickroomInbox) return
     const shortcut = () => {
       const hash = location.hash
-      if (!['#note', '#task', '#plan'].includes(hash)) return
+      if (!['#note', '#task', '#plan', '#learn'].includes(hash)) return
       history.replaceState(null, '', '/')
       if (
         useWorkspace.getState().preview ||
@@ -328,6 +329,7 @@ export default function App() {
         document.querySelector('dialog[open]')
       )
         return notify('请先退出示例或处理当前弹窗。')
+      if (hash === '#learn') return openPractice()
       ui({
         dialog:
           hash === '#note'

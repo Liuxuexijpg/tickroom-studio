@@ -12,7 +12,8 @@
   "shortcuts": [
     { "name": "随手记", "url": "/#note" },
     { "name": "新建任务", "url": "/#task" },
-    { "name": "一句话安排", "url": "/#plan" }
+    { "name": "一句话安排", "url": "/#plan" },
+    { "name": "小步学习 · 答一道题", "url": "/#learn" }
   ],
   "icons": [
     {

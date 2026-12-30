@@ -1,6 +1,6 @@
 {
   "name": "tickroom-studio",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "private": true,
   "type": "module",
   "description": "刻间工作室 · 面向软件项目交付的本地个人工作台",
@@ -31,6 +31,7 @@
     "local": "npm run build:local && electron .",
     "local:dev": "npm run build:local && electron . --tickroom-dev",
     "test:companion": "npm run build:local && node scripts/smoke-companion.mjs",
+    "test:practice": "npm run build && node scripts/smoke-practice.mjs",
     "test:work": "npm run build:local && node scripts/smoke-work.mjs",
     "test:local": "npm run build:local && node scripts/smoke-desktop.mjs",
     "dist:win": "npm run build:local && node scripts/package-win.mjs && node scripts/check-release.mjs --write",

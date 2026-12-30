@@ -1,3 +1,13 @@
+import { practiceEntries, courseNames } from '../../domain/practice.ts'
+function learningLines(w: Workspace, from: string, to: string) {
+  const rows = practiceEntries(w.practice, 'attempt').filter(
+    ([, a]) => a.date >= from && a.date <= to,
+  )
+  return (['pm', 'en', 'own'] as const).flatMap((k) => {
+    const count = rows.filter(([, a]) => a.course === k).length
+    return count ? [courseNames[k] + ' · 小步练习 ' + count + ' 次'] : []
+  })
+}
 import { journalLines } from '../../domain/workJournal.ts'
 import { waitSummary, isWaiting } from '../../domain/waiting.ts'
 import {
@@ -186,6 +196,7 @@ function periodReport(
       .map((d) => d.due + ' · ' + d.name + ' · ' + (d.delivery || '项目交付')),
   )
   if (personal) {
+    brief('小步学习', learningLines(w, from, through))
     brief(
       '学习与生活',
       w.tasks
@@ -347,6 +358,9 @@ export function reportText(
     lines.push(
       '',
       '## 学习与生活',
+      ...(type === 'stage'
+        ? []
+        : learningLines(w, from, through).map((x) => '- ' + x)),
       ...w.topics.map(
         (t) =>
           '- ' +

@@ -33,7 +33,7 @@ export function TopicEditor({ id }: { id?: string }) {
             ],
           },
     )
-    ui({ dialog: null })
+    ui({ dialog: null, studyView: 'topics' })
     notify(id ? '课题已更新' : '已添加学习课题')
   }
   return (

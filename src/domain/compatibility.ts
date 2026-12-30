@@ -3,7 +3,7 @@ import { reviewProblem, changedDecision, receipt } from './delivery.ts'
 import { same } from './cloud.ts'
 
 export const workspaceLimit = 8 * 1024 * 1024
-export const format = '3'
+export const format = '4'
 function extendedProject(p: Project) {
   return !!(
     p.returnPoint ||
@@ -19,6 +19,7 @@ function extendedProject(p: Project) {
 }
 export function extendedWorkspace(w: Workspace) {
   return !!(
+    Object.keys(w.practice || {}).length ||
     Object.keys(w.reportDrafts || {}).length ||
     Object.keys(w.retiredWork || {}).length ||
     w.goals?.some((g) => g.achievedOn !== undefined) ||
@@ -38,6 +39,7 @@ function extendedTask(t: Task) {
 }
 export function legacyLoss(before: Workspace, after: Workspace) {
   return (
+    !same(before.practice, after.practice) ||
     before.projects.some(
       (p) =>
         extendedProject(p) &&

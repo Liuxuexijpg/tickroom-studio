@@ -225,6 +225,8 @@ export async function savedCloudChat(
       'POST',
       {
         revision: config.saved,
+        jsonOutput: config.jsonOutput,
+        simpleSummary: config.simpleSummary,
         model: config.model,
         instruction,
         input,

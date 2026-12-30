@@ -64,6 +64,7 @@ export function taskConflicts(
 }
 
 const changesLabel = {
+  practice: '小步学习',
   tasks: '任务',
   projects: '项目',
   goals: '目标',

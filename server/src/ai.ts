@@ -165,7 +165,12 @@ export async function modelApi(
     const timeout = setTimeout(stop, 115000)
     try {
       const content = await chat(
-        { ...defaults.deepseek, model },
+        {
+          ...defaults.deepseek,
+          model,
+          jsonOutput: parsed.data.jsonOutput,
+          simpleSummary: parsed.data.simpleSummary,
+        },
         data.key,
         instruction,
         input,

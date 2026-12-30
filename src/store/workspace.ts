@@ -172,7 +172,8 @@ export async function restoreWorkspace(data: Workspace, expected = -1) {
 interface UI {
   quickContext?: { page: Page; due: string; source?: string }
   timelineProject?: string
-  studyDigest?: boolean
+  studyView?: 'practice' | 'topics' | 'digest'
+  studyMaterial?: { name: string; text: string }
   library: 'internal' | 'obsidian' | 'insights'
   page: Page
   mode: Mode
@@ -206,10 +207,26 @@ export const navigate = (page: Page) =>
     dialog: null,
     large: false,
     timelineProject: undefined,
+    studyMaterial: undefined,
   })
+export function openPractice(name?: string, body?: string) {
+  const selection = window.getSelection()?.toString().trim()
+  const text =
+    selection && body?.includes(selection)
+      ? selection
+      : body?.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, '').trim()
+  navigate('study')
+  ui({
+    studyView: 'practice',
+    studyMaterial:
+      name && text
+        ? { name: name.slice(0, 100), text: text.slice(0, 6000) }
+        : undefined,
+  })
+}
 export function openStudyDigest() {
   navigate('study')
-  ui({ studyDigest: true })
+  ui({ studyView: 'digest' })
 }
 export function openTimeline(id?: string) {
   ui({

@@ -29,6 +29,8 @@ export const savedRequest = z.strictObject({
   model: modelName,
   instruction: z.string().min(1).max(10000),
   input: z.string().max(500000),
+  jsonOutput: z.literal(true).optional(),
+  simpleSummary: z.literal(true).optional(),
 })
 export type ModelChange = z.infer<typeof modelChange>
 export type ModelSecret = z.infer<typeof modelSecret>

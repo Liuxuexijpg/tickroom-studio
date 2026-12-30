@@ -12,6 +12,7 @@ import { api } from '../../store/cloud'
 import { notify } from '../../store/workspace'
 import { setDeviceVault, useDeviceVault } from '../notes/useObsidian'
 
+import { openPractice } from '../../store/workspace'
 const MarkdownReader = lazy(() => import('./MarkdownReader'))
 const empty: string[] = []
 export function ServerLibrary({ connection }: { connection: NoteConnection }) {
@@ -194,6 +195,15 @@ function LibraryArticle({
         <button type="button" onClick={() => reload((v) => v + 1)}>
           刷新正文
         </button>
+        {!!note?.body.trim() && (
+          <button
+            type="button"
+            onClick={() => openPractice(title(file), note.body)}
+          >
+            <Icon name="spark" />
+            提炼练习
+          </button>
+        )}
         {!large && (
           <button
             type="button"

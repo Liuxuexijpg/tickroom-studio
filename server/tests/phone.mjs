@@ -150,7 +150,7 @@ try {
   )
   assert.deepEqual(
     shortcuts.map((x) => x.url),
-    ['/#note', '/#task', '/#plan'],
+    ['/#note', '/#task', '/#plan', '/#learn'],
   )
   for (const [hash, field] of [
     ['note', '[name=insightText]'],

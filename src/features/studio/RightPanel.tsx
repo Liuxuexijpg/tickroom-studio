@@ -1,6 +1,7 @@
 import { FocusHints } from '../worklog/Continuity'
 import { useState } from 'react'
 import { same } from '../../domain/cloud'
+import { PracticeLead } from '../study/practice/PracticeLead'
 import { DigestToday } from '../study/digest/DigestToday'
 import { InsightReminder } from '../notes/Insights'
 import { DayGuide } from '../work/ProjectBrief'
@@ -317,6 +318,7 @@ export function RightPanel({ now }: { now: number }) {
         </p>
       </header>
       {stats}
+      <PracticeLead today={day} />
       <DayGuide today={day} />
       <EndDay now={now} />
       <InsightReminder today={day} />

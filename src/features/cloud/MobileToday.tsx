@@ -1,4 +1,5 @@
 import { EndDay } from '../studio/RightPanel'
+import { PracticeLead } from '../study/practice/PracticeLead'
 import { DigestToday } from '../study/digest/DigestToday'
 import { InsightReminder } from '../notes/Insights'
 import { DayGuide } from '../work/ProjectBrief'
@@ -187,6 +188,7 @@ export function MobileToday({ now }: { now: number }) {
         ) : (
           <p className="phoneDoneEmpty">这天还没有完成记录</p>
         ))}
+      {selected === today && <PracticeLead today={today} />}
       {selected === today && <DayGuide today={today} />}
       {selected === today && <InsightReminder today={today} quickPlan />}
       {selected === today && finishFirst && <EndDay now={now} />}
