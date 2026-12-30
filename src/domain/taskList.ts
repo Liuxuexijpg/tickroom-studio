@@ -171,7 +171,16 @@ export function replaceTask(w: Workspace, task: Task, now: number) {
         scheduledDue: undefined,
       }
     : task
-  const tasks = w.tasks.map((t) => (t.id === task.id ? saved : t))
+  const reassigned = previous.source !== task.source
+  const tasks = w.tasks.map((t) =>
+    t.id === task.id
+      ? reassigned
+        ? { ...saved, parentId: undefined }
+        : saved
+      : reassigned && t.parentId === task.id
+        ? { ...t, parentId: undefined }
+        : t,
+  )
   if (next) tasks.push(next)
   const data = stop ? finishSegment(w, now, true) : w
   return {
@@ -224,7 +233,9 @@ export function removeTask(w: Workspace, id: string, now: number) {
   const data: Workspace = {
     ...settled,
     ...removedWork(w, [task], now),
-    tasks: w.tasks.filter((t) => t.id !== id),
+    tasks: w.tasks
+      .filter((t) => t.id !== id)
+      .map((t) => (t.parentId === id ? { ...t, parentId: undefined } : t)),
     ...(w.insights && { insights: detachInsights(w, id) }),
     timer: focused ? { ...settled.timer, taskId: undefined } : w.timer,
     noteLinks:

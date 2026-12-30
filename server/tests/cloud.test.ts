@@ -65,7 +65,7 @@ test('云端首次设置、认证、跨端保存、恢复、注销和并发保�
         host: 'test.invalid',
         origin: source,
         'x-tickroom': '1',
-        ...(current ? { 'x-tickroom-format': '5' } : {}),
+        ...(current ? { 'x-tickroom-format': '6' } : {}),
         cookie,
         ...(method === 'GET' ? {} : { 'content-type': 'application/json' }),
       },
@@ -74,7 +74,7 @@ test('云端首次设置、认证、跨端保存、恢复、注销和并发保�
   const account = { name: 'testUser', password: randomUUID() }
   const handshake = await request('session', 'GET')
   assert.equal(handshake.json().setup, true)
-  assert.equal(handshake.headers['x-tickroom-format'], '5')
+  assert.equal(handshake.headers['x-tickroom-format'], '6')
   assert.ok(handshake.headers['x-tickroom-version'])
   assert.equal((await request('workspace', 'GET')).statusCode, 401)
   assert.equal((await request('snapshots', 'GET')).statusCode, 401)

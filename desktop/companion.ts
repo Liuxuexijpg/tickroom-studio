@@ -196,12 +196,13 @@ export function createCompanion(
         widget.warning = '设置未保存，请确认本机目录可写。'
       }
     },
-    async assistant(raw: unknown, enabled: boolean) {
+    async assistant(raw: unknown, enabled: boolean, readOnly = false) {
       const client = assistant.parse(raw)
-      if (typeof enabled !== 'boolean') throw Error('无效的连接状态。')
+      if (typeof enabled !== 'boolean' || typeof readOnly !== 'boolean')
+        throw Error('无效的连接状态。')
       invalidate()
       try {
-        await agents.change(client, enabled)
+        await agents.change(client, enabled, readOnly)
       } finally {
         reset(days.home, agents.warning ? undefined : client)
       }

@@ -63,6 +63,7 @@ export function followUp(task: Task, today: string): Task | undefined {
     workStamps: undefined,
     practice: undefined,
     scheduledDue: undefined,
+    parentId: undefined,
     plannedFor: undefined,
     plannedTime: undefined,
     scheduleHistory: undefined,

@@ -23,6 +23,8 @@ export interface CompanionInfo {
   widget: boolean
   path: string
   clients: Assistant[]
+  readers: Assistant[]
+  detected: Assistant[]
   recent: Partial<Record<Assistant, number>>
   warning: string
   home?: string
@@ -34,6 +36,7 @@ export interface Companion {
   assistant?: (
     client: Assistant,
     allow: boolean,
+    readOnly?: boolean,
   ) => Promise<Result<CompanionInfo>>
   usage?: (change?: UsageCommand) => Promise<Result<UsageView>>
 }

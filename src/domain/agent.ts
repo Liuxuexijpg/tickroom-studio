@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { stepSchema } from './steps.ts'
 
 // This is the complete public tool boundary. No paths, SQL, URLs, model configuration or arbitrary patch input.
 export const assistant = z.enum(['codex', 'workbuddy'])
@@ -14,6 +15,24 @@ const text = (limit: number) =>
     .regex(/^[^\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+$/)
 const page = { offset: z.int().min(0).max(100000).optional() }
 const schema = {
+  get_risks: z.strictObject({ projectId: id.optional(), ...page }),
+  propose_delay: z.strictObject({
+    projectId: id,
+    stageId: id,
+    days: z.int().min(1).max(365),
+    related: z.boolean().optional(),
+  }),
+  propose_split: z.strictObject({
+    taskId: id,
+    steps: z.array(stepSchema).min(1).max(8),
+  }),
+  propose_handoff: z.strictObject({
+    projectId: id,
+    done: text(300).optional(),
+    pending: text(180).optional(),
+    next: text(280).optional(),
+    taskId: id.optional(),
+  }),
   get_today: z.strictObject({ ...page }),
   list_projects: z.strictObject({ ...page }),
   get_project: z.strictObject({ projectId: id, ...page }),
@@ -53,6 +72,14 @@ export type ToolRequest = {
 }[Tool]
 export type Proposal = Extract<ToolRequest, { name: `propose_${string}` }>
 export const descriptions: Record<Tool, string> = {
+  get_risks:
+    '列出逾期或受阻的工作项目、阶段、节点，以及到期未完成、连续顺延的任务。可按项目筛选，offset 翻页。',
+  propose_delay:
+    '建议延长当前或后续阶段 1 到 365 个自然日并顺延之后已排期的阶段。related 默认 true，同时移动未验收节点和未完成单次任务，false 只调阶段。项目交付日保持不变。需本人核对全部日期。',
+  propose_split:
+    '把未完成的单次工作任务拆为 1 到 8 个步骤。逐项传入 title 和 minutes（预计 5 至 120 分钟）。保留原任务，不标完成。需本人确认。',
+  propose_handoff:
+    '收工时根据已核实进展、遗留问题和下次动作建议更新项目现场。未填 done 时只引用刻间已记录的最近工作。需本人确认。',
   get_today:
     '查看当前授权工作区的今日、逾期、进行中和到点跟进的工作任务。offset 分页。',
   list_projects: '返回在办工作项目、进度和当前阶段。后续操作请使用实际 ID。',

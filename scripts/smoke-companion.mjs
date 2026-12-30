@@ -18,6 +18,7 @@ const profile = mkdtempSync(join(tmpdir(), 'tickroom-companion-'))
 const day = dateKey()
 const sample = initialWorkspace()
 sample.projects = sample.projects.slice(0, 1)
+sample.projects[0].stagePlans = { 'legacy-2': { start: day, end: day } }
 sample.tasks = []
 sample.sessions = [
   {
@@ -196,7 +197,7 @@ try {
     ),
     ['chrome'],
   )
-  await click('授权连接 Codex')
+  await click('仅授权查询 Codex')
   const code = await page.getByLabel('Codex 配置').inputValue()
   assert.ok(
     code.includes('codex mcp add tickroom') &&
@@ -219,6 +220,10 @@ try {
     due: day,
     priority: 'high',
   }
+  await codex.call('propose_task', request, true)
+  assert.equal((await codex.call('get_risks')).today, day)
+  await click('允许提交建议 Codex')
+  await button('改为只读 Codex').waitFor()
   const draft = await codex.call('propose_task', request)
   assert.equal(draft.status, 'pending')
   assert.equal((await codex.call('propose_task', request)).id, draft.id)
@@ -270,6 +275,27 @@ try {
     taskId,
   })
   assert.equal((await read()).projects[0].progress, 78)
+  await suggest('propose_split', {
+    taskId,
+    steps: [
+      { title: '核对联调样例', minutes: 10 },
+      { title: '复核结果', minutes: 15 },
+    ],
+  })
+  await suggest('propose_delay', {
+    projectId: 'p1',
+    stageId: 'legacy-2',
+    days: 3,
+  })
+  assert.notEqual((await read()).projects[0].stagePlans['legacy-2'].end, day)
+  await suggest('propose_handoff', {
+    projectId: 'p1',
+    done: '已验证返回码',
+    pending: '待核对日志',
+    next: '回归校验',
+    taskId,
+  })
+  assert.equal((await read()).projects[0].returnPoint.next, '回归校验')
   await suggest('propose_focus', { taskId, minutes: 25 })
   assert.equal((await read()).timer.phase, 'running')
   const narrow = await buddy.call('propose_task', { title: '窄屏检查提醒' })
@@ -358,12 +384,21 @@ try {
       '测试回执已核对',
     ),
   )
+  await click('查看助手建议')
+  const row = page
+    .locator('.opItem')
+    .filter({ hasText: '新建任务 · 校验重复回执' })
+  await row.locator('summary').click()
+  await row.getByText('现在 · 完成').waitFor()
+  await row.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await shot('v20-records')
+  await close()
   await click('断开 Codex')
   await codex.call('list_projects', {}, true)
   assert.ok((await buddy.call('list_projects')).total)
-  assert.equal((await read()).tasks.length, 2)
+  assert.equal((await read()).tasks.length, 4)
   console.log(
-    'Windows pipe, nine MCP tools, scoped decisions, clock, widget and per-client revocation passed',
+    'Windows pipe, thirteen MCP tools, scoped decisions, clock, widget and per-client revocation passed',
   )
   await click('整理今日工作')
   await click('读取今日记录')
@@ -377,7 +412,7 @@ try {
   await page.getByLabel('实际用时 1').fill('15')
   await click('写入任务和日报')
   await page.locator('.workCaptureModal').waitFor({ state: 'detached' })
-  assert.equal((await read()).tasks.length, 3)
+  assert.equal((await read()).tasks.length, 5)
   assert.ok(JSON.stringify((await read()).reports).includes('15 分钟'))
   await click('整理今日工作')
   await page.locator('.usageClues summary').click()
@@ -404,8 +439,9 @@ try {
   await buddy.call('get_today', {}, true)
   await launch()
   assert.equal((await buddy.call('list_projects')).total, 1)
+  assert.ok(Object.keys((await read()).operations).length >= 7)
   await codex.call('list_projects', {}, true)
-  assert.equal((await read()).tasks.length, 3)
+  assert.equal((await read()).tasks.length, 5)
   assert.deepEqual(errors, [])
   console.log(
     'Selected usage hints, candidates, report, retained grants and disabled channels passed',

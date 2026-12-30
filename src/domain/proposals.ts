@@ -46,6 +46,9 @@ export function askAssistant(
     return reply(status(row))
   }
   if (
+    tool.name === 'propose_delay' ||
+    tool.name === 'propose_split' ||
+    tool.name === 'propose_handoff' ||
     tool.name === 'propose_focus' ||
     tool.name === 'propose_project' ||
     tool.name === 'propose_task' ||

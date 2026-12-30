@@ -1,6 +1,7 @@
 import { applyDock, dockSummary, type DockChange } from '../../domain/dock'
 import { same } from '../../domain/cloud'
-import { useEffect } from 'react'
+import { currentValues } from '../../domain/operations'
+import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { assistantNames, type Answer, type Assistant } from '../../domain/agent'
 import {
@@ -218,6 +219,154 @@ function SuggestionCard({ row }: { row: Suggestion }) {
     </article>
   )
 }
+const agentLabels = { ...assistantNames, model: '内置 AI' }
+export function OperationLog() {
+  const data = useWorkspace((s) => s.data)
+  const [q, query] = useState('')
+  const [count, more] = useState(8)
+  const [ask, confirm] = useState(false)
+  const [filter, choose] = useState('')
+  const all = Object.entries(data.operations || {}).sort(
+    (a, b) => b[1].at - a[1].at,
+  )
+  const job = useConfirmedAction()
+  if (!all.length) return null
+  const rows = all.filter(
+    ([, v]) =>
+      (!filter || v.client === filter) &&
+      [v.heading, ...v.changes.map((x) => x.title)]
+        .join(' ')
+        .toLowerCase()
+        .includes(q.trim().toLowerCase()),
+  )
+  return (
+    <section className="changeList">
+      <h3>已执行记录 · {all.length}</h3>
+      <p>
+        保存最近 120
+        次以内的确认结果。展开对比现在的值，长内容只展示开头。查询、被忽略的建议和密钥不写入记录。
+      </p>
+      <div className="dayOps">
+        <input
+          type="search"
+          aria-label="搜索操作记录"
+          placeholder="搜索项目或任务"
+          value={q}
+          onChange={(e) => query(e.target.value)}
+        />
+        <select
+          value={filter}
+          aria-label="筛选助手"
+          onChange={(e) => choose(e.target.value)}
+        >
+          <option value="">全部助手</option>
+          {Object.entries(agentLabels).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </div>
+      {rows.slice(0, count).map(([k, op]) => (
+        <details className="opItem" key={k}>
+          <summary>
+            <small>
+              {agentLabels[op.client]} ·{' '}
+              {new Date(op.at).toLocaleString('zh-CN', {
+                month: 'numeric',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+              })}
+            </small>
+            <b>{op.heading}</b>
+          </summary>
+          {!op.changes.length && <p>与原数据一致，未改动显示字段。</p>}
+          {op.changes.map((change, i) => {
+            const current = currentValues(data, change)
+            return (
+              <article key={i}>
+                <b>{change.title}</b>
+                {change.fields.map((f, j) => (
+                  <div className="opField" key={j}>
+                    <span>{f.label}</span>
+                    <div>
+                      {f.from || '空'} → <strong>{f.to || '空'}</strong>
+                      {current && current[j] !== f.to && (
+                        <small>现在 · {current[j] || '空'}</small>
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {!current && (
+                  <p>
+                    {change.type === 'clock'
+                      ? '这轮专注已结束或切换。'
+                      : '记录已移除或移出工作区。'}
+                  </p>
+                )}
+                {current && change.type === 'task' && (
+                  <button
+                    type="button"
+                    className="link blue"
+                    onClick={() =>
+                      ui({ dialog: { kind: 'task', id: change.key } })
+                    }
+                  >
+                    打开任务
+                  </button>
+                )}
+              </article>
+            )
+          })}
+        </details>
+      ))}
+      {!rows.length && <p>没有匹配的操作记录</p>}
+      {rows.length > count && (
+        <button onClick={() => more(count + 12)}>查看更多</button>
+      )}
+      {ask ? (
+        <div className="dayOps">
+          <p>清除上方列表的全部执行记录？原任务和进展保留。</p>
+          <button disabled={job.busy} onClick={() => confirm(false)}>
+            取消
+          </button>
+          <button
+            disabled={job.sending}
+            className="red"
+            onClick={() =>
+              void job.submit(
+                (w) => {
+                  const ids = new Set(all.map(([id]) => id))
+                  const operations = Object.fromEntries(
+                    Object.entries(w.operations || {}).filter(
+                      ([k]) => !ids.has(k),
+                    ),
+                  )
+                  return {
+                    data: { ...w, operations },
+                    matches: (s) => all.every(([k]) => !s.operations?.[k]),
+                  }
+                },
+                () => {
+                  notify('操作记录已清空')
+                  confirm(false)
+                },
+              )
+            }
+          >
+            {job.waiting ? '检查保存结果' : '确认清除'}
+          </button>
+          {job.error && <span role="alert">{job.error}</span>}
+        </div>
+      ) : (
+        <button className="link" onClick={() => confirm(true)}>
+          清除全部执行记录
+        </button>
+      )}
+    </section>
+  )
+}
 export function AssistantInbox() {
   const rows = useSuggestions((s) => s.rows)
   const pending = rows.filter((r) => r.state === 'pending')
@@ -226,11 +375,12 @@ export function AssistantInbox() {
       <p>
         {pending.length
           ? '核对每一项后再执行。建议只保留到今天结束或当前窗口关闭。'
-          : '暂无待确认的建议。在 Windows 本机设置里连接 Codex 或 WorkBuddy，助手发来的建议会出现在这里。'}
+          : '暂无待确认的建议。在 Windows 版设置里连接助手后，可在这里核对建议。'}
       </p>
       {pending.map((row) => (
         <SuggestionCard row={row} key={row.id} />
       ))}
+      <OperationLog />
       {rows.some((r) => r.state !== 'pending') && (
         <details>
           <summary>已处理</summary>

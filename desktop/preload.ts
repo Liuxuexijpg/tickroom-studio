@@ -8,8 +8,8 @@ const bridge: Desktop = {
   onDeskRequest: deskReceiver(() => 'local'),
   companion: () => ipcRenderer.invoke('companion:info'),
   widget: (v) => ipcRenderer.invoke('companion:widget', v),
-  assistant: (client, allow) =>
-    ipcRenderer.invoke('companion:assistant', client, allow),
+  assistant: (client, allow, readOnly) =>
+    ipcRenderer.invoke('companion:assistant', client, allow, readOnly),
   usage: (change) => ipcRenderer.invoke('companion:usage', change),
   scanWork: (query) => ipcRenderer.invoke('work:scan', query),
   workDestinations: () => ipcRenderer.invoke('work:destinations'),

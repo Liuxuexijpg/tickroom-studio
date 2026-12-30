@@ -1,4 +1,8 @@
 import type { Workspace, Task } from './model.ts'
+import { applyDelay, delayPlan, delayKeys } from './stageDelay.ts'
+import { splitSteps, postponements } from './steps.ts'
+import { withOperation } from './operations.ts'
+import { receipt, nodeDate } from './delivery.ts'
 import { dateKey, weekStart } from './dates.ts'
 import {
   currentProject,
@@ -37,6 +41,11 @@ function taskRow(t: Task) {
     title: plain(t.title),
     projectId: t.source === 'work' ? null : t.source,
     due: t.due || null,
+    plannedFor: t.plannedFor || null,
+    stageId: t.stageId || null,
+    parentId: t.parentId || null,
+    postponements: postponements(t),
+    estimateMinutes: t.estimateMinutes || null,
     priority: t.priority,
     status: t.done ? 'done' : t.status,
     followUp: t.waiting?.followUp || null,
@@ -52,6 +61,66 @@ export function readForAssistant(
   const ids = new Set(['work', ...projects.map((p) => p.id)])
   const tasks = w.tasks.filter((t) => t.area === 'work' && ids.has(t.source))
   switch (tool.name) {
+    case 'get_risks': {
+      const projectId = tool.args.projectId
+      if (projectId && projectId !== 'work') currentProject(w, projectId)
+      const risks: unknown[] = []
+      for (const p of projects) {
+        if ((projectId && p.id !== projectId) || receipt(p)) continue
+        const context = { projectId: p.id, project: plain(p.name) }
+        if (p.block || (p.due && p.due < today))
+          risks.push({
+            ...context,
+            kind: 'project',
+            due: p.due,
+            overdue: !!p.due && p.due < today,
+            blocked: plain(p.block),
+          })
+        for (const stage of projectStages(p).slice(p.stage)) {
+          const plan = p.stagePlans?.[stage.id]
+          if (plan && plan.end < today)
+            risks.push({
+              ...context,
+              kind: 'stage',
+              id: stage.id,
+              name: plain(stage.name),
+              due: plan.end,
+            })
+        }
+        for (const m of p.milestones || []) {
+          const due = nodeDate(m)
+          if (
+            m.result !== 'accepted' &&
+            ((due && due < today) || m.result === 'revision')
+          )
+            risks.push({
+              ...context,
+              kind: 'milestone',
+              title: plain(m.title),
+              due,
+              result: m.result,
+            })
+        }
+      }
+      for (const t of tasks) {
+        if (t.done || (projectId && t.source !== projectId)) continue
+        const late = !!t.due && t.due < today
+        const follow =
+          t.status === 'waiting' &&
+          !!t.waiting?.followUp &&
+          t.waiting.followUp <= today
+        const missed = !!t.plannedFor && t.plannedFor < today
+        if (late || follow || missed || postponements(t) >= 3)
+          risks.push({
+            ...taskRow(t),
+            kind: 'task',
+            overdue: late,
+            follow,
+            missed,
+          })
+      }
+      return { today, ...chunk(risks, tool.args.offset) }
+    }
     case 'get_today': {
       const rows = agendaEntries(w).filter(
         (x) =>
@@ -59,7 +128,11 @@ export function readForAssistant(
           x.task.area === 'work' &&
           ids.has(x.task.source) &&
           !x.task.done &&
-          (x.task.status === 'doing' ||
+          ((x.task.status === 'doing' &&
+            (!x.task.plannedFor || x.task.plannedFor <= today)) ||
+            (x.task.status !== 'waiting' &&
+              x.task.plannedFor &&
+              x.task.plannedFor <= today) ||
             (x.due && x.due <= today) ||
             (x.followUp && x.followUp <= today)),
       )
@@ -103,6 +176,14 @@ export function readForAssistant(
         id: p.id,
         name: plain(p.name),
         stage: plain(p.stages[p.stage] || ''),
+        stages: projectStages(p)
+          .slice(0, 60)
+          .map((s, index) => ({
+            id: s.id,
+            name: plain(s.name),
+            index,
+            dates: p.stagePlans?.[s.id] || null,
+          })),
         progress: p.progress,
         blocked: plain(p.block),
         due: p.due,
@@ -200,12 +281,117 @@ export function readForAssistant(
   }
 }
 
+function handoff(
+  w: Workspace,
+  input: Extract<Proposal, { name: 'propose_handoff' }>['args'],
+): Extract<Proposal, { name: 'propose_project' }> {
+  const p = currentProject(w, input.projectId)
+  const hint = projectReturn(w, p)
+  const text = input.done || hint?.newer?.text || hint?.text
+  if (!text) throw Error('没有可以引用的工作记录，请先核实进展再提交。')
+  const t = w.tasks.find(
+    (t) => t.id === input.taskId && t.source === p.id && t.area === 'work',
+  )
+  if (input.taskId && !t) throw Error('找不到项目中的工作任务。')
+  const next = input.next || (t && !t.done ? t.title : hint?.next) || ''
+  const stoppedAt = [
+    text.slice(0, 300),
+    input.pending && '待解决 · ' + input.pending,
+  ]
+    .filter(Boolean)
+    .join('。')
+  return {
+    name: 'propose_project',
+    args: {
+      projectId: p.id,
+      stoppedAt,
+      next: next.slice(0, 280) || undefined,
+      taskId: t?.id || hint?.newer?.task.id || hint?.task?.id,
+    },
+  }
+}
+
 // Every proposal is re-derived at approval. Compare the exact affected object, not the whole workspace.
-export function describeProposal(w: Workspace, tool: Proposal) {
+export function describeProposal(
+  w: Workspace,
+  tool: Proposal,
+): { heading: string; fields: string[]; affected: unknown } {
   const fields: string[] = []
   let heading = '',
     affected: unknown
   switch (tool.name) {
+    case 'propose_delay': {
+      const { projectId, stageId, days, related } = tool.args
+      const plan = delayPlan(w, projectId, stageId, days)
+      const choices = delayKeys(plan, related)
+      if (choices.length > 60)
+        throw Error('受影响的排期超过 60 项，请在项目时间轴分批调整。')
+      affected = plan
+      heading =
+        plan.p.name + ' · ' + plan.rows[0].label + ' 延长 ' + days + ' 天'
+      fields.push(
+        ...plan.rows
+          .filter((r) => choices.includes(r.key))
+          .map(
+            (r) =>
+              ({ stage: '阶段', node: '节点', task: '任务', delivery: '交付' })[
+                r.kind
+              ] +
+              ' · ' +
+              r.label +
+              '　' +
+              r.from +
+              ' → ' +
+              r.to,
+          ),
+        '项目交付日不变 · ' +
+          (plan.p.due || '未设置') +
+          '。已完成、已评审和重复项不动，等待跟进日保留。',
+        ...plan.skipped.slice(0, 5),
+      )
+      if (
+        plan.p.due &&
+        plan.rows.some(
+          (r) =>
+            choices.includes(r.key) &&
+            r.kind !== 'delivery' &&
+            (r.to.match(/\d{4}-\d{2}-\d{2}/g) || []).some(
+              (d) => d > plan.p.due,
+            ),
+        )
+      )
+        fields.push('注意 · 有排期晚于交付日，请核对合同与交付计划。')
+      break
+    }
+    case 'propose_split': {
+      const t = job(w, tool.args.taskId)
+      const steps = splitSteps(w, t, tool.args.steps, 'draft')
+      affected = [
+        t,
+        t.source === 'work' ? undefined : currentProject(w, t.source).name,
+      ]
+      heading = '拆分工作 · ' + t.title
+      fields.push(
+        projectName(w, t.source),
+        '原任务保留。步骤继承项目、节点和截止日期 ' +
+          (t.due || '（未设置）') +
+          '，可单独勾选完成。',
+        ...steps.map(
+          (s, i) =>
+            i + 1 + ' · ' + s.title + '　' + s.estimateMinutes + ' 分钟',
+        ),
+      )
+      break
+    }
+    case 'propose_handoff': {
+      const converted = handoff(w, tool.args)
+      const exp = describeProposal(w, converted)
+      heading =
+        '记录工作现场 · ' + currentProject(w, converted.args.projectId).name
+      fields.push(...exp.fields)
+      affected = exp.affected
+      break
+    }
     case 'propose_task': {
       const a = tool.args,
         source = a.projectId || 'work'
@@ -295,7 +481,7 @@ export function describeProposal(w: Workspace, tool: Proposal) {
   }
   return { heading, fields, affected }
 }
-export function acceptProposal(
+function executeProposal(
   w: Workspace,
   tool: Proposal,
   client: Assistant,
@@ -305,7 +491,33 @@ export function acceptProposal(
 ) {
   if (!same(describeProposal(w, tool), expected))
     throw Error('相关记录已更新，请忽略这条建议并重新查询。')
+  if (tool.name === 'propose_handoff') tool = handoff(w, tool.args)
   switch (tool.name) {
+    case 'propose_delay': {
+      const { projectId, stageId, days, related } = tool.args
+      const plan = delayPlan(w, projectId, stageId, days)
+      const { data, matches } = applyDelay(
+        w,
+        plan,
+        delayKeys(plan, related),
+        '',
+        dateKey(new Date(now)),
+      )
+      return { data, matches }
+    }
+    case 'propose_split': {
+      const steps = splitSteps(
+        w,
+        job(w, tool.args.taskId),
+        tool.args.steps,
+        ref,
+      )
+      return {
+        data: { ...w, tasks: [...w.tasks, ...steps] },
+        matches: (s: Workspace) =>
+          steps.every((step) => s.tasks.some((t) => same(t, step))),
+      }
+    }
     case 'propose_task': {
       const a = tool.args,
         source = a.projectId || 'work',
@@ -408,5 +620,21 @@ export function acceptProposal(
         matches: (s: Workspace) => same(s.timer, timer),
       }
     }
+  }
+}
+export function acceptProposal(
+  w: Workspace,
+  tool: Proposal,
+  client: Assistant,
+  ref: string,
+  expected: ReturnType<typeof describeProposal>,
+  now = Date.now(),
+) {
+  const saved = executeProposal(w, tool, client, ref, expected, now)
+  const data = withOperation(w, saved.data, client, ref, expected.heading, now)
+  return {
+    data,
+    matches: (s: Workspace) =>
+      saved.matches(s) && same(s.operations?.[ref], data.operations?.[ref]),
   }
 }

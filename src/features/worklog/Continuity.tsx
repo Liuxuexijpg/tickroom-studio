@@ -1,3 +1,5 @@
+import { HandoffDraft } from './WorkModel'
+import { withOperation } from '../../domain/operations'
 import { looseSessions } from '../../domain/candidates'
 import { useMemo, useState } from 'react'
 import { dateKey, offsetDate } from '../../domain/dates'
@@ -231,6 +233,7 @@ export function HandoffEditor({
 }: Extract<Dialog, { kind: 'returnPoint' }>) {
   const w = useWorkspace((s) => s.data)
   const p = w.projects.find((p) => p.id === projectId)
+  const [fromModel, markModel] = useState(false)
   const [original] = useState(() => p?.returnPoint)
   const [hint] = useState(() => (p ? projectReturn(w, p) : undefined))
   const [text, write] = useState(original?.text || hint?.text || '')
@@ -247,9 +250,11 @@ export function HandoffEditor({
   )
   function save(remove: boolean) {
     const dialog = useUI.getState().dialog
+    const ref = crypto.randomUUID()
     const point: ReturnPoint | undefined = remove
       ? undefined
       : {
+          by: fromModel ? 'model' : undefined,
           text: text.trim(),
           next: next.trim(),
           taskId: task || undefined,
@@ -261,9 +266,21 @@ export function HandoffEditor({
       (data) => {
         if (!same(currentProject(data, projectId).returnPoint, original))
           throw Error('项目现场已变化，请重新打开核对。')
+        const changed = saveReturnPoint(data, projectId, point)
         return {
-          data: saveReturnPoint(data, projectId, point),
+          data:
+            point && fromModel
+              ? withOperation(
+                  data,
+                  changed,
+                  'model',
+                  ref,
+                  '记录现场 · ' + (p?.name || ''),
+                  Date.now(),
+                )
+              : changed,
           matches: (now) =>
+            (!point || !fromModel || !!now.operations?.[ref]) &&
             same(
               now.projects.find((e) => e.id === projectId)?.returnPoint,
               point,
@@ -293,6 +310,15 @@ export function HandoffEditor({
         <b>
           {p.name} · {p.stages[p.stage]}
         </b>
+        <HandoffDraft
+          project={p}
+          apply={(saved, action) => {
+            write(saved)
+            plan(action)
+            touch(true)
+            markModel(true)
+          }}
+        />
         <label>
           上次停在
           <textarea

@@ -23,9 +23,10 @@ function LinkAssistant({
   client: Assistant
   info: CompanionInfo
   busy: boolean
-  toggle: (allow: boolean) => void
+  toggle: (allow: boolean, readOnly?: boolean) => void
 }) {
   const allowed = info.clients.includes(client)
+  const readonly = info.readers?.includes(client)
   const config =
     client === 'codex'
       ? "codex mcp add tickroom -- node '" +
@@ -52,6 +53,12 @@ function LinkAssistant({
         <span>
           <b>{assistantNames[client]}</b>
           <small>
+            {info.detected?.includes(client)
+              ? '发现本机配置目录'
+              : '未发现默认配置目录'}
+            {allowed ? (readonly ? ' · 只读' : ' · 可提建议') : ''}
+          </small>
+          <small>
             {!allowed
               ? '尚未授权'
               : last
@@ -63,6 +70,15 @@ function LinkAssistant({
           {allowed ? '断开' : '授权连接'} {assistantNames[client]}
         </button>
       </div>
+      <button
+        type="button"
+        className="link"
+        disabled={busy}
+        onClick={() => toggle(true, !readonly)}
+      >
+        {allowed ? (readonly ? '允许提交建议' : '改为只读') : '仅授权查询'}{' '}
+        {assistantNames[client]}
+      </button>
       {allowed && (
         <details open={!last || undefined}>
           <summary>
@@ -369,7 +385,7 @@ export function CompanionSettings({ home }: { home?: string }) {
             )}
           </div>
           <p>
-            授权后，助手可读取常用工作区的在办项目、工作任务、进展和本周工作素材，内容可能发往助手使用的模型。新增任务、补记、更新项目或开始专注都需要你在刻间确认。
+            授权后，助手可读取常用工作区的在办项目、工作任务、进展和本周工作素材，内容可能发往助手使用的模型。仅查询可选只读。新建、拆分、顺延、交接或计时等变更都需本人确认。默认配置目录仅用于判断是否用过该助手。
           </p>
           <p>
             需安装 Node.js 22
@@ -382,7 +398,7 @@ export function CompanionSettings({ home }: { home?: string }) {
                 key={client}
                 busy={busy}
                 info={info}
-                toggle={(allow) => {
+                toggle={(allow, readOnly) => {
                   if (
                     allow &&
                     !confirm(
@@ -390,12 +406,15 @@ export function CompanionSettings({ home }: { home?: string }) {
                         assistantNames[client] +
                         ' 读取「' +
                         (info.home || '本机工作区') +
-                        '」的工作项目、任务和周报素材？助手可能将返回内容发送给它的模型。建议需在刻间确认才生效。',
+                        '」的工作项目、任务和周报素材？助手可能将返回内容发送给它的模型。' +
+                        (readOnly
+                          ? '仅允许查询。'
+                          : '可提交建议，需在刻间确认才生效。'),
                     )
                   )
                     return
                   void refresh(async () =>
-                    unwrap(await desktop!.assistant!(client, allow)),
+                    unwrap(await desktop!.assistant!(client, allow, readOnly)),
                   )
                 }}
               />

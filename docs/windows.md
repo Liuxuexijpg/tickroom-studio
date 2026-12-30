@@ -9,7 +9,7 @@
 5. 从浏览器迁移时，请在原浏览器、原地址导出完整 JSON，再在桌面版中预览并确认恢复。完成后检查任务、报告、内置笔记及模型连接。详见[本地存储与迁移](storage.md)。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\Tickroom-Studio-Setup-0.19.0.exe
+Get-FileHash -Algorithm SHA256 -LiteralPath .\Tickroom-Studio-Setup-0.20.0.exe
 ```
 
 ## 选择日常或开发工作区

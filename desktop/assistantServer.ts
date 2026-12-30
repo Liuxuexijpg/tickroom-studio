@@ -8,6 +8,7 @@ import {
   copyFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
+import { homedir } from 'node:os'
 import { z } from 'zod'
 import {
   assistant,
@@ -21,6 +22,7 @@ import { writeLocal } from './preferences.ts'
 const config = z.strictObject({
   scope: z.string().regex(/^[a-f0-9]{64}$/),
   clients: z.array(assistant).max(2),
+  readers: z.array(assistant).max(2).optional(),
 })
 const disabled: Answer = {
   ok: false,
@@ -37,6 +39,7 @@ export class AssistantServer {
   private call: (input: AssistantCall) => Promise<Answer>
   private pipe?: Server
   private channel = ''
+  private readers = new Set<Assistant>()
   private clients = new Map<Assistant, string>()
   private sockets = new Set<Socket>()
   private active = ''
@@ -66,6 +69,12 @@ export class AssistantServer {
     return {
       path: this.path,
       clients: this.active === this.scope() ? [...this.clients.keys()] : [],
+      readers: [...this.readers],
+      detected: assistant.options.filter((client) =>
+        existsSync(
+          join(process.env.TICKROOM_TEST_PROFILE || homedir(), '.' + client),
+        ),
+      ),
       recent: { ...this.recent },
       warning: this.warning,
     }
@@ -73,6 +82,7 @@ export class AssistantServer {
   private stop() {
     this.generation++
     this.clients.clear()
+    this.readers.clear()
     this.active = ''
     this.recent = {}
     for (const c of assistant.options) {
@@ -111,7 +121,9 @@ export class AssistantServer {
           this.warning = '常用工作区已更换，请重新授权助手。'
         return
       }
-      await this.queue(() => this.listen(saved.clients, saved.scope))
+      await this.queue(() =>
+        this.listen(saved.clients, saved.scope, saved.readers),
+      )
     } catch {
       this.stop()
       this.warning = '助手连接启动失败，请在本机设置重新开启。'
@@ -122,17 +134,24 @@ export class AssistantServer {
     this.running = next.catch(() => {})
     return next
   }
-  change(client: Assistant, enable: boolean) {
+  change(client: Assistant, enable: boolean, readOnly = false) {
     const scope = this.scope()
     return this.queue(async () => {
       this.invalidate()
       if (this.stopping || scope !== this.scope()) throw Error('工作区已更换。')
       const next = new Set(this.clients.keys())
+      const readers = new Set(this.readers)
+      if (enable && readOnly) readers.add(client)
+      else readers.delete(client)
       if (enable) next.add(client)
       else next.delete(client)
       try {
-        await this.listen([...next], scope)
-        writeLocal(this.file, { scope, clients: [...next] })
+        await this.listen([...next], scope, [...readers])
+        writeLocal(this.file, {
+          scope,
+          clients: [...next],
+          readers: [...readers],
+        })
       } catch {
         this.stop()
         this.warning =
@@ -141,7 +160,11 @@ export class AssistantServer {
       }
     })
   }
-  private async listen(clients: Assistant[], scope: string) {
+  private async listen(
+    clients: Assistant[],
+    scope: string,
+    readers: Assistant[] = [],
+  ) {
     this.stop()
     this.warning = ''
     if (!clients.length || this.stopping) return
@@ -174,6 +197,7 @@ export class AssistantServer {
     if (stamp !== this.generation || this.scope() !== scope || this.stopping)
       throw Error('工作区已切换。')
     this.active = scope
+    this.readers = new Set(readers.filter((c) => clients.includes(c)))
     for (const client of clients) {
       const key = randomBytes(32).toString('hex')
       writeLocal(this.ticket(client), { key, pipe: this.channel })
@@ -204,6 +228,11 @@ export class AssistantServer {
           return reply(disabled)
         const scope = this.active
         const request = parseTool(tool.name, tool.args)
+        if (this.readers.has(client) && request.name.startsWith('propose_'))
+          return reply({
+            ok: false,
+            error: '此助手仅可查询。如需提交建议，请本人在刻间调整授权。',
+          })
         this.recent[client] = Date.now()
         this.call({ client, scope, tool: request })
           .then((response) => {

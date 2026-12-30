@@ -30,8 +30,8 @@ const input: AssistantCall = { client: 'codex', tool: request, scope }
 
 test('助手工具声明可转 JSON Schema，只允许白名单参数、合法日期和有限的专注建议', () => {
   const list = toolList()
-  assert.equal(list.length, 9)
-  assert.equal(list.filter((t) => !t.annotations.readOnlyHint).length, 4)
+  assert.equal(list.length, 13)
+  assert.equal(list.filter((t) => !t.annotations.readOnlyHint).length, 7)
   for (const t of list) assert.equal(t.inputSchema.additionalProperties, false)
   assert.deepEqual(parseTool(request.name, request.args), request)
   for (const [name, args] of [

@@ -44,6 +44,7 @@ export function TaskPage() {
   const source = sources.some((p) => p.id === selectedSource)
     ? selectedSource
     : ''
+  const names = new Map(w.tasks.map((t) => [t.id, t.title]))
   const rows = taskList(w, source, type, search)
   const visible = rows.filter(({ task }) => matchesView(task, view, today))
   const groups =
@@ -81,6 +82,13 @@ export function TaskPage() {
         action={
           <div className="portfolioActions">
             <InboxButton />
+            {!!Object.keys(w.operations || {}).length && (
+              <button
+                onClick={() => ui({ dialog: { kind: 'assistantInbox' } })}
+              >
+                助手记录
+              </button>
+            )}
             <button onClick={() => ui({ dialog: { kind: 'focus' } })}>
               <Icon name="clock" />
               专注计时
@@ -222,6 +230,9 @@ export function TaskPage() {
                           <span>{origin}</span>
                         )}
                         {stage && <span> / {stage}</span>}
+                        {task.parentId && names.has(task.parentId) && (
+                          <span> · 步骤 / {names.get(task.parentId)}</span>
+                        )}
                         {task.plannedFor && !task.done && (
                           <span className="blue">
                             {' '}

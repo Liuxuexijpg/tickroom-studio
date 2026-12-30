@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { operation } from './operation.ts'
 import { quickSchema } from './inbox.ts'
 import { practiceSchema } from './practice.ts'
 import { experienceLabels, type Workspace } from './model.ts'
@@ -97,7 +98,7 @@ const project = z
         taskId: id.optional(),
         milestoneId: id.optional(),
         note: id.optional(),
-        by: z.enum(['codex', 'workbuddy']).optional(),
+        by: z.enum(['codex', 'workbuddy', 'model']).optional(),
       })
       .optional(),
     stages: z.array(text).min(1),
@@ -167,6 +168,7 @@ const task = z.object({
     .optional(),
   mutedInFamily: z.boolean().optional(),
   followingId: id.optional(),
+  parentId: id.optional(),
   plannedFor: day.optional(),
   plannedTime: hhmm.optional(),
   scheduleHistory: z
@@ -239,6 +241,7 @@ const timer = z
 export const workspaceSchema = z
   .object({
     practice: practiceSchema.optional(),
+    operations: record(operation).optional(),
     inbox: record(quickSchema).optional(),
     nowOnly: z.boolean().optional(),
     projects: z.array(project),

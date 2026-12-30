@@ -125,7 +125,7 @@ export interface ReturnPoint {
   taskId?: string
   milestoneId?: string
   note?: string
-  by?: 'codex' | 'workbuddy'
+  by?: 'codex' | 'workbuddy' | 'model'
 }
 export interface Project {
   returnPoint?: ReturnPoint
@@ -182,6 +182,7 @@ export interface WorkStamp {
   origin: 'manual' | 'codex' | 'workbuddy' | 'assistant'
 }
 export interface Task {
+  parentId?: string
   plannedFor?: string
   plannedTime?: string
   scheduleHistory?: {
@@ -249,6 +250,7 @@ export interface Timer {
   phase: 'idle' | 'running' | 'paused' | 'done'
 }
 export interface Workspace {
+  operations?: Record<string, import('./operation.ts').Operation>
   inbox?: Record<string, import('./inbox.ts').Thought>
   nowOnly?: boolean
   practice?: import('./practice.ts').Journal

@@ -62,7 +62,7 @@ export function testAssistant(profile, client) {
         '{"jsonrpc":"2.0","method":"notifications/initialized"}\n',
       )
       const list = await request('tools/list', {})
-      assert.equal(list.result.tools.length, 9)
+      assert.equal(list.result.tools.length, 13)
       for (const t of list.result.tools)
         assert.equal(t.inputSchema.additionalProperties, false)
     },

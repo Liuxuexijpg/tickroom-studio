@@ -8,6 +8,7 @@ export interface Snapshot {
 }
 const lists = ['tasks', 'goals', 'projects', 'topics', 'insights'] as const
 const maps = [
+  'operations',
   'inbox',
   'practice',
   'notes',

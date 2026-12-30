@@ -1,3 +1,11 @@
+import {
+  SplitDraft,
+  StepLinks,
+  type StepChoice,
+} from '../features/worklog/WorkModel'
+import { splitSteps } from '../domain/steps'
+import { withOperation } from '../domain/operations'
+import { newRef } from '../domain/continuity'
 import { amend } from '../domain/day'
 import { skipOccurrence } from '../domain/taskList'
 import { nextOccurrence } from '../domain/recurrence'
@@ -109,6 +117,7 @@ export function TaskEditor({
   const [estimate, setEstimate] = useState(t?.estimateMinutes?.toString() || '')
   const [reminder, setReminder] = useState(t?.time || '')
   const [frequency, setFrequency] = useState(t?.repeat || '')
+  const [steps, pickSteps] = useState<StepChoice[]>([])
   const [plan, planFor] = useState(t?.plannedFor || '')
   const [due, setDue] = useState(t ? t.due : initialDue || dateKey())
   const conflicts = useMemo(
@@ -162,6 +171,7 @@ export function TaskEditor({
     )
       return notify('收件已在别处修改或移除，请关闭后核对。')
     const task: Task = {
+      parentId: t?.source === src ? t.parentId : undefined,
       plannedFor: plan || undefined,
       plannedTime: plan ? value(f, 'plannedTime') || undefined : undefined,
       scheduleHistory: t?.scheduleHistory,
@@ -231,24 +241,53 @@ export function TaskEditor({
       return notify('随手记已变化，请重新打开')
     if (insight?.projectId && insight.projectId !== task.source)
       return notify('请保留原项目，或先修改随手记的项目关联')
-    update((w) =>
-      id
-        ? replaceTask(w, task, Date.now())
-        : {
-            ...(fromInbox ? amend(w, fromInbox.id, fromInbox.expected) : w),
-            tasks: [...w.tasks, task],
-            insights: insight
-              ? w.insights?.map((i) =>
-                  i.id === insightId
-                    ? { ...i, projectId: project?.id, taskId: task.id }
-                    : i,
-                )
-              : w.insights,
-          },
+    const added = steps
+      .filter((x) => x.selected)
+      .map(({ title, minutes }) => ({ title, minutes }))
+    const ref = newRef()
+    if (
+      added.length &&
+      (!t ||
+        t.source !== task.source ||
+        task.repeat ||
+        task.done ||
+        task.status === 'waiting')
     )
+      return notify('添加步骤时请保留原项目、单次任务和可执行状态。')
+    try {
+      update((w) => {
+        const original = id
+          ? replaceTask(w, task, Date.now())
+          : {
+              ...(fromInbox ? amend(w, fromInbox.id, fromInbox.expected) : w),
+              tasks: [...w.tasks, task],
+              insights: insight
+                ? w.insights?.map((i) =>
+                    i.id === insightId
+                      ? { ...i, projectId: project?.id, taskId: task.id }
+                      : i,
+                  )
+                : w.insights,
+            }
+        if (!added.length) return original
+        const current = original.tasks.find((x) => x.id === task.id)!
+        const children = splitSteps(original, current, added, ref)
+        return withOperation(
+          original,
+          { ...original, tasks: [...original.tasks, ...children] },
+          'model',
+          ref,
+          '拆分工作 · ' + task.title,
+          Date.now(),
+        )
+      })
+    } catch (err) {
+      return notify(err instanceof Error ? err.message : '请核对步骤。')
+    }
     ui({ dialog: null })
     void confirmWrite(
       (w) =>
+        (!added.length || !!w.operations?.[ref]) &&
         (!fromInbox || !w.inbox?.[fromInbox.id]) &&
         w.tasks.some(
           (x) =>
@@ -266,7 +305,7 @@ export function TaskEditor({
     <form
       onSubmit={submit}
       className={quick ? 'quickTask' : ''}
-      data-unsaved={!!(quick && title.trim())}
+      data-unsaved={!!(quick && title.trim()) || steps.some((x) => x.selected)}
     >
       {quick && (
         <div className="quickDue">
@@ -281,6 +320,14 @@ export function TaskEditor({
           </label>
         </div>
       )}
+      {t && <StepLinks task={t} />}
+      {t &&
+        t.area === 'work' &&
+        !t.done &&
+        !t.repeat &&
+        t.status !== 'waiting' && (
+          <SplitDraft task={t} choices={steps} edit={pickSteps} />
+        )}
       {!!t?.workLog?.length && (
         <details className="workHistory">
           <summary>工作记录 · {t.workLog.length} 条</summary>
