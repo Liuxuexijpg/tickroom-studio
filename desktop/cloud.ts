@@ -6,6 +6,7 @@ import {
   ipcMain,
   type IpcMainInvokeEvent,
 } from 'electron'
+import { showShelf, closeShelf } from './shelf.ts'
 import { accountTag, type DaySettings } from './routine.ts'
 import type { RuntimeIntent, DayAction } from '../src/domain/runtime.ts'
 import { join } from 'node:path'
@@ -43,6 +44,17 @@ export function registerWindowActions(
     }
     throw Error('当前窗口不支持这项操作。')
   }
+  ipcMain.handle('desk:files', (e, identity: string, raw: unknown) => {
+    const { host, win } = sender(e)
+    const valid = () => matchesCloudWindow(host, win, identity)
+    return valid()
+      ? showShelf(win, JSON.stringify([host, accountTag(identity)]), raw, valid)
+      : false
+  })
+  ipcMain.handle('desk:close-files', (e) => {
+    const { win } = sender(e, false)
+    closeShelf(win)
+  })
   ipcMain.handle('desk:status', (e, identity: string) => {
     const { host, win } = sender(e, false)
     const tag = accountTag(identity)

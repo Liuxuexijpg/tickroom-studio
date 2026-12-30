@@ -3,7 +3,7 @@ import type { Task, Waiting, Workspace } from './model.ts'
 
 export const isWaiting = (t: Task) => !t.done && t.status === 'waiting'
 export function followDate(t: Task) {
-  return isWaiting(t) ? t.waiting?.followUp || '' : ''
+  return isWaiting(t) && !t.dependencyHold ? t.waiting?.followUp || '' : ''
 }
 export function waitingFor(info?: Waiting) {
   return [info?.contact, info?.material].filter(Boolean).join(' · ')
@@ -19,6 +19,7 @@ export function followLabel(t: Task, today = dateKey()) {
 }
 export function waitSummary(t: Task, today = dateKey()) {
   if (!isWaiting(t)) return ''
+  if (t.dependencyHold) return '等待前置任务 · 完成后自动解锁'
   return [followLabel(t, today), waitingFor(t.waiting) || '等待内容待补'].join(
     ' · ',
   )

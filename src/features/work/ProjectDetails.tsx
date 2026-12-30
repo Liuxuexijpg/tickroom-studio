@@ -1,3 +1,5 @@
+import { FilesPanel } from './FilesPanel'
+import { PinProject, PlanTree } from './ProjectTree'
 import { ContinueProject } from '../worklog/Continuity'
 import { ExperienceSummary } from './Experience'
 import { insightTitle } from '../../domain/learning'
@@ -30,9 +32,9 @@ import {
 
 export function ProjectDetails({ p }: { p: Project }) {
   const w = useWorkspace((s) => s.data)
-  const [tab, setTab] = useState<'overview' | 'tasks' | 'acceptance'>(
-    'overview',
-  )
+  const [tab, setTab] = useState<
+    'overview' | 'tasks' | 'acceptance' | 'structure' | 'files'
+  >('overview')
   const stages = projectStages(p)
   const current = stages[p.stage]
   const stageIds = new Set(stages.map((s) => s.id))
@@ -54,6 +56,7 @@ export function ProjectDetails({ p }: { p: Project }) {
     <article className="projectDetails">
       <div className="projectState">
         <Status p={p} />
+        <PinProject p={p} />
         <small>本周专注 {duration(minutesFor(w, p.id, true))}</small>
       </div>
       <div className="detailSwitcher" aria-label="项目详情视图">
@@ -80,7 +83,18 @@ export function ProjectDetails({ p }: { p: Project }) {
               nodes.length
             : ''}
         </button>
+        <button
+          aria-pressed={tab === 'structure'}
+          onClick={() => setTab('structure')}
+        >
+          结构
+        </button>
+        <button aria-pressed={tab === 'files'} onClick={() => setTab('files')}>
+          资料
+        </button>
       </div>
+      {tab === 'files' && <FilesPanel p={p} key={p.id} />}
+      {tab === 'structure' && <PlanTree p={p} />}
       {tab === 'overview' && (
         <>
           <ContinueProject project={p} />
@@ -264,7 +278,9 @@ export function ProjectDetails({ p }: { p: Project }) {
               update((w) => ({
                 ...w,
                 projects: w.projects.map((x) =>
-                  x.id === p.id ? { ...x, archived: false } : x,
+                  x.id === p.id
+                    ? { ...x, archived: false, pinned: undefined }
+                    : x,
                 ),
               }))
               ui({ drawer: null })

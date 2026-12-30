@@ -18,6 +18,8 @@ files:
   - desktop-build/agent-bridge.cjs
   - desktop-build/cloud-inbox.cjs
   - desktop-build/widget-preload.cjs
+  - desktop-build/shelf-preload.cjs
+  - desktop-build/web/shelf.html
   - desktop-build/dock-preload.cjs
   - desktop-build/web/dock.html
   - desktop-build/web/capsule.html

@@ -6,6 +6,11 @@ import type { Desktop } from '../src/domain/desktop.ts'
 // The page gets a fixed set of operations. Paths are selected by native dialogs in main.
 const bridge: Desktop = {
   onDeskRequest: deskReceiver(() => 'local'),
+  projectFiles: async (raw) => {
+    if (!navigator.userActivation.isActive) return false
+    const result = await ipcRenderer.invoke('files:open', raw)
+    return result.ok && result.value === true
+  },
   companion: () => ipcRenderer.invoke('companion:info'),
   widget: (v) => ipcRenderer.invoke('companion:widget', v),
   assistant: (client, allow, readOnly) =>

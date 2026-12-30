@@ -39,6 +39,7 @@ export type DesktopAction =
   | 'restorePrevious'
 import type { Companion, OnDeskRequest } from './companion.ts'
 export interface Desktop extends NativeBridge, Companion {
+  projectFiles?: (input: unknown) => Promise<boolean>
   scanWork: (query: ScanQuery) => Promise<Result<ScanResult>>
   workDestinations: () => Promise<Result<string[]>>
   sendWork: (origin: string, batch: WorkBatch) => Promise<Result<boolean>>
@@ -85,6 +86,7 @@ declare global {
   interface Window {
     tickroom?: Desktop
     tickroomInbox?: {
+      projectFiles?: (input: unknown) => Promise<boolean>
       onDeskRequest?: OnDeskRequest
       status?: (identity: string) => Promise<{
         state: 'current' | 'different' | 'other'

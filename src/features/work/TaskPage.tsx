@@ -237,7 +237,11 @@ export function TaskPage() {
                           <span className="blue">
                             {' '}
                             · 计划 {task.plannedFor}
-                            {task.plannedTime ? ' ' + task.plannedTime : ''}
+                            {task.plannedTime
+                              ? ' ' +
+                                task.plannedTime +
+                                (task.plannedEnd ? '–' + task.plannedEnd : '')
+                              : ''}
                           </span>
                         )}
                         {task.mutedInFamily && <span> · 已暂停个人提醒</span>}
@@ -257,6 +261,7 @@ export function TaskPage() {
                         <span>已完成</span>
                       ) : (
                         <select
+                          disabled={!!task.dependencyHold}
                           aria-label={'执行状态 ' + context}
                           value={task.status}
                           onChange={(e) => {

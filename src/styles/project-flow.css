@@ -1,0 +1,368 @@
+.projectDetails .projectState {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.projectDetails .detailSwitcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.projectDetails .detailSwitcher button {
+  flex: 1 1 auto;
+  white-space: nowrap;
+  min-width: 0;
+  padding: 6px 9px;
+}
+.pinProject {
+  font-size: 13px;
+  padding: 5px 10px;
+  white-space: nowrap;
+}
+.pinProject[aria-pressed='true'],
+.projectStar {
+  color: var(--amber);
+}
+.projectStar {
+  margin-right: 5px;
+}
+.dependencyChoice,
+.dependencyImpact,
+.templateMaker,
+.delayEditor,
+.handoffLog,
+.versionItem {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  margin: 9px 0;
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.dependencyImpact summary,
+.dependencyChoice summary,
+.delayEditor summary,
+.templateMaker summary,
+.handoffLog summary,
+.versionItem summary {
+  cursor: pointer;
+  color: var(--blue);
+  font-size: 14px;
+  font-weight: 600;
+}
+.dependencyImpact .dayOps,
+.templateMaker .dayOps,
+.planTree .dayOps,
+.delayEditor .dayOps {
+  margin: 12px 0;
+}
+.dependencyImpact .dayOps button[aria-pressed='true'],
+.planTree button[aria-pressed='true'],
+.versionBook button[aria-pressed='true'] {
+  background: var(--pick);
+  color: var(--blue);
+}
+.dependencyImpact article {
+  display: grid;
+  gap: 5px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+.dependencyImpact article button.link {
+  white-space: normal;
+  text-align: left;
+  justify-content: start;
+  overflow-wrap: anywhere;
+}
+.relationList,
+.moveList {
+  max-height: 295px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  margin: 7px 0;
+}
+.relationList label,
+.moveList label,
+.tickChoice {
+  display: flex;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 3px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.relationList label:last-child,
+.moveList label:last-child {
+  border: 0;
+}
+.relationList input[type='checkbox'],
+.moveList input[type='checkbox'],
+.tickChoice input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  margin: 0;
+}
+.relationList small,
+.moveList small,
+.treeHead small,
+.treeBranch small,
+.versionBook small,
+.dependencyImpact small {
+  display: block;
+  color: var(--mut);
+  font-size: 12px;
+  font-weight: 400;
+}
+.delayEditor .dayOps input {
+  width: 85px;
+}
+.delayEditor fieldset,
+.finishStage fieldset,
+.versionBook fieldset,
+.scheduleForm fieldset {
+  border: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+.delayEditor p,
+.finishStage p,
+.templateMaker p,
+.versionBook p,
+.dependencyChoice p,
+.handoffLog p {
+  line-height: 1.65;
+  font-size: 14px;
+  color: var(--sub);
+  white-space: pre-wrap;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.delayEditor .red,
+.finishStage .red,
+.versionBook .red,
+.moveList .red {
+  color: var(--red);
+}
+.planTree,
+.versionBook {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.planTree header,
+.versionBook header {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.planTree .dayOps input,
+.templateMaker input {
+  min-width: 135px;
+  flex: 1;
+  width: 100%;
+}
+.treeTrunk {
+  border-left: 1px solid var(--line);
+  margin-left: 13px;
+  min-width: 0;
+}
+.treeTrunk article {
+  margin: 0 0 5px -14px;
+  padding: 2px 0;
+}
+.treeTrunk .treeHead {
+  width: 100%;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  text-align: left;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 21px;
+  gap: 11px;
+  min-height: 52px;
+  padding: 6px 4px 6px 0;
+  white-space: normal;
+}
+.treeTrunk .treeHead em {
+  display: grid;
+  place-items: center;
+  background: var(--soft);
+  color: var(--sub);
+  border-radius: 50%;
+  height: 28px;
+  font: 600 12px var(--mono);
+  border: 1px solid var(--line);
+}
+.treeTrunk .treeHead b {
+  font-size: 15px;
+}
+.liveStage .treeHead em {
+  background: var(--blue);
+  color: white;
+}
+.liveStage .treeHead b {
+  color: var(--blue);
+}
+.treeHead small {
+  margin-top: 3px;
+}
+.treeBranch {
+  margin-left: 39px;
+  border-left: 2px solid var(--line);
+  padding-left: 10px;
+}
+.liveStage .treeBranch {
+  border-left-color: var(--blue);
+}
+.treeBranch .branchTask,
+.treeBranch .branchNode {
+  text-align: left;
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+  width: 100%;
+  height: auto;
+  border: 0;
+  box-shadow: none;
+  border-radius: 6px;
+  font-size: 13px;
+  min-height: 33px;
+  padding: 7px 5px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.branchTask b {
+  font-weight: 500;
+  flex: 1;
+  min-width: 0;
+}
+.treeBranch .branchTask:hover,
+.treeHead:hover {
+  background: var(--soft);
+}
+.treeBranch .branchNode {
+  background: var(--pick);
+  color: var(--blue);
+  margin: 5px 0;
+}
+.treeBranch .treeDone b {
+  color: var(--mut);
+  text-decoration: line-through;
+}
+.treeBranch small {
+  white-space: nowrap;
+}
+.treeBranch .dayOps button {
+  font-size: 13px;
+}
+.versionBook .versionFinal {
+  color: var(--green);
+}
+.versionGrid > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.6;
+  gap: 5px 10px;
+  padding: 9px;
+  white-space: pre-wrap;
+}
+.versionGrid > div.differs {
+  background: var(--pick);
+}
+.versionGrid > div.differs small {
+  color: var(--blue);
+}
+.versionGrid small {
+  grid-column: 1/-1;
+}
+.versionLink {
+  margin-top: 5px;
+}
+.agendaDay.dropDate {
+  outline: 2px solid var(--blue);
+  background: var(--pick);
+}
+.dayItem[draggable='true'],
+.agendaRow[draggable='true'] {
+  cursor: grab;
+}
+.dayItem[draggable='true']:active {
+  cursor: grabbing;
+}
+@media (max-width: 560px) {
+  .treeBranch {
+    margin-left: 24px;
+  }
+  .planTree .dayOps button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .versionBook .two {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .versionBook .two > * {
+    min-width: 0;
+  }
+  .versionBook input,
+  .versionBook select {
+    min-width: 0;
+  }
+  .versionGrid > div {
+    font-size: 13px;
+  }
+}
+
+.filesPanel p,
+.fileRecord p {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  margin: 8px 0;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.filesPanel small {
+  line-height: 1.65;
+  display: block;
+}
+.fileRecord {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.fileRecord:first-of-type {
+  border: 0;
+}
+.fileRecord .portfolioLink {
+  text-align: left;
+}
+.filesPanel p[role='alert'] {
+  color: var(--red);
+}
+
+.planTree .priorStages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 8px;
+  padding: 8px 10px;
+  margin: 4px 0 8px;
+  font-size: 13px;
+  color: var(--sub);
+  background: var(--soft);
+  border: 0;
+  box-shadow: none;
+}

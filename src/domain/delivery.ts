@@ -146,6 +146,7 @@ export function review(
   const node = {
     ...candidate,
     rounds: prev?.rounds,
+    versions: prev?.versions,
     exception:
       candidate.result === 'conditional' ? candidate.exception : undefined,
     followUp:

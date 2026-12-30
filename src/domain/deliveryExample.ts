@@ -471,6 +471,45 @@ export function deliveryExample(now = new Date()): Workspace {
     'todo',
     'medium',
   )
+  const attach = (title: string, ids: string[]) => {
+    const t = tasks.find((t) => t.title === title)!
+    t.dependencyHold = 'todo'
+    t.status = 'waiting'
+    t.dependsOn = ids
+    return t.id
+  }
+  const erp = tasks.find((t) => t.title === '等 ERP 团队补发异常样单')!
+  const verify = attach('验证重试与补偿链路', [fix, erp.id])
+  const report = attach('整理联调对账表并提交复验', [verify])
+  attach('执行全链路系统测试', [report])
+  const sampleNode = milestones.find((m) => m.title === '联调复验')!
+  if (sampleNode)
+    sampleNode.versions = [
+      {
+        id: 'sample-v1',
+        day: day(-3),
+        label: 'V1.0',
+        materials: '出库接口清单.xlsx\n首轮测试记录.docx',
+        criteria: '常规出库回传数量一致',
+        changes: '首轮送审',
+        reviewer: '试点仓负责人',
+        reason: '重试时出现两笔扣减，需补充异常链路记录。',
+        result: 'revision',
+        final: false,
+      },
+      {
+        id: 'sample-v2',
+        day: day(0),
+        label: 'V1.1 草稿',
+        materials: '出库接口清单.xlsx\n重复扣减复现记录.docx\n联调对账表.xlsx',
+        criteria: '同一单据跨日重发或乱序回传后，只扣减一次',
+        changes: '增加重试场景、库存流水和补偿核对项。',
+        reviewer: '',
+        reason: '',
+        result: 'pending',
+        final: false,
+      },
+    ]
   const note = '联调记录 · 出库回执'
   const spec = 'ERP 接口清单'
   return {

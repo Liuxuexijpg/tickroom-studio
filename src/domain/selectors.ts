@@ -7,6 +7,7 @@ import { nodeDate, receipt } from './delivery.ts'
 import { nextAcceptance } from './workflow.ts'
 export const active = (w: Workspace) => w.projects.filter((p) => !p.archived)
 export function projectOrder(a: Project, b: Project) {
+  if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1
   return (
     Number(!!b.block) - Number(!!a.block) ||
     (nextDeliveryDate(a) || '9999').localeCompare(

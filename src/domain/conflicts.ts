@@ -64,6 +64,7 @@ export function taskConflicts(
 }
 
 const changesLabel = {
+  templates: '项目流程模板',
   operations: '助手操作记录',
   inbox: '临时收件箱',
   nowOnly: '首页视图',

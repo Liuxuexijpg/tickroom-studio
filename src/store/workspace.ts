@@ -12,6 +12,7 @@ import { create } from 'zustand'
 import { unwrap, type StorageInfo } from '../domain/desktop'
 import { initialWorkspace, blankWorkspace } from '../domain/seed'
 import { setVaultIndex } from './vault'
+import { reconcile, canComplete } from '../domain/dependencies'
 import { trackDates } from '../domain/scheduling'
 import { replaceTask } from '../domain/taskList'
 import { dateKey } from '../domain/dates'
@@ -111,7 +112,7 @@ export const useWorkspace = create<Store>()((set, get) => ({
   data: start(),
   update: (change) => {
     const current = get().data
-    const next = trackDates(current, change(current))
+    const next = reconcile(trackDates(current, change(current)))
     if (next === current) return
     const data =
       next.tasks !== current.tasks || next.goals !== current.goals
@@ -300,6 +301,8 @@ export function toggleTask(id: string) {
   const w = useWorkspace.getState().data
   const t = w.tasks.find((t) => t.id === id)
   if (!t || w.projects.some((p) => p.id === t.source && p.archived)) return
+  if (!t.done && !canComplete(w, t))
+    return notify('还有前置任务未完成，请先处理依赖。')
   const next = {
     ...t,
     done: !t.done,

@@ -42,16 +42,28 @@ export async function features({
   await modal.locator('select[name=status]').selectOption('done')
   await submit()
   await brief.getByText('4/7', { exact: true }).waitFor()
-  for (let i = 0; i < 2; i++) {
+  // The two remaining integration steps are already held by prerequisites.
+  for (let round = 0; round < 2; round++) {
+    await brief.getByText('查看 3 项等待', { exact: true }).waitFor()
     await brief.locator('.briefNext').click()
-    await modal.locator('select[name=status]').selectOption('waiting')
-    await click(modal, '暂不提醒')
-    await submit()
+    assert.equal(await modal.locator('.waitQueue article').count(), 3)
+    assert.equal(
+      await modal
+        .locator('.waitQueue article')
+        .filter({ hasText: '等待前置任务' })
+        .count(),
+      2,
+    )
+    await modal
+      .locator('.waitQueue article')
+      .filter({ hasText: '等 ERP' })
+      .locator('.waitOpen')
+      .click()
+    if (!round) {
+      await click(modal, '暂不提醒')
+      await submit()
+    }
   }
-  await brief.getByText('查看 3 项等待', { exact: true }).waitFor()
-  await brief.locator('.briefNext').click()
-  assert.equal(await modal.locator('.waitQueue article').count(), 3)
-  await modal.locator('.waitQueue article').first().locator('.waitOpen').click()
   const due = await modal.locator('input[name=due]').inputValue()
   await click(modal, '今天')
   await submit()
@@ -73,7 +85,12 @@ export async function features({
   await snapshot(p, 'a1-等待')
   const one = p.locator('.inboxRow').filter({ hasText: '等 ERP' })
   await one.locator('.received').click()
-  assert.equal(await p.locator('.inboxRow').count(), 2)
+  // Receiving materials resumes work. Only completion unlocks the next task.
+  assert.equal(await p.locator('.inboxRow').count(), 3)
+  assert.equal(
+    await p.locator('.inboxRow').filter({ hasText: '等待前置任务' }).count(),
+    3,
+  )
   await nav('项目管理')
   await p.locator('.portfolioName').click()
   await click(p, '复盘与简历素材')

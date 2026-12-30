@@ -1,6 +1,7 @@
 import { StepLink } from './ProjectBrief'
 import { TaskFocus } from '../../components/TaskFocus'
 import { ExampleEntry } from './ExampleEntry'
+import { DependencyImpact } from './Dependencies'
 import { useState } from 'react'
 import { Heading, Status } from '../../components/Common'
 import { Icon } from '../../components/Icon'
@@ -131,7 +132,7 @@ export function ProjectPortfolio() {
             nextDeliveryDate(b) || '9999',
           ) || projectOrder(a, b)
         )
-      return projectOrder(a, b)
+      return Number(!!b.pinned) - Number(!!a.pinned) || projectOrder(a, b)
     })
   return (
     <div className="portfolio">
@@ -156,6 +157,7 @@ export function ProjectPortfolio() {
           </div>
         }
       />
+      <DependencyImpact />
       <section className="portfolioList" aria-label="项目列表">
         <div className="portfolioFilters" aria-label="筛选项目">
           {filters.map((f) => (
@@ -211,6 +213,11 @@ export function ProjectPortfolio() {
                   onClick={() => ui({ drawer: { kind: 'project', id: p.id } })}
                 >
                   <i className="projectDot" style={{ background: p.color }} />
+                  {p.pinned && !p.archived && (
+                    <span className="projectStar" title="重点项目">
+                      ★
+                    </span>
+                  )}
                   {p.name}
                   <Icon name="chev" />
                 </button>

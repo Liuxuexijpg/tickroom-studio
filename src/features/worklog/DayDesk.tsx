@@ -604,7 +604,9 @@ export function CloseDay() {
               >
                 <option value="keep">保持原样</option>
                 {isWaiting(t) ? (
-                  <option value="follow">调整跟进日</option>
+                  t.dependencyHold ? null : (
+                    <option value="follow">调整跟进日</option>
+                  )
                 ) : (
                   <>
                     <option value="complete">标为已完成</option>

@@ -1,3 +1,4 @@
+import { canComplete, reconcile } from './dependencies.ts'
 import { waitingFor } from './waiting.ts'
 import { followUp } from './recurrence.ts'
 import { dateKey } from './dates.ts'
@@ -101,6 +102,7 @@ export function changeTaskStatus(w: Workspace, id: string, status: Status) {
     !task ||
     task.done ||
     task.status === status ||
+    !!task.dependencyHold ||
     w.projects.some((p) => p.id === task.source && p.archived)
   )
     return w
@@ -145,6 +147,7 @@ export function skipOccurrence(w: Workspace, task: Task, today = dateKey()) {
     scheduledDue: undefined,
     plannedFor: undefined,
     plannedTime: undefined,
+    plannedEnd: undefined,
     scheduleHistory: undefined,
     skippedDates: [...(task.skippedDates || []), task.due].slice(-30),
   }
@@ -154,7 +157,8 @@ export function skipOccurrence(w: Workspace, task: Task, today = dateKey()) {
 // A completed or reassigned task must not keep accruing time on its old source.
 export function replaceTask(w: Workspace, task: Task, now: number) {
   const previous = w.tasks.find((t) => t.id === task.id)
-  if (!previous) return w
+  if (!previous || (!previous.done && task.done && !canComplete(w, task)))
+    return w
   const stop =
     w.timer.taskId === task.id &&
     (task.done || task.status === 'waiting' || task.source !== previous.source)
@@ -230,26 +234,29 @@ export function removeTask(w: Workspace, id: string, now: number) {
     return
   const focused = w.timer.taskId === id
   const settled = focused ? finishSegment(w, now, true) : w
-  const data: Workspace = {
-    ...settled,
-    ...removedWork(w, [task], now),
-    tasks: w.tasks
-      .filter((t) => t.id !== id)
-      .map((t) => (t.parentId === id ? { ...t, parentId: undefined } : t)),
-    ...(w.insights && { insights: detachInsights(w, id) }),
-    timer: focused ? { ...settled.timer, taskId: undefined } : w.timer,
-    noteLinks:
-      w.noteLinks &&
-      Object.fromEntries(
-        Object.entries(w.noteLinks).map(([key, link]) => [
-          key,
-          link.taskId === id ? { projectId: link.projectId } : link,
-        ]),
+  const data: Workspace = reconcile(
+    {
+      ...settled,
+      ...removedWork(w, [task], now),
+      tasks: w.tasks
+        .filter((t) => t.id !== id)
+        .map((t) => (t.parentId === id ? { ...t, parentId: undefined } : t)),
+      ...(w.insights && { insights: detachInsights(w, id) }),
+      timer: focused ? { ...settled.timer, taskId: undefined } : w.timer,
+      noteLinks:
+        w.noteLinks &&
+        Object.fromEntries(
+          Object.entries(w.noteLinks).map(([key, link]) => [
+            key,
+            link.taskId === id ? { projectId: link.projectId } : link,
+          ]),
+        ),
+      sessions: settled.sessions.map((s) =>
+        s.taskId === id ? { ...s, taskId: undefined } : s,
       ),
-    sessions: settled.sessions.map((s) =>
-      s.taskId === id ? { ...s, taskId: undefined } : s,
-    ),
-  }
+    },
+    now,
+  )
   function undo(current: Workspace): Workspace {
     // A cloud refresh, import or related edit invalidates this short-lived action.
     if (

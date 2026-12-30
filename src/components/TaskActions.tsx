@@ -122,6 +122,13 @@ function DeletePrompt({ id, close }: { id: string; close: () => void }) {
             {t.repeat && (
               <p>同时取消这条任务后续的重复安排。已经完成的记录会保留。</p>
             )}
+            {w.tasks.some((x) => x.dependsOn?.includes(id)) && (
+              <p className="red">
+                将同时移除{' '}
+                {w.tasks.filter((x) => x.dependsOn?.includes(id)).length}{' '}
+                项对本任务的依赖。没有其他前置任务时会自动解除依赖等待。
+              </p>
+            )}
             {focused && <p>本轮专注会结束，已投入的时间会保留。</p>}
             {linked && <p>关联笔记会保留在原项目中。</p>}
             {t.milestoneId && <p>关联的验收节点会保留。</p>}

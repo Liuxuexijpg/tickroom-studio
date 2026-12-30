@@ -85,7 +85,7 @@ export function WaitingFields({
   )
 }
 export function Received({ task }: { task: Task }) {
-  if (!isWaiting(task)) return null
+  if (!isWaiting(task) || task.dependencyHold) return null
   function receive() {
     const w = useWorkspace.getState().data
     const next = receiveMaterial(w, task)

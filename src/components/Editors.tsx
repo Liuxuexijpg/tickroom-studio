@@ -1,3 +1,5 @@
+import { DependencyChoice } from '../features/work/Dependencies'
+import { dependencyIssue, reconcile, canComplete } from '../domain/dependencies'
 import {
   SplitDraft,
   StepLinks,
@@ -96,8 +98,13 @@ export function TaskEditor({
     t?.followingId && w.tasks.find((x) => x.id === t.followingId)
   const future = t && !t.done && t.repeat ? nextOccurrence(t, dateKey()) : ''
   const [insight] = useState(() => w.insights?.find((i) => i.id === insightId))
+  const [deps, reviseDeps] = useState<string[]>(t?.dependsOn || [])
   const [state, setState] = useState<Status | 'done'>(
-    enterWaiting ? 'waiting' : t?.done ? 'done' : t?.status || 'todo',
+    enterWaiting
+      ? 'waiting'
+      : t?.done
+        ? 'done'
+        : t?.dependencyHold || t?.status || 'todo',
   )
   const [waiting, setWaiting] = useState<Waiting>({
     contact: t?.waiting?.contact || '',
@@ -171,6 +178,11 @@ export function TaskEditor({
     )
       return notify('收件已在别处修改或移除，请关闭后核对。')
     const task: Task = {
+      dependsOn: deps.length ? deps : undefined,
+      plannedEnd:
+        plan && value(f, 'plannedTime')
+          ? value(f, 'plannedEnd') || undefined
+          : undefined,
       parentId: t?.source === src ? t.parentId : undefined,
       plannedFor: plan || undefined,
       plannedTime: plan ? value(f, 'plannedTime') || undefined : undefined,
@@ -223,6 +235,21 @@ export function TaskEditor({
       priority: value(f, 'priority') as Priority,
       due: value(f, 'due'),
     }
+    if (
+      task.plannedEnd &&
+      task.plannedTime &&
+      task.plannedEnd <= task.plannedTime
+    )
+      return notify('计划结束时间应晚于开始时间')
+    if (deps.length && task.done && !canComplete(w, task))
+      return notify('还有前置工作未完成。')
+    if (!canComplete(w, task) && task.status === 'doing' && !t?.dependencyHold)
+      return notify('请先将状态改为待处理，前置完成后再开始。')
+    const problem = dependencyIssue([
+      ...w.tasks.filter((x) => x.id !== task.id),
+      task,
+    ])
+    if (problem) return notify(problem)
     const ending =
       w.timer.taskId === id &&
       id &&
@@ -256,7 +283,7 @@ export function TaskEditor({
       return notify('添加步骤时请保留原项目、单次任务和可执行状态。')
     try {
       update((w) => {
-        const original = id
+        const draft = id
           ? replaceTask(w, task, Date.now())
           : {
               ...(fromInbox ? amend(w, fromInbox.id, fromInbox.expected) : w),
@@ -269,6 +296,7 @@ export function TaskEditor({
                   )
                 : w.insights,
             }
+        const original = reconcile(draft)
         if (!added.length) return original
         const current = original.tasks.find((x) => x.id === task.id)!
         const children = splitSteps(original, current, added, ref)
@@ -586,6 +614,12 @@ export function TaskEditor({
           </label>
         </div>
         {plan && (
+          <label>
+            计划结束时间（可选）
+            <input type="time" name="plannedEnd" defaultValue={t?.plannedEnd} />
+          </label>
+        )}
+        {plan && (
           <p className={due && plan > due ? 'red' : 'help'}>
             {due && plan > due
               ? '计划已晚于截止日，请核对交付安排。'
@@ -741,6 +775,10 @@ export function TaskEditor({
             )}
           </select>
         </label>
+        {(project || selectedSource === 'work' || deps.length > 0) &&
+          (!frequency || deps.length > 0) && (
+            <DependencyChoice current={t} selected={deps} set={reviseDeps} />
+          )}
         {state === 'waiting' ? (
           <>
             <WaitingFields value={waiting} change={setWaiting} due={due} />

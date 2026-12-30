@@ -95,6 +95,8 @@ export function wrapUp(
       (!newDay || !z.iso.date().safeParse(newDay).success || newDay <= day)
     )
       throw Error('「' + task.title + '」请选择明天或之后的日期。')
+    if (current.dependencyHold && choice === 'follow')
+      throw Error('依赖任务完成后会自动解锁，无需设置跟进日。')
     if (isWaiting(current) && choice !== 'follow' && choice !== 'due')
       throw Error('请先处理等待中的任务。')
     if (current.repeat && choice === 'due')
@@ -126,6 +128,7 @@ export function wrapUp(
                 ...current,
                 plannedFor: newDay,
                 plannedTime: undefined,
+                plannedEnd: undefined,
                 status: 'todo',
               }
     next = replaceTask(next, result, now)

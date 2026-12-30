@@ -63,6 +63,10 @@ export function ProjectEditor({
     (!!project.due || !!project.dueChanges?.length) &&
     due !== project.due
   const signed = project && receipt(project)
+  const templates = useWorkspace((s) => s.data.templates)
+  const customTemplates = Object.entries(templates || {}).map(
+    ([id, definition]) => ({ ...definition, id }),
+  )
   const [template, setTemplate] = useState(id ? 'existing' : 'contract')
   const [stages, setStages] = useState<StageRow[]>(() =>
     project ? projectStages(project) : workflows[0].stages.map(newStage),
@@ -74,7 +78,9 @@ export function ProjectEditor({
     deliveryRef = useRef<HTMLInputElement>(null)
   const currentName = stages.find((s) => s.id === current)?.name || ''
   function applyTemplate(key: string) {
-    const selected = workflows.find((w) => w.id === key)
+    const selected = [...workflows, ...customTemplates].find(
+      (w) => w.id === key,
+    )
     if (!selected) return
     const next = selected.stages.map(
       (name) => stages.find((s) => s.name === name) || newStage(name),
@@ -169,7 +175,7 @@ export function ProjectEditor({
     update((w) => ({
       ...w,
       projects: w.projects.map((p) =>
-        p.id === id ? { ...p, archived: true } : p,
+        p.id === id ? { ...p, archived: true, pinned: undefined } : p,
       ),
       timer:
         w.timer.source === id
@@ -269,6 +275,15 @@ export function ProjectEditor({
               <option value={template}>
                 {template === 'existing' ? '当前项目流程' : '已自定义流程'}
               </option>
+            )}
+            {!!customTemplates.length && (
+              <optgroup label="我的模板">
+                {customTemplates.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </optgroup>
             )}
             {workflows.map((w) => (
               <option value={w.id} key={w.id}>

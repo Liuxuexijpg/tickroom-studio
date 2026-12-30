@@ -1,3 +1,4 @@
+import { showShelf } from './shelf.ts'
 import { desktopModel } from './savedModel.ts'
 import { localFeedback } from './feedback.ts'
 import { readToday } from './journal.ts'
@@ -240,6 +241,10 @@ function register() {
     sendWork(target, batch),
   )
   handle('cloud:open', (input: string) => openCloudWindow(input, !isolated))
+  handle('files:open', (raw: unknown) => {
+    const key = storage.db.file
+    return showShelf(main, 'local:' + key, raw, () => storage.db.file === key)
+  })
   handle('companion:info', runtime.companion.info)
   handle('companion:widget', runtime.companion.widget)
   handle('companion:usage', runtime.companion.usage)
@@ -314,7 +319,7 @@ async function start() {
     if (
       url.host !== 'app' ||
       request.method !== 'GET' ||
-      !/^\/(?:assets\/[a-z0-9._-]+|hourglass\.svg|capsule\.html|dock\.html)?$/i.test(
+      !/^\/(?:assets\/[a-z0-9._-]+|hourglass\.svg|capsule\.html|dock\.html|shelf\.html)?$/i.test(
         url.pathname,
       )
     )
@@ -334,7 +339,7 @@ async function start() {
         responseHeaders: {
           ...details.responseHeaders,
           'Content-Security-Policy': [
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'none'",
+            "default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'none'",
           ],
         },
       })

@@ -1,3 +1,4 @@
+import { dependencyIssue, reconcile } from './dependencies.ts'
 import { z } from 'zod'
 import { operation } from './operation.ts'
 import { quickSchema } from './inbox.ts'
@@ -24,6 +25,39 @@ const conclusion = {
 }
 const milestone = z.object({
   ...conclusion,
+  versions: z
+    .array(
+      z
+        .strictObject({
+          id,
+          day,
+          label: text.trim().min(1).max(80),
+          materials: text.trim().min(1).max(3000),
+          criteria: text.trim().min(1).max(1600),
+          changes: text.max(1400),
+          result: conclusion.result,
+          reason: text.max(1400),
+          reviewer: text.max(120),
+          final: z.boolean(),
+        })
+        .refine(
+          (v) =>
+            (!v.final || v.result === 'accepted') &&
+            (v.result !== 'revision' || !!v.reason.trim()) &&
+            (v.result === 'pending' || !!v.reviewer.trim()),
+        ),
+    )
+    .max(100)
+    .refine(
+      (list) =>
+        new Set(list.map((v) => v.id)).size === list.length &&
+        new Set(list.map((v) => v.label)).size === list.length &&
+        list.every(
+          (v, i) =>
+            (!v.final || i === list.length - 1) && (!i || !!v.changes.trim()),
+        ),
+    )
+    .optional(),
   formal: z.boolean().optional(),
   rounds: z
     .array(
@@ -90,6 +124,18 @@ const project = z
     name: text,
     color: text,
     experience: experience.optional(),
+    pinned: z.boolean().optional(),
+    handovers: z
+      .array(
+        z.strictObject({
+          day,
+          from: text,
+          to: text,
+          summary: text.trim().min(1).max(1600),
+          moved: z.array(text),
+        }),
+      )
+      .optional(),
     returnPoint: z
       .strictObject({
         at: z.int().positive().max(8640000000000000),
@@ -168,6 +214,9 @@ const task = z.object({
     .optional(),
   mutedInFamily: z.boolean().optional(),
   followingId: id.optional(),
+  dependsOn: z.array(id).max(40).optional(),
+  dependencyHold: z.enum(['doing', 'todo']).optional(),
+  plannedEnd: hhmm.optional(),
   parentId: id.optional(),
   plannedFor: day.optional(),
   plannedTime: hhmm.optional(),
@@ -241,6 +290,16 @@ const timer = z
 export const workspaceSchema = z
   .object({
     practice: practiceSchema.optional(),
+    templates: record(
+      z.strictObject({
+        name: text.trim().min(1).max(60),
+        stages: z
+          .array(text.trim().min(1).max(120))
+          .min(1)
+          .max(60)
+          .refine((a) => new Set(a).size === a.length),
+      }),
+    ).optional(),
     operations: record(operation).optional(),
     inbox: record(quickSchema).optional(),
     nowOnly: z.boolean().optional(),
@@ -306,6 +365,17 @@ export const workspaceSchema = z
       ...w.projects.map((p) => p.milestones || []),
     ].every((rows) => new Set(rows.map((r) => r.id)).size === rows.length),
   )
+  .refine(
+    (w) =>
+      w.projects.filter((p) => !p.archived && p.pinned).length <= 3 &&
+      !dependencyIssue(w.tasks) &&
+      w.tasks.every(
+        (t) =>
+          !t.plannedEnd ||
+          (!!t.plannedFor && !!t.plannedTime && t.plannedTime < t.plannedEnd),
+      ),
+  )
+  .transform((w) => reconcile(w))
 const backup = z.object({
   format: z.literal('tickroom-workspace'),
   version: z.literal(1),

@@ -155,7 +155,15 @@ export async function desktopSync({ origin, directory, spki, secret, mobile }) {
     }
     assert.deepEqual(
       await web.evaluate(() => Object.keys(window.tickroomInbox)),
-      ['onDeskRequest', 'status', 'remember', 'open', 'onToday', 'listen'],
+      [
+        'projectFiles',
+        'onDeskRequest',
+        'status',
+        'remember',
+        'open',
+        'onToday',
+        'listen',
+      ],
     )
     assert.deepEqual(
       await local.evaluate(
@@ -166,6 +174,16 @@ export async function desktopSync({ origin, directory, spki, secret, mobile }) {
     assert.equal(await web.evaluate(() => typeof window.tickroom), 'undefined')
     assert.equal(
       await web.evaluate(() => window.tickroomInbox.open('filesystem')),
+      false,
+    )
+    assert.equal(await web.evaluate(() => typeof window.fileDesk), 'undefined')
+    assert.equal(
+      await web.evaluate(() =>
+        window.tickroomInbox.projectFiles({
+          kind: 'preview',
+          file: 'from-web.md',
+        }),
+      ),
       false,
     )
     const deliver = (payload) =>

@@ -25,6 +25,7 @@ import './styles/family.css'
 import './styles/obsidian.css'
 import './styles/day.css'
 import './styles/operations.css'
+import './styles/project-flow.css'
 import { CloudGate } from './features/cloud/CloudGate'
 import App from './app/App'
 createRoot(document.getElementById('root')!).render(

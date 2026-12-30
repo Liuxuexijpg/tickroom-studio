@@ -48,7 +48,8 @@ function taskRow(t: Task) {
     estimateMinutes: t.estimateMinutes || null,
     priority: t.priority,
     status: t.done ? 'done' : t.status,
-    followUp: t.waiting?.followUp || null,
+    followUp: t.dependencyHold ? null : t.waiting?.followUp || null,
+    dependsOn: t.dependsOn || [],
   }
 }
 export function readForAssistant(

@@ -112,7 +112,7 @@ export function DeleteProjectDialog({ id }: { id: string }) {
       <p className="help">
         随项目删除 {w.tasks.filter((t) => t.source === id).length} 项任务、
         {project.milestones?.length || 0}{' '}
-        个验收节点及该项目的专注记录。项目复盘与简历素材会一起删除，随手记、已存档的报告和独立笔记会保留。
+        个验收节点及该项目的专注记录。项目复盘与简历素材会一起删除，随手记、已存档的报告和独立笔记会保留。项目目录中的原文件和本机副本会保留，可在资料中心单独移除关联。
       </p>
       {busy && <p className="red">当前专注也会结束。</p>}
       <div className="actions">
@@ -468,7 +468,9 @@ export function MilestoneEditor({
       </div>
       {removing && (
         <div className="actions">
-          <span>删除节点和全部验收记录？关联任务会保留。</span>
+          <span>
+            删除节点、交付版本和全部验收记录？关联任务和本机文件会保留。
+          </span>
           <button type="button" onClick={() => setRemoving(false)}>
             保留节点
           </button>
@@ -559,6 +561,16 @@ export function StagePlan({ p }: { p: Project }) {
         {!p.archived && (
           <div className="actions">
             <button onClick={() => openTimeline(p.id)}>甘特时间轴</button>
+            {!!stages[p.stage + 1] &&
+              p.receipts?.at(-1)?.kind !== 'received' && (
+                <button
+                  onClick={() =>
+                    ui({ dialog: { kind: 'handover', project: p.id } })
+                  }
+                >
+                  阶段收尾
+                </button>
+              )}
             <button
               onClick={() =>
                 ui({
@@ -650,6 +662,15 @@ export function ProjectMilestones({ p }: { p: Project }) {
               {acceptanceStates[m.result]}
             </span>
           </div>
+          <button
+            className="versionLink link blue"
+            onClick={() =>
+              ui({ dialog: { kind: 'version', project: p.id, node: m.id } })
+            }
+          >
+            交付版本 · {m.versions?.length || 0}
+            {m.versions?.at(-1)?.final ? ' · 已定稿' : ''}
+          </button>
           <ReviewHistory node={m} />
           <div className="linkedItems">
             {tasks

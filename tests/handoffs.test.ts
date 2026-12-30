@@ -35,8 +35,19 @@ import { merge } from '../src/domain/cloud.ts'
 import { taskDraft } from '../src/features/ai/drafts.ts'
 
 const at = new Date('2026-12-31T12:00:00')
+// Keep the original independent-task fixture for manual waits. Linked work has its own tests.
+function manualHandoff() {
+  const w = deliveryExample(at)
+  for (const t of w.tasks)
+    if (t.dependencyHold) {
+      t.status = t.dependencyHold
+      delete t.dependsOn
+      delete t.dependencyHold
+    }
+  return w
+}
 test('X04 联调修复影响本阶段，三个等待不跨阶段，样单收回和回归可独立推进', () => {
-  let w = deliveryExample(at)
+  let w = manualHandoff()
   const p = w.projects[0]
   const original = structuredClone(p)
   const result = projectStep(w, p, '2026-12-31')
@@ -132,7 +143,7 @@ test('旧备份、冲突、进行中计时优先与等待自动停表', () => {
   assert.ok(old.tasks.some((t) => t.status === 'waiting' && !t.waiting))
   assert.equal(projectFacts(old, old.projects[0]).stage, '暂无任务')
   assert.equal(projectFacts(old, old.projects[0]).accepted, '未设节点')
-  const w = deliveryExample(at)
+  const w = manualHandoff()
   const t = w.tasks.find((t) => t.status === 'waiting')!
   const alternate = structuredClone(w)
   alternate.tasks.find((item) => item.id === t.id)!.waiting!.contact = '已改'

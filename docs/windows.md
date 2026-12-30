@@ -9,7 +9,7 @@
 5. 从浏览器迁移时，请在原浏览器、原地址导出完整 JSON，再在桌面版中预览并确认恢复。完成后检查任务、报告、内置笔记及模型连接。详见[本地存储与迁移](storage.md)。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\Tickroom-Studio-Setup-0.20.0.exe
+Get-FileHash -Algorithm SHA256 -LiteralPath .\Tickroom-Studio-Setup-0.21.0.exe
 ```
 
 ## 选择日常或开发工作区
@@ -45,6 +45,10 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\Tickroom-Studio-Setup-0.20.0.exe
 ## 悬浮工作台与助手
 
 在本机「系统设置 → 悬浮工作台与助手」中可分别启用置顶小窗、Codex、WorkBuddy 和软件用时统计。安装包包含应用用时组件，默认不开启。MCP 连接另需 Node.js 22 或更高版本，使用本机命名管道，无需在个人云打开新端口。具体步骤见[桌面工作台使用指南](companion.md)。
+
+## 项目资料中心
+
+打开项目的「资料」，选择「打开资料中心」。本机工作区和设为启动入口的个人云账号可分别关联本机目录。使用独立的本机窗口读取资料，网页和手机仅展示工作区中的交付清单。切换账号或工作区后重新打开。详见[交付流程与本机资料](projects.md)。
 
 ## 后台提醒
 

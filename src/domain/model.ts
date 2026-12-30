@@ -39,6 +39,19 @@ export interface Milestone extends Omit<ReviewRound, 'day' | 'openItems'> {
   stageId?: string
   due: string
   deliverable: string
+  versions?: DeliveryVersion[]
+}
+export interface DeliveryVersion {
+  id: string
+  day: string
+  label: string
+  materials: string
+  criteria: string
+  changes: string
+  result: keyof typeof acceptanceStates
+  reason: string
+  reviewer: string
+  final: boolean
 }
 export interface StagePlanDates {
   start: string
@@ -128,6 +141,14 @@ export interface ReturnPoint {
   by?: 'codex' | 'workbuddy' | 'model'
 }
 export interface Project {
+  pinned?: boolean
+  handovers?: {
+    day: string
+    from: string
+    to: string
+    summary: string
+    moved: string[]
+  }[]
   returnPoint?: ReturnPoint
   experience?: Experience
   stagePlans?: Record<string, StagePlanDates>
@@ -182,6 +203,9 @@ export interface WorkStamp {
   origin: 'manual' | 'codex' | 'workbuddy' | 'assistant'
 }
 export interface Task {
+  dependsOn?: string[]
+  dependencyHold?: 'todo' | 'doing'
+  plannedEnd?: string
   parentId?: string
   plannedFor?: string
   plannedTime?: string
@@ -250,6 +274,7 @@ export interface Timer {
   phase: 'idle' | 'running' | 'paused' | 'done'
 }
 export interface Workspace {
+  templates?: Record<string, { name: string; stages: string[] }>
   operations?: Record<string, import('./operation.ts').Operation>
   inbox?: Record<string, import('./inbox.ts').Thought>
   nowOnly?: boolean
@@ -286,6 +311,9 @@ export type Dialog =
   | { kind: 'returnPoint'; projectId: string; taskId?: string }
   | { kind: 'assistantInbox' }
   | { kind: 'inbox' }
+  | { kind: 'scheduleTask'; task: Task; day: string }
+  | { kind: 'version'; project: string; node: string }
+  | { kind: 'handover'; project: string }
   | { kind: 'wrapUp' }
   | {
       kind: 'workCapture'

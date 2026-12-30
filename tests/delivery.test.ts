@@ -149,7 +149,11 @@ test('删除重复任务不会生成下一次，不动同名事项、其他计�
     completedOn: undefined,
   }
   w.tasks.push(pending)
-  w.timer = { ...w.timer, taskId: w.tasks[25].id, phase: 'paused' }
+  w.timer = {
+    ...w.timer,
+    taskId: w.tasks.find((t) => t.status === 'doing' && !t.done)!.id,
+    phase: 'paused',
+  }
   const { data } = removeTask(w, pending.id, +now)!
   assert.equal(data.timer, w.timer)
   assert.ok(data.tasks.includes(task))

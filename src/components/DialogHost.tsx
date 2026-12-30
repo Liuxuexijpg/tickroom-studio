@@ -9,6 +9,9 @@ import { WaitingList } from '../features/work/Waiting'
 import { Planner } from '../features/agenda/Planner'
 import { Capture } from '../features/agenda/Capture'
 import { GoalEditor } from '../features/agenda/GoalEditor'
+import { CloseStage } from '../features/work/ProjectTree'
+import { Versions } from '../features/work/Versions'
+import { ScheduleTask } from '../features/agenda/ScheduleTask'
 import { StageSchedule } from '../features/work/StageSchedule'
 import { useRef, useEffect, useState, useMemo } from 'react'
 import { useWorkspace, useUI, ui } from '../store/workspace'
@@ -230,6 +233,9 @@ export function DialogHost() {
             binding: '绑定 Obsidian 笔记',
             vault: 'Obsidian 仓库',
             stagePlan: '阶段排期',
+            version: '交付版本',
+            scheduleTask: '安排时间',
+            handover: '阶段收尾',
             savedReport: '归档报告',
             report: 'AI 报告',
             note: '新笔记',
@@ -326,6 +332,12 @@ export function DialogHost() {
           <VaultEditor />
         ) : modal.kind === 'create' ? (
           <CreateMenu />
+        ) : modal.kind === 'scheduleTask' ? (
+          <ScheduleTask task={modal.task} day={modal.day} />
+        ) : modal.kind === 'version' ? (
+          <Versions project={modal.project} node={modal.node} />
+        ) : modal.kind === 'handover' ? (
+          <CloseStage project={modal.project} />
         ) : modal.kind === 'stagePlan' ? (
           <StageSchedule key={modal.projectId + modal.stageId} {...modal} />
         ) : modal.kind === 'milestone' ? (

@@ -3,9 +3,12 @@ import { reviewProblem, changedDecision, receipt } from './delivery.ts'
 import { same } from './cloud.ts'
 
 export const workspaceLimit = 8 * 1024 * 1024
-export const format = '6'
+export const format = '7'
 function extendedProject(p: Project) {
   return !!(
+    p.pinned ||
+    p.handovers?.length ||
+    p.milestones?.some((m) => m.versions?.length) ||
     p.returnPoint ||
     p.receipts?.length ||
     p.dueChanges?.length ||
@@ -19,6 +22,7 @@ function extendedProject(p: Project) {
 }
 export function extendedWorkspace(w: Workspace) {
   return !!(
+    Object.keys(w.templates || {}).length ||
     Object.keys(w.operations || {}).length ||
     Object.keys(w.inbox || {}).length ||
     w.nowOnly !== undefined ||
@@ -32,6 +36,9 @@ export function extendedWorkspace(w: Workspace) {
 }
 function extendedTask(t: Task) {
   return !!(
+    t.dependsOn?.length ||
+    t.dependencyHold ||
+    t.plannedEnd ||
     t.parentId ||
     t.plannedFor ||
     t.plannedTime ||
@@ -46,6 +53,7 @@ function extendedTask(t: Task) {
 }
 export function legacyLoss(before: Workspace, after: Workspace) {
   return (
+    !same(before.templates, after.templates) ||
     !same(before.operations, after.operations) ||
     !same(before.inbox, after.inbox) ||
     before.nowOnly !== after.nowOnly ||
@@ -86,6 +94,7 @@ export function invalidDeliveryChange(before: Workspace, after: Workspace) {
     const prev = before.projects.find((x) => x.id === p.id)
     if (same(prev, p)) continue
     if (
+      lostHistory(prev?.handovers, p.handovers) ||
       lostHistory(prev?.receipts, p.receipts) ||
       lostHistory(prev?.dueChanges, p.dueChanges)
     )
@@ -101,6 +110,22 @@ export function invalidDeliveryChange(before: Workspace, after: Workspace) {
       return true
     for (const node of p.milestones || []) {
       const old = prev?.milestones?.find((m) => m.id === node.id)
+      if (lostHistory(old?.versions, node.versions)) return true
+      if ((node.versions?.length || 0) > (old?.versions?.length || 0)) {
+        if (
+          old?.versions?.at(-1)?.final ||
+          (prev && (prev.archived || receipt(prev)))
+        )
+          return true
+        if (
+          node.versions?.at(-1)?.final &&
+          (node.result !== 'accepted' ||
+            after.tasks.some(
+              (t) => t.source === p.id && t.milestoneId === node.id && !t.done,
+            ))
+        )
+          return true
+      }
       if (lostHistory(old?.rounds, node.rounds)) return true
       if (!changedDecision(old, node) && old?.formal === node.formal) continue
       const round = node.rounds?.at(-1)

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>刻间 · 本机资料中心</title>
+    <link rel="stylesheet" href="assets/shelf.css" />
+    <script type="module" src="assets/shelf.js"></script>
+  </head>
+  <body>
+    <header>
+      <div>
+        <small>刻间工作室 / 本机资料</small>
+        <h1 id="project"></h1>
+      </div>
+      <div class="buttons">
+        <button id="inventory">管理本机资料</button
+        ><button id="refresh">刷新</button><button id="detach">解除目录</button
+        ><button id="browse" class="main">选择本机目录</button>
+      </div>
+    </header>
+    <section class="folder">
+      <span id="location">未选择</span><span id="progress" role="status"></span>
+    </section>
+    <main>
+      <aside>
+        <h2>项目目录 <small id="total"></small></h2>
+        <input
+          id="filter"
+          placeholder="按文件名或目录筛选"
+          aria-label="筛选资料"
+          type="search"
+        />
+        <div id="files"></div>
+      </aside>
+      <section id="middle">
+        <div class="paperHead">
+          <h2 id="title">文件预览</h2>
+          <div class="buttons" id="paging" hidden>
+            <button id="prev">上一页</button><small id="page"></small
+            ><button id="next">下一页</button>
+          </div>
+        </div>
+        <div id="preview">
+          <div class="empty">
+            <b>选择左侧文件查看</b>
+            <p>可预览 PDF、图片、文本文档及 Word、Excel、PPT 的文字内容。</p>
+            <p>只读取选择的文件，不运行脚本、宏或外部链接。</p>
+          </div>
+        </div>
+      </section>
+      <aside>
+        <h2>文件关联</h2>
+        <div id="pin">
+          <select aria-label="关联目标" id="targets"></select
+          ><button id="attach" class="main" disabled>关联文件</button>
+          <p id="help">
+            在左侧选择文件后，可关联项目、阶段或交付节点。选择具体版本会在本机存一份当前文件。
+          </p>
+        </div>
+        <div id="relations"></div>
+        <h2>本项目已关联</h2>
+        <div id="saved"></div>
+      </aside>
+    </main>
+    <footer>
+      <span
+        >目录、文件关联和交付副本仅保存在本机，不会上传。普通关联指向原文件，解除目录后可重新绑定。</span
+      ><span>只读 · 单个文件 ≤ 24 MiB</span>
+    </footer>
+    <dialog id="manage" aria-labelledby="managerTitle">
+      <div class="paperHead">
+        <h2 id="managerTitle">管理本机资料</h2>
+        <button id="close">完成</button>
+      </div>
+      <p>
+        这里显示当前工作区的所有关联，含已删除项目。本机操作保留项目目录中的原文件。
+      </p>
+      <div id="maintenance"></div>
+      <p id="message" role="status"></p>
+    </dialog>
+  </body>
+</html>

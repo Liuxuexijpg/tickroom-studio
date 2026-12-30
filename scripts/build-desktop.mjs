@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { build } from 'esbuild'
@@ -10,6 +10,7 @@ await build({
     'desktop/agent-bridge.ts',
     'desktop/widget-preload.ts',
     'desktop/dock-preload.ts',
+    'desktop/shelf-preload.ts',
     'desktop/cloud-inbox.ts',
   ],
   outdir: 'desktop-build',
@@ -22,7 +23,7 @@ await build({
   logLevel: 'info',
 })
 mkdirSync('desktop-build/web/assets', { recursive: true })
-for (const asset of ['capsule', 'dock'])
+for (const asset of ['capsule', 'dock', 'shelf'])
   for (const ext of ['html', 'js', 'css']) {
     const name = asset + '.' + ext
     copyFileSync(
@@ -30,6 +31,25 @@ for (const asset of ['capsule', 'dock'])
       'desktop-build/web/' + (ext === 'html' ? '' : 'assets/') + name,
     )
   }
+for (const [source, dest] of [
+  ['pdf', 'pdf'],
+  ['pdf.worker', 'worker'],
+]) {
+  copyFileSync(
+    'node_modules/pdfjs-dist/build/' + source + '.min.mjs',
+    'desktop-build/web/assets/shelf-' + dest + '.js',
+  )
+}
+mkdirSync('desktop-build/web/licenses', { recursive: true })
+const notices = ['pdfjs-dist', 'xmlchars', 'yauzl', 'pend'].map(
+  (name) =>
+    name + '\n' + readFileSync(join('node_modules', name, 'LICENSE'), 'utf8'),
+)
+notices.push('saxes\n' + readFileSync('desktop/saxes-license.txt', 'utf8'))
+writeFileSync(
+  'desktop-build/web/licenses/Project-files.txt',
+  notices.join('\n\n'),
+)
 if (process.platform === 'win32') {
   const compiler = join(
     process.env.SystemRoot,

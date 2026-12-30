@@ -6,7 +6,13 @@ import {
   movableTasks,
 } from '../../domain/planner'
 import { noteUrl } from '../../domain/obsidian'
-import { useLayoutEffect, useMemo, useState } from 'react'
+import {
+  useLayoutEffect,
+  useMemo,
+  useState,
+  useRef,
+  type DragEvent,
+} from 'react'
 import { Heading, Empty } from '../../components/Common'
 import { Icon } from '../../components/Icon'
 import {
@@ -102,7 +108,24 @@ export function Reminder({ now }: { now: number }) {
   )
 }
 
-export function AgendaRow({ row, today }: { row: Entry; today: string }) {
+function canDrag(row: Entry) {
+  return (
+    !!row.task &&
+    !row.task.done &&
+    !row.archived &&
+    !row.projected &&
+    !followOnly(row)
+  )
+}
+export function AgendaRow({
+  row,
+  today,
+  dragging,
+}: {
+  row: Entry
+  today: string
+  dragging?: React.HTMLAttributes<HTMLLIElement>
+}) {
   const { task, area, title, priority, due, kind } = row
   const goal = useWorkspace(
     (s) => task?.goalId && s.data.goals?.find((g) => g.id === task.goalId),
@@ -137,7 +160,11 @@ export function AgendaRow({ row, today }: { row: Entry; today: string }) {
     !done && task?.plannedFor && !row.planned && !row.projected
       ? '计划 ' +
         task.plannedFor +
-        (task.plannedTime ? ' ' + task.plannedTime : '')
+        (task.plannedTime
+          ? ' ' +
+            task.plannedTime +
+            (task.plannedEnd ? '–' + task.plannedEnd : '')
+          : '')
       : '',
     (followOnly(row) || row.planned) && task?.due ? '原截止 ' + task.due : '',
     !done && task?.repeat && repeats[task.repeat],
@@ -147,6 +174,7 @@ export function AgendaRow({ row, today }: { row: Entry; today: string }) {
   ].filter(Boolean)
   return (
     <li
+      {...dragging}
       className={'agendaRow a-' + area + (done ? ' isCompleted' : '')}
       onClick={(e) => openRow(e, () => open(row))}
     >
@@ -177,6 +205,24 @@ export function AgendaRow({ row, today }: { row: Entry; today: string }) {
           <b>{title}</b>
           <small>{details.join(' · ')}</small>
         </button>
+        {task && canDrag(row) && (
+          <button
+            className="link scheduleGoal"
+            aria-label={'安排时间 ' + task.title}
+            onClick={() =>
+              ui({
+                dialog: {
+                  kind: 'scheduleTask',
+                  task,
+                  day: task.plannedFor || today,
+                },
+              })
+            }
+          >
+            <Icon name="clock" />
+            排期
+          </button>
+        )}
         {kind === 'goal' && (
           <button
             className="link scheduleGoal"
@@ -231,7 +277,10 @@ export function AgendaRow({ row, today }: { row: Entry; today: string }) {
           ) : (
             <>
               {when}{' '}
-              {row.planned ? task?.plannedTime : !followOnly(row) && task?.time}
+              {row.planned
+                ? (task?.plannedTime || '') +
+                  (task?.plannedEnd ? '–' + task.plannedEnd : '')
+                : !followOnly(row) && task?.time}
             </>
           )}
         </time>
@@ -249,6 +298,24 @@ export function AgendaRow({ row, today }: { row: Entry; today: string }) {
 export function AgendaPage() {
   const w = useWorkspace((s) => s.data)
   const today = dateKey()
+  const drag = useRef<Entry | null>(null)
+  function dragProps(row: Entry) {
+    if (!canDrag(row)) return {}
+    return {
+      draggable: true,
+      onDragStart: (e: DragEvent) => {
+        drag.current = row
+        e.dataTransfer.effectAllowed = 'move'
+        e.dataTransfer.setData('application/x-tickroom-plan', 'move')
+      },
+      onDragEnd: () => {
+        drag.current = null
+        document
+          .querySelectorAll('.agendaDay.dropDate')
+          .forEach((el) => el.classList.remove('dropDate'))
+      },
+    }
+  }
   const [anchor, setAnchor] = useState('')
   const [month, setMonth] = useState(false)
   const [inRange, setInRange] = useState(false)
@@ -576,6 +643,27 @@ export function AgendaPage() {
                   (finished.length ? '，已完成 ' + finished.length + ' 项' : '')
                 }
                 aria-pressed={date === selected}
+                onDragOver={(e) => {
+                  if (!drag.current) return
+                  e.preventDefault()
+                  e.dataTransfer.dropEffect = 'move'
+                  e.currentTarget.classList.add('dropDate')
+                }}
+                onDragLeave={(e) => {
+                  if (
+                    !(e.relatedTarget instanceof Node) ||
+                    !e.currentTarget.contains(e.relatedTarget)
+                  )
+                    e.currentTarget.classList.remove('dropDate')
+                }}
+                onDrop={(e) => {
+                  const task = drag.current?.task
+                  drag.current = null
+                  e.currentTarget.classList.remove('dropDate')
+                  if (!task) return
+                  e.preventDefault()
+                  ui({ dialog: { kind: 'scheduleTask', task, day: date } })
+                }}
                 onClick={() => setSelected(selected === date ? '' : date)}
               >
                 <span className="dayCaption">
@@ -591,6 +679,7 @@ export function AgendaPage() {
                   {sample.map((x) => (
                     <span
                       key={x.key}
+                      {...dragProps(x)}
                       className={
                         'dayItem a-' +
                         x.area +
@@ -728,6 +817,7 @@ export function AgendaPage() {
           <ul>
             {visible.map((row) => (
               <AgendaRow
+                dragging={dragProps(row)}
                 key={row.key + '/' + row.due}
                 row={row}
                 today={today}

@@ -14,6 +14,12 @@ if (process.isMainFrame)
   })
 if (process.isMainFrame)
   contextBridge.exposeInMainWorld('tickroomInbox', {
+    projectFiles: (input: unknown) =>
+      navigator.userActivation.isActive
+        ? ipcRenderer
+            .invoke('desk:files', currentIdentity(), input)
+            .catch(() => false)
+        : Promise.resolve(false),
     onDeskRequest: deskReceiver(() => currentIdentity()),
     status: (identity: string) => ipcRenderer.invoke('desk:status', identity),
     remember: (identity: string) =>
@@ -65,6 +71,7 @@ if (process.isMainFrame)
       ipcRenderer.on('work:delivery', deliver)
       return () => {
         currentIdentity = () => ''
+        void ipcRenderer.invoke('desk:close-files').catch(() => {})
         ipcRenderer.removeListener('work:offer', ready)
         ipcRenderer.removeListener('work:delivery', deliver)
       }

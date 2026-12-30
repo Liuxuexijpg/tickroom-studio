@@ -1,6 +1,6 @@
 {
   "name": "tickroom-studio",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "private": true,
   "type": "module",
   "description": "刻间工作室 · 面向软件项目交付的本地个人工作台",
@@ -31,6 +31,8 @@
     "local": "npm run build:local && electron .",
     "local:dev": "npm run build:local && electron . --tickroom-dev",
     "test:operations": "npm run build && node --experimental-strip-types scripts/smoke-operations.mjs",
+    "test:projects": "npm run build && node --experimental-strip-types scripts/smoke-projects.mjs",
+    "test:files": "npm run build:local && node --experimental-strip-types scripts/smoke-files.mjs",
     "test:day": "npm run build:local && node scripts/smoke-day.mjs",
     "test:companion": "npm run build:local && node scripts/smoke-companion.mjs",
     "test:practice": "npm run build && node scripts/smoke-practice.mjs",
@@ -55,16 +57,20 @@
     "@types/node": "24.19.5",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
+    "@types/yauzl": "3.4.0",
     "@vitejs/plugin-react": "^5.1.0",
     "app-builder-lib": "26.18.0",
     "electron": "45.7.0",
     "electron-builder": "26.18.0",
     "esbuild": "0.28.2",
     "js-yaml": "4.3.3",
+    "pdfjs-dist": "6.5.438",
     "playwright-core": "1.62.1",
     "prettier": "^3.6.0",
+    "saxes": "6.0.0",
     "typescript": "~5.9.3",
-    "vite": "^7.2.0"
+    "vite": "^7.2.0",
+    "yauzl": "3.4.0"
   },
   "overrides": {
     "tar": "8.1.7",
